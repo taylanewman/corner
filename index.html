@@ -99,7 +99,9 @@
 .rd-hint{font-size:12.5px;margin-top:6px;color:var(--accent)}
 .rd-row{font-size:13px;color:var(--muted);margin-top:3px;white-space:pre-wrap}.rd-row span{font-weight:600;color:var(--text);margin-right:6px}
 .mp-q2{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
-.mp-q2>li{padding-left:2px}.q-top{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}.q-text{flex:1;min-width:200px;font-weight:600}
+.mp-q2>li{padding-left:2px}
+.q-text[data-qedit]{cursor:text;border-radius:6px}.q-text[data-qedit]:hover{background:var(--surface-2)}
+.q-edit{flex:1;min-width:200px;font:inherit;font-weight:600;border:1px solid var(--accent);border-radius:8px;padding:5px 8px;background:var(--surface);color:var(--text);box-shadow:0 0 0 3px var(--accent-soft);outline:none}.q-top{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}.q-text{flex:1;min-width:200px;font-weight:600}
 .q-acts{display:inline-flex;align-items:center;gap:6px}.sm-ans{height:28px;padding:0 10px;font-size:12.5px}
 .q-tasks{display:flex;flex-direction:column;gap:4px;margin:6px 0 0}
 .q-task{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:9px;background:var(--surface-2);font-size:13px}
@@ -2076,6 +2078,15 @@ function qChip(q,t){
   return '<span class="q-task'+(t.status==='done'?' done':'')+'"><button class="q-tt" data-act="open-task" data-id="'+t.id+'">'+(stuckDays(t)>=0?ico.pause:'')+esc(t.title)+'</button><small>'+esc(p?p.name:'')+' · '+st+'</small>'+
     (editable&&!q.answered?'<button class="icon-btn sm no-present" data-act="q-unlink" data-id="'+q.id+'" data-t="'+t.id+'" aria-label="Take this task off the question">'+ico.x+'</button>':'')+'</span>';
 }
+/* double-click a question to edit its wording */
+document.addEventListener('dblclick',function(e){
+  var el=e.target.closest&&e.target.closest('[data-qedit]');if(!el||!editable)return;
+  var q=S.questions.filter(function(x){return x.id===el.getAttribute('data-qedit');})[0];if(!q)return;
+  e.preventDefault();var inp=document.createElement('input');inp.className='q-edit';inp.value=q.text;el.replaceWith(inp);inp.focus();inp.select();
+  var done=false;function finish(keep){if(done)return;done=true;var v=inp.value.trim();if(keep&&v&&v!==q.text){q.text=v;commit();}else render();}
+  inp.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();finish(true);}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(false);}});
+  inp.addEventListener('blur',function(){finish(true);});
+});
 function openQPicker(qid){
   var q=S.questions.filter(function(x){return x.id===qid;})[0];if(!q||!editable)return;
   var linked={};(q.taskIds||[]).forEach(function(id){linked[id]=1;});
@@ -2138,7 +2149,7 @@ function meetingView(){
     '<div class="mp-actions no-present"><button class="btn" data-act="mp-copy">'+ico.copy+'Copy summary</button><button class="btn" data-act="mp-present">'+ico.present+'Present</button>'+(editable?'<button class="btn primary" data-act="mp-log">Log meeting</button>':'')+'</div></div>';
   var grid='<div class="mp-grid">'+
     '<section class="mp-card wide"><h3>'+ico.chat+'Questions to ask <span class="count">'+openQs().length+'</span></h3>'+
-      (openQs().length?'<ol class="mp-q2">'+openQs().map(function(q){var ts=qTasks(q);return '<li><div class="q-top"><span class="q-text">'+esc(q.text)+'</span>'+
+      (openQs().length?'<ol class="mp-q2">'+openQs().map(function(q){var ts=qTasks(q);return '<li><div class="q-top"><span class="q-text"'+(editable?' data-qedit="'+q.id+'" title="Double-click to edit"':'')+'>'+esc(q.text)+'</span>'+
         (editable?'<span class="q-acts no-present"><button class="link-btn sm" data-act="q-link" data-id="'+q.id+'">+ Link a task</button><button class="btn sm-ans" data-act="q-answer" data-id="'+q.id+'">✓ Answered</button><button class="icon-btn sm" data-act="mp-qdel" data-id="'+q.id+'" aria-label="Remove question">'+ico.x+'</button></span>':'')+'</div>'+
         (ts.length?'<div class="q-tasks">'+ts.map(function(t){return qChip(q,t);}).join('')+'</div>':'')+'</li>';}).join('')+'</ol>':'<div class="hint">No questions yet.</div>')+
       (editable?'<form id="mp-qadd" class="today-add no-present"><input name="q" placeholder="+ Add a question" autocomplete="off" aria-label="New question"></form>':'')+
