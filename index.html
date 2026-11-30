@@ -98,6 +98,20 @@
 .rd-item.gone{opacity:.75}
 .rd-hint{font-size:12.5px;margin-top:6px;color:var(--accent)}
 .rd-row{font-size:13px;color:var(--muted);margin-top:3px;white-space:pre-wrap}.rd-row span{font-weight:600;color:var(--text);margin-right:6px}
+.mp-q2{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
+.mp-q2>li{padding-left:2px}.q-top{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}.q-text{flex:1;min-width:200px;font-weight:600}
+.q-acts{display:inline-flex;align-items:center;gap:6px}.sm-ans{height:28px;padding:0 10px;font-size:12.5px}
+.q-tasks{display:flex;flex-direction:column;gap:4px;margin:6px 0 0}
+.q-task{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:9px;background:var(--surface-2);font-size:13px}
+.q-task .q-tt{font-weight:500;text-align:left;display:inline-flex;align-items:center;gap:5px}.q-task .q-tt svg{width:12px;height:12px;color:var(--muted)}
+.q-task small{color:var(--muted);flex:1}.q-task.done .q-tt{text-decoration:line-through;opacity:.6}
+.q-loose{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.q-ans{margin-top:12px}.q-ans summary{cursor:pointer;color:var(--muted);font-size:13px}.q-ansi{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.q-ansi p{margin:3px 0;color:var(--muted)}.q-ansi small{color:var(--faint);margin-right:8px}
+.qp-f{width:100%;border:1px solid var(--line-2);border-radius:10px;padding:9px 11px;font-size:14px;background:var(--surface);color:var(--text);margin-bottom:8px}
+.qp-list{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:2px}.qp-h{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:8px 0 4px}
+.qp-row{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:9px;cursor:pointer}.qp-row:hover{background:var(--surface-2)}.qp-row input{margin-top:3px}.qp-row small{display:block;color:var(--muted);font-size:12px}.qp-row[hidden]{display:none}
+.qa-box{background:var(--accent-soft);border-radius:10px;padding:9px 12px;margin-top:10px;font-size:13.5px}.qa-box ul{margin:6px 0 0;padding-left:18px}.qa-box.muted{background:var(--surface-2)}
+#f-qadd{border:1px solid var(--line-2);border-radius:8px;padding:4px 6px;background:var(--surface);color:var(--text);font-size:12.5px;max-width:100%}
 .bk-head,.bk-row{display:grid;grid-template-columns:minmax(0,1fr) 142px 104px 44px 30px;gap:6px;align-items:center}
 .bk-head{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:0 2px 4px}
 .bk-rows{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;padding:2px}
@@ -1169,7 +1183,7 @@ function sidebar(){
       navBtn('overview',ico.home,'Overview','')+
     '</nav>'+
     '<div class="side-h"><span>Rituals</span></div>'+
-    '<nav>'+navBtn('meeting',ico.meet,'Meeting prep',S.questions.length||'')+navBtn('review',ico.review,'Weekly review',reviewDue()?'<i class="due-dot" title="Due this week"></i>':'')+ADDONS.filter(function(a){return addonOn(a.id);}).map(function(a){return navBtn('addon:'+a.id,ico[a.icon]||ico.list,esc(a.name),'');}).join('')+'</nav>'+
+    '<nav>'+navBtn('meeting',ico.meet,'Meeting prep',openQs().length||'')+navBtn('review',ico.review,'Weekly review',reviewDue()?'<i class="due-dot" title="Due this week"></i>':'')+ADDONS.filter(function(a){return addonOn(a.id);}).map(function(a){return navBtn('addon:'+a.id,ico[a.icon]||ico.list,esc(a.name),'');}).join('')+'</nav>'+
     '<div class="side-h"><span>Projects</span>'+(editable?'<button class="icon-btn sm" data-act="new-project" title="New project" aria-label="New project">'+ico.plus+'</button>':'')+'</div>'+
     '<nav>'+(treeOrder().map(function(n){return item(n.p,n.depth);}).join('')||'<div class="empty-s">No projects yet</div>')+'</nav>'+
     (arch.length?'<button class="side-toggle" data-act="toggle-arch">'+(ui.showArchived?'Hide':'Show')+' archived ('+arch.length+')</button>'+(ui.showArchived?'<nav class="archived">'+arch.map(function(p){return item(p,0);}).join('')+'</nav>':''):'')+
@@ -2053,9 +2067,72 @@ function prepData(){
 }
 function mpList(arr,fn,empty){return arr.length?'<ul class="mp-l">'+arr.map(fn).join('')+'</ul>':'<div class="hint">'+empty+'</div>';}
 function mpTask(extra){return function(t){var p=proj(t.projectId);return '<li data-act="open-task" data-id="'+t.id+'"><span>'+esc(t.title)+'</span><small>'+esc(p?p.name:'')+(extra?' · '+extra(t):'')+'</small></li>';};}
+/* ---------- questions for the supervisor, with the waiting tasks they unblock ---------- */
+function openQs(){return S.questions.filter(function(q){return !q.answered;});}
+function qTasks(q){return (q.taskIds||[]).map(task).filter(function(t){return t&&!t.deleted;});}
+function qsFor(tid){return openQs().filter(function(q){return (q.taskIds||[]).indexOf(tid)>=0;});}
+function qChip(q,t){
+  var p=proj(t.projectId),st=t.status==='done'?'✓ done':(stuckDays(t)>=0?'waiting '+dayWord(stuckDays(t)):'not stuck');
+  return '<span class="q-task'+(t.status==='done'?' done':'')+'"><button class="q-tt" data-act="open-task" data-id="'+t.id+'">'+(stuckDays(t)>=0?ico.pause:'')+esc(t.title)+'</button><small>'+esc(p?p.name:'')+' · '+st+'</small>'+
+    (editable&&!q.answered?'<button class="icon-btn sm no-present" data-act="q-unlink" data-id="'+q.id+'" data-t="'+t.id+'" aria-label="Take this task off the question">'+ico.x+'</button>':'')+'</span>';
+}
+function openQPicker(qid){
+  var q=S.questions.filter(function(x){return x.id===qid;})[0];if(!q||!editable)return;
+  var linked={};(q.taskIds||[]).forEach(function(id){linked[id]=1;});
+  var cand=liveOpen().filter(function(t){return !linked[t.id];});
+  var sup=cand.filter(function(t){return t.blocked&&t.blocked.by==='supervisor';}).sort(function(a,b){return stuckDays(b)-stuckDays(a);});
+  var rest=cand.filter(function(t){return !(t.blocked&&t.blocked.by==='supervisor');}).sort(byDue);
+  var row=function(t){var p=proj(t.projectId);return '<label class="qp-row"><input type="checkbox" value="'+t.id+'"><span><b>'+esc(t.title)+'</b><small>'+esc(p?p.name:'')+(stuckDays(t)>=0?' · waiting '+dayWord(stuckDays(t)):'')+'</small></span></label>';};
+  var d=openModal('<div class="dlg-h"><h2>Link tasks to this question</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+    '<p class="hint" style="margin:-4px 0 8px">“'+esc(q.text)+'”</p><input id="qp-f" class="qp-f" placeholder="Search tasks…" autocomplete="off">'+
+    '<div class="qp-list">'+(sup.length?'<div class="qp-h">Stuck by supervisor</div>'+sup.map(row).join(''):'')+(rest.length?'<div class="qp-h">Everything else</div>'+rest.map(row).join(''):'')+(!cand.length?'<div class="hint">No other open tasks.</div>':'')+'</div>'+
+    '<div class="dlg-f"><span class="hint" id="qp-n"></span><span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="ok">Link</button></div>','sm');
+  var f=d.querySelector('#qp-f');setTimeout(function(){f.focus();},30);
+  f.addEventListener('input',function(){var v=f.value.toLowerCase();[].forEach.call(d.querySelectorAll('.qp-row'),function(r){r.hidden=v&&r.textContent.toLowerCase().indexOf(v)<0;});});
+  d.addEventListener('change',function(){var n=d.querySelectorAll('.qp-row input:checked').length;d.querySelector('#qp-n').textContent=n?n+' selected':'';});
+  d.addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
+    if(m==='close')closeModal();
+    else if(m==='ok'){var ids=[].map.call(d.querySelectorAll('.qp-row input:checked'),function(c){return c.value;});q.taskIds=(q.taskIds||[]).concat(ids);closeModal();commit();if(ids.length)toast('Linked '+ids.length+' task'+(ids.length===1?'':'s'));}
+  });
+}
+function openPutUnder(tid){
+  var t=task(tid),qs=openQs();if(!t||!editable)return;
+  var d=openModal('<div class="dlg-h"><h2>Put under a question</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+    '<p class="hint" style="margin:-4px 0 8px">“'+esc(t.title)+'”</p>'+
+    (qs.length?'<div class="qp-list">'+qs.map(function(q){var on=(q.taskIds||[]).indexOf(tid)>=0;return '<label class="qp-row"><input type="checkbox" value="'+q.id+'"'+(on?' checked':'')+'><span><b>'+esc(q.text)+'</b></span></label>';}).join('')+'</div>':'')+
+    '<form id="pu-new" class="today-add" style="margin-top:10px"><input name="q" placeholder="+ Or write a new question" autocomplete="off"></form>'+
+    '<div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="ok">Save</button></div>','sm');
+  function apply(){
+    [].forEach.call(d.querySelectorAll('.qp-row input'),function(c){var q=S.questions.filter(function(x){return x.id===c.value;})[0];if(!q)return;q.taskIds=(q.taskIds||[]).filter(function(x){return x!==tid;});if(c.checked)q.taskIds.push(tid);});
+    var nv=d.querySelector('#pu-new input').value.trim();if(nv)S.questions.push({id:uid(),text:nv,taskIds:[tid]});
+    closeModal();commit();
+  }
+  d.querySelector('#pu-new').addEventListener('submit',function(e){e.preventDefault();apply();});
+  d.addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(!b)return;if(b.getAttribute('data-m')==='close')closeModal();else apply();});
+}
+function openAnswer(qid){
+  var q=S.questions.filter(function(x){return x.id===qid;})[0];if(!q||!editable)return;
+  var ts=qTasks(q).filter(function(t){return t.status!=='done'&&stuckDays(t)>=0;});
+  var free=ts.filter(function(t){return qsFor(t.id).filter(function(x){return x.id!==q.id;}).length===0;});
+  var still=ts.filter(function(t){return free.indexOf(t)<0;});
+  var d=openModal('<div class="dlg-h"><h2>Answered ✓</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+    '<p style="margin:-4px 0 10px"><b>'+esc(q.text)+'</b></p>'+
+    '<label class="fld">What was the answer? <span class="hint">(optional)</span><textarea id="qa-note" rows="3" placeholder="e.g. Approved, send to HR on Monday"></textarea></label>'+
+    (free.length?'<div class="qa-box"><b>These will be marked not stuck:</b><ul>'+free.map(function(t){return '<li>'+esc(t.title)+'</li>';}).join('')+'</ul></div>':'')+
+    (still.length?'<div class="qa-box muted"><b>These stay stuck, because another question is still open for them:</b><ul>'+still.map(function(t){return '<li>'+esc(t.title)+' <small>('+qsFor(t.id).filter(function(x){return x.id!==q.id;}).map(function(x){return '“'+esc(x.text)+'”';}).join(', ')+')</small></li>';}).join('')+'</ul></div>':'')+
+    '<div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="ok">Mark answered</button></div>','sm');
+  d.addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(!b)return;
+    if(b.getAttribute('data-m')==='close'){closeModal();return;}
+    q.answered={at:TODAY,note:d.querySelector('#qa-note').value.trim()};
+    free.forEach(function(t){t.blocked=null;logAct('No longer stuck on “'+t.title+'” (question answered)',t);});
+    logAct('Answered: '+q.text);closeModal();commit();
+    toast('Answered'+(free.length?' · '+free.length+' task'+(free.length===1?'':'s')+' un-stuck':''));
+  });
+}
 function meetingView(){
   var D=prepData();
-  var sugg=D.waiting.map(function(t){return 'Could you take a look at “'+t.title+'”?';}).filter(function(q){return !S.questions.some(function(x){return x.text===q;});});
+  var linkedAll={};S.questions.forEach(function(q){(q.taskIds||[]).forEach(function(id){linkedAll[id]=1;});});
+  var sugg=D.waiting.filter(function(t){return !linkedAll[t.id];}).map(function(t){return 'Could you take a look at “'+t.title+'”?';}).filter(function(q){return !S.questions.some(function(x){return x.text===q;});});
   var head='<div class="mp-head"><div><b>'+(D.lm?(D.since===TODAY?'You met today':'Since your last meeting · '+fmtDue(D.since)+' ('+ago(D.since)+')'):'Covering the last 2 weeks')+'</b>'+
     '<span>'+(D.lm?(D.since===TODAY?'Anything you finish from now on will show up here for next time.':''):'No meetings logged yet. Log one after you meet, and the next summary starts from there.')+'</span></div>'+
     '<div class="mp-actions no-present"><button class="btn" data-act="mp-copy">'+ico.copy+'Copy summary</button><button class="btn" data-act="mp-present">'+ico.present+'Present</button>'+(editable?'<button class="btn primary" data-act="mp-log">Log meeting</button>':'')+'</div></div>';
@@ -2065,9 +2142,14 @@ function meetingView(){
     '<section class="mp-card warn"><h3>'+ico.pause+'Waiting on you (supervisor) <span class="count">'+D.waiting.length+'</span>'+(D.waiting.length?'<button class="link-btn sm mp-cp" data-act="copy-stuck" data-id="supervisor">'+ico.copy+'Copy list</button>':'')+'</h3>'+mpList(D.waiting,mpTask(function(t){return 'waiting '+dayWord(stuckDays(t))+(t.blocked.note?' · “'+esc(t.blocked.note)+'”':'');}),'Nothing is waiting on your supervisor.')+
       (D.team.length?'<div class="hint" style="margin-top:8px">Also waiting on the team: '+D.team.map(function(t){return esc(t.title);}).join(', ')+'</div>':'')+'</section>'+
     '<section class="mp-card"><h3>'+ico.cal+'Coming up (2 weeks) <span class="count">'+D.next.length+'</span></h3>'+mpList(D.next,mpTask(function(t){return 'due '+relDay(t.due);}),'No deadlines in the next 2 weeks.')+'</section>'+
-    '<section class="mp-card wide"><h3>'+ico.chat+'Questions to ask <span class="count">'+S.questions.length+'</span></h3>'+
-      (S.questions.length?'<ol class="mp-q">'+S.questions.map(function(q){return '<li><span>'+esc(q.text)+'</span>'+(editable?'<button class="icon-btn sm no-present" data-act="mp-qdel" data-id="'+q.id+'" aria-label="Remove question">'+ico.x+'</button>':'')+'</li>';}).join('')+'</ol>':'<div class="hint">No questions yet.</div>')+
+    '<section class="mp-card wide"><h3>'+ico.chat+'Questions to ask <span class="count">'+openQs().length+'</span></h3>'+
+      (openQs().length?'<ol class="mp-q2">'+openQs().map(function(q){var ts=qTasks(q);return '<li><div class="q-top"><span class="q-text">'+esc(q.text)+'</span>'+
+        (editable?'<span class="q-acts no-present"><button class="link-btn sm" data-act="q-link" data-id="'+q.id+'">+ Link a task</button><button class="btn sm-ans" data-act="q-answer" data-id="'+q.id+'">✓ Answered</button><button class="icon-btn sm" data-act="mp-qdel" data-id="'+q.id+'" aria-label="Remove question">'+ico.x+'</button></span>':'')+'</div>'+
+        (ts.length?'<div class="q-tasks">'+ts.map(function(t){return qChip(q,t);}).join('')+'</div>':'')+'</li>';}).join('')+'</ol>':'<div class="hint">No questions yet.</div>')+
       (editable?'<form id="mp-qadd" class="today-add no-present"><input name="q" placeholder="+ Add a question" autocomplete="off" aria-label="New question"></form>':'')+
+      (function(){var linked={};openQs().forEach(function(q){(q.taskIds||[]).forEach(function(id){linked[id]=1;});});var loose=D.waiting.filter(function(t){return !linked[t.id];});
+        return editable&&loose.length?'<div class="q-loose no-present"><span class="hint">Not under a question yet:</span>'+loose.map(function(t){return '<button class="dep-chip link" data-act="q-put" data-id="'+t.id+'" title="Put under a question">'+esc(t.title)+'</button>';}).join('')+'</div>':'';})()+
+      (function(){var ans=S.questions.filter(function(q){return q.answered;});return ans.length?'<details class="q-ans"><summary>Answered ('+ans.length+')</summary>'+ans.map(function(q){return '<div class="q-ansi"><b>✓ '+esc(q.text)+'</b>'+(q.answered.note?'<p>'+esc(q.answered.note)+'</p>':'')+'<small>'+fmtDue(q.answered.at)+(qTasks(q).length?' · '+qTasks(q).map(function(t){return esc(t.title);}).join(', '):'')+'</small>'+(editable?'<button class="link-btn sm no-present" data-act="q-reopen" data-id="'+q.id+'">Reopen</button>':'')+'</div>';}).join('')+'</details>':'';})()+
       (editable&&sugg.length?'<div class="mp-sugg no-present"><span class="hint">Suggestions:</span>'+sugg.map(function(q,i){return '<button class="dep-chip link" data-act="mp-qsug" data-i="'+i+'">+ '+esc(q)+'</button>';}).join('')+'</div>':'')+'</section>'+
     (editable?'<section class="mp-card wide no-present"><h3>'+ico.edit+'Notes for this meeting</h3><textarea id="mp-notes" class="notes-in" rows="4" placeholder="Jot things down during the meeting. They’re saved with the meeting when you log it.">'+esc(S.meetingDraft)+'</textarea></section>':'')+
   '</div>';
@@ -2084,20 +2166,20 @@ function prepText(){
   sec('In progress',D.doing,function(t){return t.title+(t.due?' (due '+fmtDue(t.due)+')':'');});
   sec('Waiting on you',D.waiting,function(t){return t.title+' (waiting '+dayWord(stuckDays(t))+')'+(t.blocked.note?': '+t.blocked.note:'');});
   sec('Coming up',D.next,function(t){return t.title+' (due '+fmtDue(t.due)+')';});
-  L.push('Questions');if(!S.questions.length)L.push('- (none)');S.questions.forEach(function(q,i){L.push((i+1)+'. '+q.text);});
+  L.push('Questions');if(!openQs().length)L.push('- (none)');openQs().forEach(function(q,i){L.push((i+1)+'. '+q.text);qTasks(q).forEach(function(t){L.push('   - '+t.title+(stuckDays(t)>=0?' (waiting '+dayWord(stuckDays(t))+')':''));});});
   return L.join('\n');
 }
 function openLogMeeting(){
   var d=openModal('<div class="dlg-h"><h2>Log a supervisor meeting</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
     '<label class="fld">Date<input type="date" id="lm-date" value="'+TODAY+'"></label>'+
     '<label class="fld">Notes<textarea id="lm-notes" rows="4" placeholder="What did you agree on? Any feedback?">'+esc(S.meetingDraft)+'</textarea></label>'+
-    (S.questions.length?'<label class="cb"><input type="checkbox" id="lm-q" checked>Save the '+S.questions.length+' question'+(S.questions.length===1?'':'s')+' with this meeting and clear the list</label>':'')+
+    (S.questions.length?'<label class="cb"><input type="checkbox" id="lm-q" checked>Save the '+S.questions.length+' question'+(S.questions.length===1?'':'s')+' (with any answers) with this meeting and clear the list</label>':'')+
     '<div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">Log meeting</button></div>','sm');
   d.addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
     if(m==='close')closeModal();
     else if(m==='save'){
       var date=d.querySelector('#lm-date').value||TODAY,notes=d.querySelector('#lm-notes').value.trim(),qc=d.querySelector('#lm-q'),keepQ=qc&&qc.checked;
-      S.meetings.push({id:uid(),date:date,notes:notes,questions:keepQ?S.questions.map(function(q){return q.text;}):[]});
+      S.meetings.push({id:uid(),date:date,notes:notes,questions:keepQ?S.questions.map(function(q){return q.text+(q.answered?' ✓'+(q.answered.note?' ('+q.answered.note+')':''):'');}):[]});
       if(keepQ)S.questions=[];S.meetingDraft='';
       logAct('Logged a supervisor meeting on '+fmtDue(date));
       closeModal();commit();toast('Meeting logged. The next prep starts from '+fmtDue(date));
@@ -2707,7 +2789,12 @@ root.addEventListener('click',function(e){
     case 'mp-present':ui.present=!ui.present;render();break;
     case 'mp-log':openLogMeeting();break;
     case 'mp-qdel':S.questions=S.questions.filter(function(q){return q.id!==id;});commit();break;
-    case 'mp-qsug':var D=prepData(),sg=D.waiting.map(function(t){return 'Could you take a look at “'+t.title+'”?';}).filter(function(q){return !S.questions.some(function(x){return x.text===q;});})[+el.getAttribute('data-i')];if(sg){S.questions.push({id:uid(),text:sg});commit();}break;
+    case 'mp-qsug':var D=prepData(),sgs=D.waiting.map(function(t){return {t:t,q:'Could you take a look at “'+t.title+'”?'};}).filter(function(o){return !S.questions.some(function(x){return x.text===o.q;});}),sg=sgs[+el.getAttribute('data-i')];if(sg){S.questions.push({id:uid(),text:sg.q,taskIds:[sg.t.id]});commit();}break;
+    case 'q-link':openQPicker(id);break;
+    case 'q-put':openPutUnder(id);break;
+    case 'q-answer':openAnswer(id);break;
+    case 'q-unlink':var qu=S.questions.filter(function(x){return x.id===id;})[0];if(qu){qu.taskIds=(qu.taskIds||[]).filter(function(x){return x!==el.getAttribute('data-t');});commit();}break;
+    case 'q-reopen':var qr=S.questions.filter(function(x){return x.id===id;})[0];if(qr){delete qr.answered;commit();toast('Question reopened. Linked tasks stay as they are.');}break;
     case 'rv-next':ui.reviewStep=(ui.reviewStep||0)+1;render();document.getElementById('content').scrollTop=0;break;
     case 'rv-back':ui.reviewStep=Math.max(0,(ui.reviewStep||0)-1);render();break;
     case 'rv-pick':var dp=el.parentNode,di=dp.querySelector('input');dp.classList.add('open');try{di.focus();if(di.showPicker)di.showPicker();}catch(_){}break;
@@ -2766,7 +2853,7 @@ root.addEventListener('dragend',function(){calDrag=null;document.querySelectorAl
 function showCopyBox(txt){var d=openModal('<div class="dlg-h"><h2>Copy this text</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div><div class="fld"><textarea rows="12" readonly id="cp-ta">'+esc(txt)+'</textarea><span class="hint">Select all and copy.</span></div>','sm');d.addEventListener('click',function(e){if(e.target.closest('[data-m="close"]'))closeModal();});var ta=d.querySelector('#cp-ta');ta.focus();ta.select();}
 root.addEventListener('submit',function(e){
   if(e.target.id==='today-add'){e.preventDefault();if(!editable)return;var fm=e.target,v0=fm.t.value.trim();if(!v0)return;if(fm.p.value==='__new'||!proj(fm.p.value))return;var nt0=addTask(fm.p.value,v0,'todo');nt0.today=TODAY;commit();var a0=document.querySelector('#today-add input');if(a0)a0.focus();return;}
-  if(e.target.id==='mp-qadd'){e.preventDefault();if(!editable)return;var qv=e.target.q.value.trim();if(!qv)return;S.questions.push({id:uid(),text:qv});commit();var q0=document.querySelector('#mp-qadd input');if(q0)q0.focus();return;}
+  if(e.target.id==='mp-qadd'){e.preventDefault();if(!editable)return;var qv=e.target.q.value.trim();if(!qv)return;S.questions.push({id:uid(),text:qv,taskIds:[]});commit();var q0=document.querySelector('#mp-qadd input');if(q0)q0.focus();return;}
   var f=e.target.closest('.quick');if(!f)return;e.preventDefault();
   var inp=f.querySelector('input');var v=inp.value.trim();if(!v||!editable)return;
   var st=f.getAttribute('data-status');addTask(ui.pid,v,st);commit();
@@ -2962,6 +3049,7 @@ function openTask(id,preset){
       '<label class="fld">Repeats<select id="f-rep"'+dis+'>'+opt(REPEATS,t.repeat)+'</select></label>'+
       '<label class="fld" id="f-doneon-w"'+(t.status==='done'?'':' hidden')+'>Finished on<input type="date" id="f-doneon" max="'+TODAY+'" value="'+esc(t.completedAt||TODAY)+'"'+dis+'></label>'+
       '<div class="fld span2">Waits on <div class="deps" id="f-deps"></div></div>'+
+      (orig&&editable?'<div class="fld span2">Questions for supervisor <div class="deps" id="f-qs"></div></div>':'')+
     '</div>'+
     (blocksList.length?'<div class="fld">Other tasks waiting on this one<div class="deps">'+blocksList.map(function(x){return '<button class="dep-chip link" data-goto="'+x.id+'">'+esc(x.title)+'</button>';}).join('')+'</div></div>':'')+
     '<div class="fld"><span>Stuck? <span id="f-stuckinfo"></span></span><div class="seg stuckseg" id="f-stuck"></div><input id="f-stucknote" placeholder="What are you waiting for? (optional)" style="margin-top:6px;display:none"'+dis+'></div>'+
@@ -3078,6 +3166,7 @@ function openTask(id,preset){
     else{if(target.blocked)logAct('Unstuck “'+t.title+'”',target);target.blocked=null;}
     setStatusOf(target,t.newStatus);
     if(target.status==='done'&&t.newDoneOn&&t.newDoneOn!==target.completedAt){target.completedAt=t.newDoneOn;logAct('Marked “'+target.title+'” as finished on '+fmtDue(t.newDoneOn),target);}
+    if(orig&&d.querySelector('#f-qs'))openQs().forEach(function(q){q.taskIds=(q.taskIds||[]).filter(function(x){return x!==target.id;});if(qPend[q.id])q.taskIds.push(target.id);});
     if(preset.bunch&&bunchQ){bunchQ.i++;bunchQ.added++;var bq=bunchQ;bunchQ=null;closeModal();bunchQ=bq;commit();setTimeout(bunchOpen,60);return;}
     closeModal();commit();
   }
@@ -3091,6 +3180,13 @@ function openTask(id,preset){
     else info.textContent='';
   }
   d.querySelector('#f-stucknote').value=(t.blocked&&t.blocked.note)||'';
+  var qPend={};S.questions.forEach(function(q){if(!q.answered&&orig&&(q.taskIds||[]).indexOf(orig.id)>=0)qPend[q.id]=1;});
+  function drawQs(){var w=d.querySelector('#f-qs');if(!w)return;var oq=openQs();
+    w.innerHTML=oq.filter(function(q){return qPend[q.id];}).map(function(q){return '<span class="dep-chip">'+esc(q.text)+'<button type="button" data-qx="'+q.id+'" aria-label="Remove">'+ico.x+'</button></span>';}).join('')+
+      (oq.some(function(q){return !qPend[q.id];})?'<select id="f-qadd"><option value="">+ Put under a question…</option>'+oq.filter(function(q){return !qPend[q.id];}).map(function(q){return '<option value="'+q.id+'">'+esc(q.text.length>70?q.text.slice(0,70)+'…':q.text)+'</option>';}).join('')+'</select>':(oq.length?'':'<span class="hint">No open questions. Add them in Meeting prep.</span>'));
+    var sx=w.querySelector('#f-qadd');if(sx)sx.addEventListener('change',function(){if(sx.value){qPend[sx.value]=1;drawQs();}});
+    [].forEach.call(w.querySelectorAll('[data-qx]'),function(b){b.addEventListener('click',function(){delete qPend[b.getAttribute('data-qx')];drawQs();});});}
+  drawQs();
   drawStuck();drawDeps();drawAtts();drawSubs();drawFoot(false);
   var fpj=d.querySelector('#f-proj');if(fpj)fpj.addEventListener('change',function(){if(fpj.value!=='__new')drawDeps();});
   d.addEventListener('click',function(e){
