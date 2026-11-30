@@ -101,6 +101,7 @@
 .mp-q2{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
 .mp-q2>li{padding-left:2px}
 .q-grip{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:24px;margin-left:-4px;border-radius:6px;color:var(--faint);cursor:grab;touch-action:none}.q-grip:hover{background:var(--surface-2);color:var(--muted)}.q-grip svg{fill:currentColor;stroke:none;width:14px;height:14px}
+.q-task .qt-grip{margin-left:-4px;width:18px;height:20px}.q-task.q-dragging{box-shadow:0 8px 20px rgba(120,70,170,.22);background:var(--surface);position:relative;z-index:2}
 .mp-q2>li.q-dragging{background:var(--surface);box-shadow:0 10px 26px rgba(120,70,170,.22);border-radius:12px;opacity:.95}
 .q-text[data-qedit]{cursor:text;border-radius:6px}.q-text[data-qedit]:hover{background:var(--surface-2)}
 .q-edit{flex:1;min-width:200px;font:inherit;font-weight:600;border:1px solid var(--accent);border-radius:8px;padding:5px 8px;background:var(--surface);color:var(--text);box-shadow:0 0 0 3px var(--accent-soft);outline:none}.q-top{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}.q-text{flex:1;min-width:200px;font-weight:600}
@@ -2077,15 +2078,17 @@ function qTasks(q){return (q.taskIds||[]).map(task).filter(function(t){return t&
 function qsFor(tid){return openQs().filter(function(q){return (q.taskIds||[]).indexOf(tid)>=0;});}
 function qChip(q,t){
   var p=proj(t.projectId),st=t.status==='done'?'✓ done':(stuckDays(t)>=0?'waiting '+dayWord(stuckDays(t)):'not stuck');
-  return '<span class="q-task'+(t.status==='done'?' done':'')+'"><button class="q-tt" data-act="open-task" data-id="'+t.id+'">'+(stuckDays(t)>=0?ico.pause:'')+esc(t.title)+'</button><small>'+esc(p?p.name:'')+' · '+st+'</small>'+
+  var grip=editable&&!q.answered&&qTasks(q).length>1?'<span class="q-grip qt-grip no-present" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span>':'';
+  return '<span class="q-task'+(t.status==='done'?' done':'')+'" data-t="'+t.id+'">'+grip+'<button class="q-tt" data-act="open-task" data-id="'+t.id+'">'+(stuckDays(t)>=0?ico.pause:'')+esc(t.title)+'</button><small>'+esc(p?p.name:'')+' · '+st+'</small>'+
     (editable&&!q.answered?'<button class="icon-btn sm no-present" data-act="q-unlink" data-id="'+q.id+'" data-t="'+t.id+'" aria-label="Take this task off the question">'+ico.x+'</button>':'')+'</span>';
 }
 /* drag the dotted handle to reorder questions */
 var qDrag=null;
 document.addEventListener('pointerdown',function(e){
   var g=e.target.closest&&e.target.closest('.q-grip');if(!g||!editable)return;
-  var li=g.closest('li'),ol=li&&li.parentNode;if(!ol)return;e.preventDefault();
-  qDrag={li:li,ol:ol,before:[].map.call(ol.children,function(c){return c.getAttribute('data-qid');}),pid:e.pointerId,moved:false};
+  var tk=g.classList.contains('qt-grip'),li=tk?g.closest('.q-task'):g.closest('li'),ol=li&&li.parentNode;if(!ol)return;e.preventDefault();
+  var key=tk?'data-t':'data-qid';
+  qDrag={li:li,ol:ol,key:key,qid:tk?ol.closest('li').getAttribute('data-qid'):null,before:[].map.call(ol.children,function(c){return c.getAttribute(key);}),pid:e.pointerId,moved:false};
   li.classList.add('q-dragging');try{g.setPointerCapture(e.pointerId);}catch(_){}
 });
 document.addEventListener('pointermove',function(e){
@@ -2097,8 +2100,10 @@ document.addEventListener('pointermove',function(e){
 });
 function endQDrag(e){
   if(!qDrag||(e&&e.pointerId!==qDrag.pid))return;var d=qDrag;qDrag=null;d.li.classList.remove('q-dragging');
-  var now=[].map.call(d.ol.children,function(c){return c.getAttribute('data-qid');});
+  var now=[].map.call(d.ol.children,function(c){return c.getAttribute(d.key);});
   if(!d.moved||now.join()===d.before.join())return;
+  if(d.qid){var qq=S.questions.filter(function(x){return x.id===d.qid;})[0];if(!qq)return;var pt=(qq.taskIds||[]).slice();
+    qq.taskIds=now.concat(pt.filter(function(id){return now.indexOf(id)<0;}));commit();undoToast('Order saved',function(){qq.taskIds=pt;commit();});return;}
   var prev=S.questions.slice(),byId={};S.questions.forEach(function(q){byId[q.id]=q;});
   S.questions=now.map(function(id){return byId[id];}).filter(Boolean).concat(S.questions.filter(function(q){return now.indexOf(q.id)<0;}));
   commit();undoToast('Order saved',function(){S.questions=prev;commit();});
