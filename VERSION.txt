@@ -21,3 +21,4 @@ Corner (private version)
 2026-11-30  Meeting prep: Questions at the top
 2026-11-30  Double-click a question to edit it
 2026-11-30  Drag to reorder questions
+2026-11-30  Link-a-task list grouped: not under a question yet / already under another / everything else
