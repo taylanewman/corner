@@ -3261,7 +3261,9 @@ function openTask(id,preset){
   var fpj=d.querySelector('#f-proj');if(fpj)fpj.addEventListener('change',function(){if(fpj.value!=='__new')drawDeps();});
   var wsg=d.querySelector('.web-sug');
   if(wsg&&fpj){var wsT=null,ft=d.querySelector('#f-title'),dismissed={};
-    var drawSug=function(){var g=guessWeb(ft.value,orig?orig.id:null);
+    var drawSug=function(){var cur=proj(fpj.value),catchAll=cur&&!cur.parentId&&S.projects.some(function(x){return x.parentId===cur.id&&!x.archived&&!x.deleted;});
+      if(!catchAll){wsg.hidden=true;wsg.innerHTML='';return;}
+      var g=guessWeb(ft.value,orig?orig.id:null);
       if(!g||g.id===fpj.value||dismissed[g.id]){wsg.hidden=true;wsg.innerHTML='';return;}
       wsg.innerHTML='<span class="ws-l">Suggested:</span><button type="button" class="ws-chip" style="--c:'+esc(g.color)+'"><span class="dot"></span>'+esc(fullName(g))+'</button><button type="button" class="ws-x" aria-label="Hide suggestion">'+ico.x+'</button>';
       wsg.hidden=false;

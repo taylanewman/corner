@@ -26,3 +26,4 @@ Corner (private version)
 2026-12-01  Web picker as a colored chip under the task title
 2026-12-01  Suggested web chip for new tasks (plain word matching, no AI)
 2026-12-01  Web suggestion on existing tasks too
+2026-12-01  Web suggestion only when the task sits in the top web
