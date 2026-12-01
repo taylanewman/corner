@@ -24,3 +24,4 @@ Corner (private version)
 2026-11-30  Link-a-task list grouped: not under a question yet / already under another / everything else
 2026-11-30  Drag to reorder tasks inside a question
 2026-12-01  Web picker as a colored chip under the task title
+2026-12-01  Suggested web chip for new tasks (plain word matching, no AI)

@@ -322,6 +322,10 @@ svg{display:block;flex:none}
 .dlg-h{display:flex;gap:10px;align-items:flex-start;margin-bottom:14px}
 .dlg-h h2{margin:6px 0 0;font-size:17px;flex:1}
 .web-row{margin:2px 0 14px}
+.web-sug{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--muted)}.web-sug[hidden]{display:none}
+.web-sug .ws-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1.5px dashed color-mix(in srgb,var(--c) 60%,transparent);background:color-mix(in srgb,var(--c) 8%,var(--surface));font-weight:600;color:var(--text);cursor:pointer}
+.web-sug .ws-chip:hover{background:color-mix(in srgb,var(--c) 18%,var(--surface))}.web-sug .ws-chip .dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.web-sug .ws-x{display:inline-flex;padding:3px;border-radius:6px;color:var(--faint)}.web-sug .ws-x:hover{background:var(--surface-2)}.web-sug .ws-x svg{width:12px;height:12px}
 .web-chip{position:relative;display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:7px 30px 7px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,var(--surface));border:1.5px solid color-mix(in srgb,var(--c) 45%,transparent);cursor:pointer}
 .web-chip:hover{background:color-mix(in srgb,var(--c) 22%,var(--surface))}
 .web-chip:focus-within{outline:2px solid color-mix(in srgb,var(--c) 60%,transparent);outline-offset:2px}
@@ -1068,6 +1072,18 @@ function saveUI(){store.set('pm-ui',ui);}
 var editable=true, artifact=null, saveState='init', saveTimer=null, saving=false, retried=false, modalOpen=false;
 
 function proj(id){for(var i=0;i<S.projects.length;i++)if(S.projects[i].id===id)return S.projects[i];return null;}
+/* Suggest a web from the task title: plain word matching on web names and on past tasks. Runs on this page only, no AI. */
+var WS_STOP={the:1,and:1,for:1,with:1,from:1,into:1,about:1,this:1,that:1,your:1,our:1,new:1,get:1,send:1,make:1,check:1,update:1,draft:1,follow:1,review:1,meeting:1,email:1,call:1,ask:1,finish:1,start:1,work:1,set:1,add:1,fix:1,prep:1,notes:1};
+function wsWords(txt){var out={};String(txt||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').forEach(function(w){if(w.length>=3&&!WS_STOP[w])out[w.replace(/s$/,'')]=1;});return Object.keys(out);}
+function guessWeb(title,skipId){
+  var words=wsWords(title);if(!words.length)return null;
+  var live=S.projects.filter(function(p){return !p.archived&&!p.deleted;}),score={};
+  live.forEach(function(p){var nw=wsWords(p.name);words.forEach(function(w){if(nw.indexOf(w)>=0)score[p.id]=(score[p.id]||0)+2;});});
+  var hits={};S.tasks.forEach(function(t){if(t.deleted||t.id===skipId||!t.title)return;var tw=wsWords(t.title);words.forEach(function(w){if(tw.indexOf(w)>=0){(hits[w]=hits[w]||{})[t.projectId]=(hits[w][t.projectId]||0)+1;}});});
+  Object.keys(hits).forEach(function(w){var h=hits[w],tot=0;for(var k in h)tot+=h[k];for(var k2 in h)score[k2]=(score[k2]||0)+1.5*h[k2]/tot;});
+  var best=null,bs=0,second=0;Object.keys(score).forEach(function(id){if(!proj(id)||proj(id).archived)return;if(score[id]>bs){second=bs;bs=score[id];best=id;}else if(score[id]>second)second=score[id];});
+  if(!best||bs<1||bs-second<0.4)return null;return proj(best);
+}
 function task(id){for(var i=0;i<S.tasks.length;i++)if(S.tasks[i].id===id)return S.tasks[i];return null;}
 function thought(id){for(var i=0;i<S.thoughts.length;i++)if(S.thoughts[i].id===id)return S.thoughts[i];return null;}
 function node(id){return proj(id)||thought(id);}
@@ -3094,7 +3110,7 @@ function openTask(id,preset){
   var d=openModal(
     (preset.bunch&&bunchQ?'<div class="bunch-bar"><b>🧺 '+(bunchQ.i+1)+' of '+bunchQ.items.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="bk-skip">Skip</button><button class="link-btn sm" data-m="bk-rest">Add the rest as they are</button><button class="link-btn sm" data-m="bk-stop">Stop</button></div>':'')+
     '<div class="dlg-h"><input class="title-in" id="f-title" placeholder="Task title" value="'+esc(t.title)+'"'+dis+'><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
-    '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label></div>'+
+    '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label>'+(editable&&!orig?'<div class="web-sug no-present" hidden></div>':'')+'</div>'+
     '<div class="grid">'+
       '<label class="fld">Status<select id="f-status"'+dis+'>'+opt(STATUSES,t.status)+'</select></label>'+
       '<label class="fld">Priority<select id="f-prio"'+dis+'>'+opt(PRIOS,t.priority)+'</select></label>'+
@@ -3243,6 +3259,16 @@ function openTask(id,preset){
   drawQs();
   drawStuck();drawDeps();drawAtts();drawSubs();drawFoot(false);
   var fpj=d.querySelector('#f-proj');if(fpj)fpj.addEventListener('change',function(){if(fpj.value!=='__new')drawDeps();});
+  var wsg=d.querySelector('.web-sug');
+  if(wsg&&fpj){var wsT=null,ft=d.querySelector('#f-title'),dismissed={};
+    var drawSug=function(){var g=guessWeb(ft.value,orig?orig.id:null);
+      if(!g||g.id===fpj.value||dismissed[g.id]){wsg.hidden=true;wsg.innerHTML='';return;}
+      wsg.innerHTML='<span class="ws-l">Suggested:</span><button type="button" class="ws-chip" style="--c:'+esc(g.color)+'"><span class="dot"></span>'+esc(fullName(g))+'</button><button type="button" class="ws-x" aria-label="Hide suggestion">'+ico.x+'</button>';
+      wsg.hidden=false;
+      wsg.querySelector('.ws-chip').onclick=function(){fpj.value=g.id;fpj.dispatchEvent(new Event('change',{bubbles:true}));wsg.hidden=true;};
+      wsg.querySelector('.ws-x').onclick=function(){dismissed[g.id]=1;wsg.hidden=true;};};
+    ft.addEventListener('input',function(){clearTimeout(wsT);wsT=setTimeout(drawSug,250);});
+    fpj.addEventListener('change',drawSug);drawSug();}
   d.addEventListener('click',function(e){
     var sb=e.target.closest('[data-stuck]');if(sb&&editable){stuckBy=sb.getAttribute('data-stuck');drawStuck();if(stuckBy)d.querySelector('#f-stucknote').focus();return;}
     var g=e.target.closest('[data-goto]');if(g){closeModal();openTask(g.getAttribute('data-goto'));return;}
