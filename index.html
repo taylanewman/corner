@@ -321,6 +321,14 @@ svg{display:block;flex:none}
 @keyframes rise{from{transform:translateY(8px);opacity:0}}
 .dlg-h{display:flex;gap:10px;align-items:flex-start;margin-bottom:14px}
 .dlg-h h2{margin:6px 0 0;font-size:17px;flex:1}
+.web-row{margin:2px 0 14px}
+.web-chip{position:relative;display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:7px 30px 7px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,var(--surface));border:1.5px solid color-mix(in srgb,var(--c) 45%,transparent);cursor:pointer}
+.web-chip:hover{background:color-mix(in srgb,var(--c) 22%,var(--surface))}
+.web-chip:focus-within{outline:2px solid color-mix(in srgb,var(--c) 60%,transparent);outline-offset:2px}
+.web-chip .dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+.web-chip .web-lab{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);flex:none}
+.web-chip select{width:auto;height:auto;appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;font:inherit;font-size:15px;font-weight:600;color:var(--text);cursor:pointer;min-width:0;max-width:100%;text-overflow:ellipsis;outline:none;box-shadow:none}
+.web-chip .web-car{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);pointer-events:none}
 .title-in{flex:1;font-size:19px;font-weight:600;border:0;background:none;outline:none;padding:4px 0;border-bottom:1.5px solid transparent;letter-spacing:-.01em;min-width:0}
 .title-in:focus{border-bottom-color:var(--accent)}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
@@ -3044,9 +3052,10 @@ document.addEventListener('change',function(e){
 /* ---------- make a new web right from a project picker ---------- */
 document.addEventListener('focusin',function(e){var sl=e.target;if(sl&&sl.matches&&sl.matches('select[data-newweb]')&&sl.value!=='__new')sl.setAttribute('data-prev',sl.value);});
 document.addEventListener('change',function(e){
+  var wc=e.target&&e.target.closest&&e.target.closest('.web-chip');if(wc){var wp=proj(e.target.value);if(wp)wc.style.setProperty('--c',wp.color);}
   var sl=e.target;if(!sl||!sl.matches||!sl.matches('select[data-newweb]')||sl.value!=='__new'||!editable)return;
   var prevV=sl.getAttribute('data-prev')||'';
-  var anchor=sl.closest('.grid')||sl.closest('form')||sl.parentNode;
+  var anchor=sl.closest('.web-row')||sl.closest('.grid')||sl.closest('form')||sl.parentNode;
   var old=anchor.parentNode.querySelector('.nw-row');if(old)old.remove();
   var row=document.createElement('div');row.className='nw-row';
   row.innerHTML='<div class="nw-h">New web</div><input class="nw-name" placeholder="Name, e.g. Bilingual Bookshelf" autocomplete="off">'+
@@ -3062,7 +3071,7 @@ document.addEventListener('change',function(e){
     var np={id:uid(),name:name,description:'',color:pp?pp.color:COLORS[S.projects.length%COLORS.length],archived:false,created:TODAY,x:sp.x,y:sp.y,parentId:par};
     S.projects.push(np);logAct('Created project “'+name+'”',np);scheduleSave();
     var o=document.createElement('option');o.value=np.id;o.textContent=fullName(np);sl.insertBefore(o,sl.querySelector('option[value="__new"]'));
-    sl.value=np.id;sl.setAttribute('data-prev',np.id);row.remove();
+    sl.value=np.id;sl.setAttribute('data-prev',np.id);row.remove();sl.dispatchEvent(new Event('change',{bubbles:true}));
     toast('Created “'+name+'”'+(pp?' inside '+pp.name:''));
   }
   row.querySelector('.nw-ok').addEventListener('click',make);
@@ -3085,8 +3094,8 @@ function openTask(id,preset){
   var d=openModal(
     (preset.bunch&&bunchQ?'<div class="bunch-bar"><b>🧺 '+(bunchQ.i+1)+' of '+bunchQ.items.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="bk-skip">Skip</button><button class="link-btn sm" data-m="bk-rest">Add the rest as they are</button><button class="link-btn sm" data-m="bk-stop">Stop</button></div>':'')+
     '<div class="dlg-h"><input class="title-in" id="f-title" placeholder="Task title" value="'+esc(t.title)+'"'+dis+'><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+    '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label></div>'+
     '<div class="grid">'+
-      '<label class="fld">Project<select id="f-proj" data-newweb'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select></label>'+
       '<label class="fld">Status<select id="f-status"'+dis+'>'+opt(STATUSES,t.status)+'</select></label>'+
       '<label class="fld">Priority<select id="f-prio"'+dis+'>'+opt(PRIOS,t.priority)+'</select></label>'+
       '<label class="fld">Due date<input type="date" id="f-due" value="'+esc(t.due)+'"'+dis+'></label>'+
