@@ -3110,7 +3110,7 @@ function openTask(id,preset){
   var d=openModal(
     (preset.bunch&&bunchQ?'<div class="bunch-bar"><b>🧺 '+(bunchQ.i+1)+' of '+bunchQ.items.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="bk-skip">Skip</button><button class="link-btn sm" data-m="bk-rest">Add the rest as they are</button><button class="link-btn sm" data-m="bk-stop">Stop</button></div>':'')+
     '<div class="dlg-h"><input class="title-in" id="f-title" placeholder="Task title" value="'+esc(t.title)+'"'+dis+'><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
-    '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label>'+(editable&&!orig?'<div class="web-sug no-present" hidden></div>':'')+'</div>'+
+    '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label>'+(editable?'<div class="web-sug no-present" hidden></div>':'')+'</div>'+
     '<div class="grid">'+
       '<label class="fld">Status<select id="f-status"'+dis+'>'+opt(STATUSES,t.status)+'</select></label>'+
       '<label class="fld">Priority<select id="f-prio"'+dis+'>'+opt(PRIOS,t.priority)+'</select></label>'+
