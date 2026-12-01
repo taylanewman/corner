@@ -27,3 +27,4 @@ Corner (private version)
 2026-12-01  Suggested web chip for new tasks (plain word matching, no AI)
 2026-12-01  Web suggestion on existing tasks too
 2026-12-01  Web suggestion only when the task sits in the top web
+2026-12-01  Done today in order of completion

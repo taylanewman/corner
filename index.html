@@ -1855,6 +1855,8 @@ function todayView(){
   if(!S.projects.length)return emptyState('Welcome!','Create your first project to get started.',false)+(editable?'<div style="text-align:center;margin-top:14px"><button class="btn primary" data-act="new-project">'+ico.plus+'New project</button></div>':'');
   var focus=focusList(),lt=liveTasks();
   var doneToday=lt.filter(function(t){return t.status==='done'&&t.completedAt===TODAY;});
+  var doneTime=function(t){if(t.doneAt)return t.doneAt;var a=S.activity.filter(function(x){return x.task===t.id;})[0];return a?a.at:'';};
+  doneToday.sort(function(a,b){var x=doneTime(a),y=doneTime(b);return x<y?-1:x>y?1:0;});
   var PR={high:0,med:1,low:2},ws=ui.waitSort||'longest';
   var stuck=stuckTasks().sort(function(a,b){
     if(ws==='priority'){var pa=PR[a.priority],pb=PR[b.priority];var d=(pa===undefined?1:pa)-(pb===undefined?1:pb);if(d)return d;return stuckDays(b)-stuckDays(a);}
@@ -2657,7 +2659,7 @@ function setReadOnly(revert){
 function setStatusOf(t,st,quiet){
   if(t.status===st)return;
   var was=t.status;
-  if(st==='done'){t.completedAt=TODAY;t.blocked=null;}else if(was==='done')t.completedAt='';
+  if(st==='done'){t.completedAt=TODAY;t.doneAt=new Date().toISOString();t.blocked=null;}else if(was==='done'){t.completedAt='';t.doneAt='';}
   t.status=st;
   if(quiet)return;
   if(st==='done'){
@@ -2809,13 +2811,13 @@ root.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act'),id=el.getAttribute('data-id');
   if(a==='toggle-done'){e.stopPropagation();if(!editable)return;var t=task(id);if(!t)return;
-    var wasDone=t.status==='done',prev={status:t.status,completedAt:t.completedAt,blocked:t.blocked?JSON.parse(JSON.stringify(t.blocked)):t.blocked,today:t.today},nBefore=S.tasks.length;
+    var wasDone=t.status==='done',prev={status:t.status,completedAt:t.completedAt,doneAt:t.doneAt||'',blocked:t.blocked?JSON.parse(JSON.stringify(t.blocked)):t.blocked,today:t.today},nBefore=S.tasks.length;
     setStatusOf(t,wasDone?'todo':'done');commit();
     if(!wasDone){var spawned=S.tasks.slice(nBefore).map(function(x){return x.id;});
       undoToast('Done: “'+(t.title.length>40?t.title.slice(0,40)+'…':t.title)+'”',function(){
         var tt=task(t.id);if(!tt)return;
         if(spawned.length)S.tasks=S.tasks.filter(function(x){return spawned.indexOf(x.id)<0;});
-        tt.status=prev.status;tt.completedAt=prev.completedAt;tt.blocked=prev.blocked;tt.today=prev.today;
+        tt.status=prev.status;tt.completedAt=prev.completedAt;tt.doneAt=prev.doneAt;tt.blocked=prev.blocked;tt.today=prev.today;
         logAct('Reopened “'+tt.title+'”',tt);commit();toast('Brought back');
       });}
     return;}
