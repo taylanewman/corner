@@ -345,6 +345,7 @@ svg{display:block;flex:none}
 .subs{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
 .sub-i{display:flex;align-items:center;gap:9px;padding:4px 2px;border-radius:6px}
 .sub-i span{flex:1;font-size:14px;font-weight:400;color:var(--text)}
+.sub-i span[data-subedit]{cursor:text}.sub-i .sub-edit{flex:1;font-size:14px;padding:3px 8px;min-width:0}
 .sub-i.done span{text-decoration:line-through;color:var(--muted)}
 .sub-i .x{opacity:0} .sub-i:hover .x{opacity:1}
 .sub-i .check{width:18px;height:18px;border-radius:5px}
@@ -3193,9 +3194,17 @@ function openTask(id,preset){
       });
     });
   }
+  if(editable)d.addEventListener('dblclick',function(e){
+    var sp=e.target.closest&&e.target.closest('[data-subedit]');if(!sp||!d.contains(sp))return;
+    var i=+sp.getAttribute('data-subedit'),it=t.subtasks[i];if(!it)return;
+    var inp=document.createElement('input');inp.className='sub-edit';inp.value=it.text;sp.replaceWith(inp);inp.focus();inp.select();
+    var done=false,finish=function(keep){if(done)return;done=true;var v=inp.value.trim();if(keep&&v)it.text=v;drawSubs();};
+    inp.addEventListener('keydown',function(k){if(k.key==='Enter'){k.preventDefault();finish(true);}else if(k.key==='Escape'){k.preventDefault();k.stopPropagation();finish(false);}});
+    inp.addEventListener('blur',function(){finish(true);});
+  });
   function drawSubs(){
     var box=d.querySelector('#f-subs');
-    box.innerHTML=t.subtasks.map(function(s,i){return '<div class="sub-i'+(s.done?' done':'')+'"><button class="check'+(s.done?' on':'')+'" data-sub="'+i+'"'+dis+' aria-label="Toggle item">'+ico.check+'</button><span>'+esc(s.text)+'</span>'+(editable?'<button class="icon-btn sm x" data-subdel="'+i+'" aria-label="Remove item">'+ico.x+'</button>':'')+'</div>';}).join('')||(editable?'':'<div class="hint">No checklist items.</div>');
+    box.innerHTML=t.subtasks.map(function(s,i){return '<div class="sub-i'+(s.done?' done':'')+'"><button class="check'+(s.done?' on':'')+'" data-sub="'+i+'"'+dis+' aria-label="Toggle item">'+ico.check+'</button><span'+(editable?' data-subedit="'+i+'" title="Double-click to edit"':'')+'>'+esc(s.text)+'</span>'+(editable?'<button class="icon-btn sm x" data-subdel="'+i+'" aria-label="Remove item">'+ico.x+'</button>':'')+'</div>';}).join('')||(editable?'':'<div class="hint">No checklist items.</div>');
     var done=t.subtasks.filter(function(s){return s.done;}).length;
     d.querySelector('#f-prog').innerHTML=t.subtasks.length?'<span class="prog">'+done+'/'+t.subtasks.length+'</span>':'';
   }
