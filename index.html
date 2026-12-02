@@ -726,6 +726,10 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cal-hd span{padding:8px 10px;font-size:12px;font-weight:600;color:var(--faint);border-bottom:1px solid var(--line)}
 .cal-row{border-top:1px solid var(--line)}
 .cal-row:first-of-type{border-top:0}
+.cal-mode{margin:0 8px 0 0}
+.cal-week .cal-day{min-height:440px}
+.cal-week .cal-dn{font-size:14px}
+.cal-week .cal-t{font-size:13px;padding:5px 8px}
 .cal-day{min-height:104px;padding:6px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:3px;transition:background .12s}
 .cal-day:first-child{border-left:0}
 .cal-day.out{background:var(--bg)}
@@ -1224,7 +1228,9 @@ function topbar(){
   var title='',sub='',actions='';
   if(ui.view==='today'){title='';sub='';}
   else if(ui.view==='calendar'){title=calLabel();
-    actions='<div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous month">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next month">›</button></div>';}
+    var cw=calMode()==='week';
+    actions='<div class="seg3 cal-mode" role="group" aria-label="Calendar view"><button data-act="cal-mode" data-m="week" class="'+(cw?'on':'')+'" aria-pressed="'+cw+'">Week</button><button data-act="cal-mode" data-m="month" class="'+(cw?'':'on')+'" aria-pressed="'+!cw+'">Month</button></div>'+
+      '<div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous '+(cw?'week':'month')+'">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next '+(cw?'week':'month')+'">›</button></div>';}
   else if(ui.view==='meeting'){title='Supervisor meeting prep';sub='Everything you need for your next meeting, in one place.';}
   else if(ui.view==='review'){title='Weekly review';sub='Week of '+fmtDue(weekStart())+'. Look back, tidy up, look ahead.';}
   else if(ui.view==='activity'){title='Activity';sub='A history of what changed and when.';}
@@ -2394,18 +2400,21 @@ function activityView(){
 }
 
 /* ---------- calendar ---------- */
+function calMode(){if(!ui.calMode){try{ui.calMode=localStorage.getItem('pm-calmode')||'month';}catch(_){ui.calMode='month';}}return ui.calMode;}
 function calendarView(){
+  var wkMode=calMode()==='week';
   var m=ui.calMonth||TODAY.slice(0,7),y=+m.slice(0,4),mo=+m.slice(5,7)-1;
   var first=new Date(y,mo,1),start=weekStart(dstr(first)),cap=+S.settings.weeklyHours||40;
+  if(wkMode){start=ui.calWeek||weekStart(TODAY);var sd=parseD(start);y=sd.getFullYear();mo=-1;first=sd;}
   var lt=liveTasks().filter(function(t){return t.due;});
   var meetDays={};S.meetings.forEach(function(x){meetDays[x.date]=1;});
-  var h='<div class="cal"><div class="cal-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(d){return '<span>'+d+'</span>';}).join('')+'<span class="wk">Load</span></div>';
-  for(var w=0;w<6;w++){
+  var h='<div class="cal'+(wkMode?' cal-week':'')+'"><div class="cal-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(d,i){return '<span>'+d+'</span>';}).join('')+'<span class="wk">Load</span></div>';
+  for(var w=0;w<(wkMode?1:6);w++){
     var ws=addTo(start,w*7);
-    if(w>0&&parseD(ws).getMonth()!==mo&&parseD(ws)>first)break;
+    if(!wkMode&&w>0&&parseD(ws).getMonth()!==mo&&parseD(ws)>first)break;
     h+='<div class="cal-row">';
     for(var i=0;i<7;i++){
-      var ds=addTo(ws,i),dd=parseD(ds),out=dd.getMonth()!==mo;
+      var ds=addTo(ws,i),dd=parseD(ds),out=!wkMode&&dd.getMonth()!==mo;
       var ts=lt.filter(function(t){return t.due===ds;}).sort(function(a,b){return (a.status==='done')-(b.status==='done')||PRIO_RANK[a.priority]-PRIO_RANK[b.priority];});
       h+='<div class="cal-day'+(out?' out':'')+(ds===TODAY?' today':'')+'" data-date="'+ds+'"><div class="cal-dn">'+dd.getDate()+(meetDays[ds]?'<span class="cal-meet" title="Supervisor meeting">'+ico.meet+'</span>':'')+'</div>'+
         ts.map(function(t){var p=proj(t.projectId);return '<div class="cal-t '+taskHeat(t)+(t.status==='done'?' done':'')+(stuckDays(t)>=0?' stuck':'')+'" draggable="'+(editable?'true':'false')+'" data-cal="'+t.id+'" data-act="open-task" data-id="'+t.id+'" style="--c:'+esc(p?p.color:'#999')+'" title="'+esc(t.title)+'">'+esc(t.title)+'</div>';}).join('')+'</div>';
@@ -2415,8 +2424,13 @@ function calendarView(){
   }
   return h+'</div><p class="hint" style="margin-top:10px">'+(editable?'Drag a task to another day to reschedule it. Double-click a day to add a task. ':'')+'The Load column adds up time estimates for each week (you’ve set '+cap+'h a week).</p>';
 }
-function calLabel(){var m=ui.calMonth||TODAY.slice(0,7);return new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});}
-function calShift(n){var m=ui.calMonth||TODAY.slice(0,7),d=new Date(+m.slice(0,4),+m.slice(5,7)-1+n,1);ui.calMonth=n===0?TODAY.slice(0,7):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function calLabel(){
+  if(calMode()==='week'){var a=parseD(ui.calWeek||weekStart(TODAY)),b=parseD(addTo(dstr(a),6)),same=a.getMonth()===b.getMonth();
+    var md=function(x){return x.toLocaleDateString(undefined,{month:'short',day:'numeric'});};
+    return md(a)+' – '+(same?b.getDate():md(b))+', '+b.getFullYear();}
+  var m=ui.calMonth||TODAY.slice(0,7);return new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});}
+function calShift(n){
+  if(calMode()==='week'){ui.calWeek=n===0?weekStart(TODAY):addTo(ui.calWeek||weekStart(TODAY),7*n);ui.calMonth=ui.calWeek.slice(0,7);return;}var m=ui.calMonth||TODAY.slice(0,7),d=new Date(+m.slice(0,4),+m.slice(5,7)-1+n,1);ui.calMonth=n===0?TODAY.slice(0,7):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 
 /* ---------- templates ---------- */
 function saveTemplate(p){
@@ -2853,6 +2867,10 @@ root.addEventListener('click',function(e){
     case 'skip-today':var sk=task(id);if(sk){sk.skip=TODAY;if(sk.today===TODAY)sk.today='';commit();}break;
     case 'pick-today':openPickToday();break;
     case 'cal-nav':calShift(+el.getAttribute('data-n'));render();break;
+    case 'cal-mode':{var nm=el.getAttribute('data-m');if(nm===calMode())break;
+      if(nm==='week'){var cm=ui.calMonth||TODAY.slice(0,7);ui.calWeek=cm===TODAY.slice(0,7)?weekStart(TODAY):weekStart(cm+'-01');}
+      else ui.calMonth=(ui.calWeek||weekStart(TODAY)).slice(0,7);
+      ui.calMode=nm;try{localStorage.setItem('pm-calmode',nm);}catch(_){}render();break;}
     case 'copy-stuck':var who=id,sl=stuckTasks().filter(function(t){return who==='all'||t.blocked.by===who;}).sort(function(a,b){return stuckDays(b)-stuckDays(a);});
       var ctx2=sl.map(function(t){var p=proj(t.projectId);return '- '+t.title+(p?' ('+p.name+')':'')+(who==='all'?' – '+(t.blocked.by==='team'?'team':'supervisor'):'')+', waiting '+dayWord(stuckDays(t))+(t.blocked.note?': '+t.blocked.note:'');}).join('\n');
       if(!ctx2){toast('Nothing to copy');break;}
