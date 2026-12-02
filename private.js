@@ -362,7 +362,7 @@
         var h = r[n].exists ? r[n].data() : {}, x = r[n + 1].exists ? r[n + 1].data() : {};
         var st = { version: core.version || 1, title: core.title, projects: core.projects || [], links: core.links || [], thoughts: core.thoughts || [], settings: core.settings,
           questions: core.questions || [], meetingDraft: core.meetingDraft || '', focusOrder: core.focusOrder || [], tasks: tasks,
-          activity: h.activity || [], meetings: h.meetings || [], reviews: h.reviews || [], templates: x.templates || [] };
+          activity: h.activity || [], meetings: h.meetings || [], reviews: h.reviews || [], templates: x.templates || [], events: x.events || [] };
         var blob = new Blob([JSON.stringify(st, null, 1)], { type: 'application/json' });
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
         a.download = 'corner-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click();
