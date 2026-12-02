@@ -32,3 +32,4 @@ Corner (private version)
 2026-12-02  Calendar Week / Month toggle
 2026-12-02  Calendar search
 2026-12-02  Calendar events with times and repeats
+2026-12-02  Drag events; Today's events card
