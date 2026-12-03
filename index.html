@@ -767,7 +767,9 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .yd-l{font-size:10.5px;line-height:1.25;padding:1px 4px;border-radius:4px;background:#fff;border-left:3px solid var(--c);color:#2a2430;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yd-l.ev{background:var(--c);color:#fff;border-left-color:var(--c)}.yd-l.done{opacity:.5;text-decoration:line-through}
 .yd-more{font-size:10px;font-weight:700;color:#7a7080}
-.year-title-print{display:none}
+.year-band{position:sticky;left:0;padding:14px 16px 8px;font-size:22px;font-weight:800;letter-spacing:-.01em;color:#2a2430;background:#fffdfa;border-top:1px solid #eee6ee}
+.year-band:first-child{border-top:0;padding-top:10px}
+.year-end{padding:16px;text-align:center;font-size:13px;color:#7a7080;background:#fffdfa}
 @media print{
   body.print-year *{visibility:hidden!important}
   body.print-year .year-wrap,body.print-year .year-wrap *{visibility:visible!important}
@@ -777,7 +779,9 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
   body.print-year .year.vert{grid-template-columns:repeat(var(--n,12),1fr)}
   body.print-year .yd{min-height:0;padding:2px 3px}
   body.print-year .yd-l{font-size:7px}body.print-year .yd-n{font-size:8px}body.print-year .yd-n i{font-size:7px;margin-right:2px}body.print-year .year .yh{font-size:9px;padding:3px;position:static}
-  body.print-year .year-title-print{display:block;font-size:20px;font-weight:800;text-align:center;margin:0 0 6px}
+  body.print-year .year-band{position:static;text-align:center;font-size:18px;padding:0 0 4px;border:0}
+  body.print-year .year-band:not(:first-child){break-before:page}
+  body.print-year .year-end{display:none}
   body.print-year .ycw,body.print-year .yh{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   @page{size:landscape;margin:8mm}
 }
@@ -2682,11 +2686,12 @@ var YEAR_PALS={
 function yearPal(){if(!ui.yearPal){try{ui.yearPal=localStorage.getItem('pm-yearpal')||'pastel';}catch(_){ui.yearPal='pastel';}}if(!YEAR_PALS[ui.yearPal])ui.yearPal='pastel';return ui.yearPal;}
 function yearHidePast(){if(ui.yearHidePast===undefined){try{ui.yearHidePast=localStorage.getItem('pm-yearhidepast')==='1';}catch(_){ui.yearHidePast=false;}}return ui.yearHidePast;}
 function yearLayout(){if(!ui.yearLayout){try{ui.yearLayout=localStorage.getItem('pm-yearlayout')||'vert';}catch(_){ui.yearLayout='vert';}}return ui.yearLayout;}
+var YEAR_RUN_TO=2028;
 function yearView(lt,cq){
   var y=ui.calYear||+TODAY.slice(0,4),pal=YEAR_PALS[yearPal()].c,lay=yearLayout(),MN=['January','February','March','April','May','June','July','August','September','October','November','December'],WL=['S','M','T','W','T','F','S'];
-  var thisY=+TODAY.slice(0,4),hidePast=yearHidePast(),fromM=(hidePast&&y===thisY)?(+TODAY.slice(5,7)-1):0,months=[];for(var mi=fromM;mi<12;mi++)months.push(mi);
-  var byDay={};lt.forEach(function(t){if(t.due.slice(0,4)===String(y))(byDay[t.due]=byDay[t.due]||[]).push(t);});
-  var cell=function(mo,d){
+  var thisY=+TODAY.slice(0,4),hidePast=yearHidePast(),lastY=Math.max(y,YEAR_RUN_TO);
+  var byDay={};lt.forEach(function(t){var ty=+t.due.slice(0,4);if(ty>=y&&ty<=lastY)(byDay[t.due]=byDay[t.due]||[]).push(t);});
+  var cell=function(y,mo,d){
     var dim=new Date(y,mo+1,0).getDate();if(d>dim)return '<div class="yd none" aria-hidden="true"></div>';
     var ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),dw=new Date(y,mo,d).getDay();
     var evs=evsOn(ds,cq),ts=(byDay[ds]||[]),items=evs.map(function(e){return {t:e.title,c:evColor(e),ev:1};}).concat(ts.map(function(t){var p=proj(t.projectId);return {t:t.title,c:p?p.color:'#999',done:t.status==='done'};}));
@@ -2697,15 +2702,21 @@ function yearView(lt,cq){
       (items.length>2?'<span class="yd-more">+'+(items.length-2)+'</span>':'')+'</div>';};
   var h='<div class="year-tools no-present"><div class="seg3" role="group" aria-label="Year layout"><button data-act="year-layout" data-l="vert" class="'+(lay==='vert'?'on':'')+'">▥ Vertical</button><button data-act="year-layout" data-l="horiz" class="'+(lay==='horiz'?'on':'')+'">▤ Horizontal</button></div>'+
     (y===thisY&&+TODAY.slice(5,7)>1?'<button class="btn ghost sm" data-act="year-past" aria-pressed="'+hidePast+'">'+(hidePast?'👁 Show past months':'🙈 Hide past months')+'</button>':'')+'<button class="btn ghost sm" data-act="year-pal" title="Change month colors">🎨 '+esc(YEAR_PALS[yearPal()].name)+'</button><span class="grow"></span><span class="hint">Click a day to open its week'+(editable?'. Double-click to add an event':'')+'.</span><button class="btn ghost sm" data-act="year-print">🖨 Print</button></div>';
-  h+='<div class="year-wrap"><div class="year-title-print">'+y+'</div><div class="year '+lay+'"'+' style="--n:'+months.length+'"'+'>';
+  h+='<div class="year-wrap">';
+  for(var yy=y;yy<=lastY;yy++){
+  var fromM=(hidePast&&yy===thisY)?(+TODAY.slice(5,7)-1):0,months=[];for(var mi=fromM;mi<12;mi++)months.push(mi);
+  h+='<div class="year-band" data-y="'+yy+'">'+yy+'</div><div class="year '+lay+'" style="--n:'+months.length+'">';
+  (function(y){
   if(lay==='vert'){
     months.forEach(function(m){h+='<div class="yh" style="--m:'+pal[m]+'">'+MN[m]+'</div>';});
-    for(var d=1;d<=31;d++)months.forEach(function(m2){h+='<div class="ycw" style="--m:'+pal[m2]+'">'+cell(m2,d)+'</div>';});
+    for(var d=1;d<=31;d++)months.forEach(function(m2){h+='<div class="ycw" style="--m:'+pal[m2]+'">'+cell(y,m2,d)+'</div>';});
   }else{
     h+='<div class="yh corner"></div>';for(var d2=1;d2<=31;d2++)h+='<div class="yh num">'+d2+'</div>';
-    months.forEach(function(m3){h+='<div class="yh side" style="--m:'+pal[m3]+'">'+MN[m3].slice(0,3)+'</div>';for(var d3=1;d3<=31;d3++)h+='<div class="ycw" style="--m:'+pal[m3]+'">'+cell(m3,d3)+'</div>';});
-  }
-  return h+'</div></div>';
+    months.forEach(function(m3){h+='<div class="yh side" style="--m:'+pal[m3]+'">'+MN[m3].slice(0,3)+'</div>';for(var d3=1;d3<=31;d3++)h+='<div class="ycw" style="--m:'+pal[m3]+'">'+cell(y,m3,d3)+'</div>';});
+  }})(yy);
+  h+='</div>';}
+  if(y<YEAR_RUN_TO)h+='<div class="year-end">That’s as far as the planner goes, through December '+YEAR_RUN_TO+'. Use › to go further.</div>';
+  return h+'</div>';
 }
 function calMode(){if(!ui.calMode){try{ui.calMode=localStorage.getItem('pm-calmode')||'month';}catch(_){ui.calMode='month';}}return ui.calMode;}
 function calendarView(){
@@ -2767,6 +2778,9 @@ document.addEventListener('keydown',function(e){
   var a=document.activeElement;if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable)||document.querySelector('.dialog'))return;
   e.preventDefault();calFlip(e.key==='ArrowRight'?1:-1);
 });
+document.addEventListener('scroll',function(e){var w=e.target;if(!w||!w.classList||!w.classList.contains('year-wrap'))return;
+  var bands=w.querySelectorAll('.year-band'),cur=null,wt=w.getBoundingClientRect().top;for(var i=0;i<bands.length;i++){if(bands[i].getBoundingClientRect().top-wt<=60)cur=bands[i];}
+  var h1=document.querySelector('.main h1, h1');if(cur&&h1&&h1.textContent!==cur.getAttribute('data-y'))h1.textContent=cur.getAttribute('data-y');},true);
 window.addEventListener('afterprint',function(){document.body.classList.remove('print-year');});
 function calShift(n){
   if(calMode()==='year'){ui.calYear=n===0?+TODAY.slice(0,4):(ui.calYear||+TODAY.slice(0,4))+n;return;}
