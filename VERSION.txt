@@ -55,3 +55,4 @@ Corner (private version)
 2026-12-03  Fix false sync pop-up
 2026-12-03  Timed tasks
 2026-12-03  Task time behind + time
+2026-12-03  Plan my day reschedule
