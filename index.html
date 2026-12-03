@@ -918,7 +918,7 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 .pd-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.pd-tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
 .pd-tag.red{background:color-mix(in srgb,#e5484d 12%,var(--surface));color:#c2373c}.pd-tag.hi{background:color-mix(in srgb,#f59e0b 14%,var(--surface));color:#a16207}.pd-tag.ok{background:color-mix(in srgb,#22c55e 14%,var(--surface));color:#15803d}
 .pd-mv{display:flex;gap:2px}
-.pd-rs.on{background:var(--surface-2)}
+.pd-rs.on{background:var(--surface-2)}.pd-menu .pd-del{color:var(--red);margin-left:auto}.pd-tmw+.pd-del{margin-left:0}
 .pd-menu{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .pd-menu .btn.sm{padding:4px 10px;font-size:12.5px}.pd-tmw{display:inline-flex;align-items:center;gap:6px;margin-left:auto}.pd-time{height:30px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
 .pd-list li.pd-sep{border:0;background:none;padding:8px 2px 0;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
@@ -2024,15 +2024,17 @@ function openPlanDay(tmr){
     '<ol class="pd-list" id="pd-list"></ol>'+
     '<div class="dlg-f"><span class="hint">Nothing changes until you save.</span><span class="grow"></span><button class="btn ghost" data-m="close">Not now</button><button class="btn primary" data-m="use">Use this order</button></div>','pd-dlg');
   var ol=d.querySelector('#pd-list'),pend={},times={},menu='';
-  var TMR=addTo(PD,1),moveLabel=function(x){return x.kind==='nottoday'?(tmr?'Not tomorrow':'Not today'):x.date===TMR?(tmr?'Day after':'Tomorrow'):fmtDue(x.date);};
+  var TMR=addTo(PD,1),moveLabel=function(x){return x.kind==='delete'?'Delete':x.kind==='nottoday'?(tmr?'Not tomorrow':'Not today'):x.date===TMR?(tmr?'Day after':'Tomorrow'):fmtDue(x.date);};
+  function menuHtml(t,tmv){var pm=pend[t.id];return '<div class="pd-menu">'+(pm?'<button class="btn sm" data-pa="keep">↩ Keep it '+(tmr?'tomorrow':'today')+'</button>':'')+'<button class="btn sm" data-pa="tomorrow">'+(tmr?'Day after':'Tomorrow')+'</button><button class="btn sm" data-pa="date">📅 Pick a date…</button><button class="btn sm" data-pa="nottoday">'+(tmr?'Not tomorrow':'Not today')+'</button>'+
+      (pm?'':'<span class="pd-tmw"><input type="time" step="300" class="pd-time" value="'+esc(tmv||'')+'" aria-label="Time"><button class="btn sm" data-pa="time">Set time</button>'+(tmv?'<button class="link-btn sm" data-pa="notime">no time</button>':'')+'</span>')+
+      (pm&&pm.kind==='delete'?'':'<button class="btn sm danger pd-del" data-pa="delete">🗑 Delete</button>')+'</div>';}
   function draw(){var n=0,shown=order.filter(function(t){return !pend[t.id];}),moved=order.filter(function(t){return pend[t.id];});
     ol.innerHTML=shown.concat(moved).map(function(t,i){var p=proj(t.projectId),pm=pend[t.id];
-    if(pm)return (t===moved[0]?'<li class="pd-sep" aria-hidden="true">Moved off '+dayW+'</li>':'')+'<li data-id="'+t.id+'" class="pd-moved"><span class="pd-n">–</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+'</div><div class="pd-tags"><span class="pd-tag ok">→ '+esc(moveLabel(pm))+'</span></div></div><button class="link-btn sm" data-pu="'+t.id+'">Undo</button></li>';
+    if(pm)return (t===moved[0]?'<li class="pd-sep" aria-hidden="true">Moved off '+dayW+'</li>':'')+'<li data-id="'+t.id+'" class="pd-moved"><span class="pd-n">–</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+'</div><div class="pd-tags"><span class="pd-tag '+(pm.kind==='delete'?'red':'ok')+'">'+(pm.kind==='delete'?'🗑 ':'→ ')+esc(moveLabel(pm))+'</span></div>'+(menu===t.id?menuHtml(t,''):'')+'</div><button class="link-btn sm" data-pr="'+t.id+'">Change</button><button class="link-btn sm" data-pu="'+t.id+'">Undo</button></li>';
     n++;var tmv=times[t.id]!==undefined?times[t.id]:t.time;
     return '<li data-id="'+t.id+'"><span class="pd-grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span><span class="pd-n">'+n+'</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+(+t.est?'<span class="pd-est">'+fmtHours(+t.est)+'</span>':'')+'</div>'+
     (function(tg){if(tmv)tg=[['tm','🕑 '+fmtTime(tmv)]].concat(tg);if(!onList[t.id])tg.push(['','Wasn’t on today’s list: saving adds it']);return tg.length?'<div class="pd-tags">'+tg.map(function(x){return '<span class="pd-tag '+x[0]+'">'+esc(x[1])+'</span>';}).join('')+'</div>':'';})(pdTags(t,i,mode))+
-    (menu===t.id?'<div class="pd-menu"><button class="btn sm" data-pa="tomorrow">'+(tmr?'Day after':'Tomorrow')+'</button><button class="btn sm" data-pa="date">📅 Pick a date…</button><button class="btn sm" data-pa="nottoday">'+(tmr?'Not tomorrow':'Not today')+'</button>'+
-      '<span class="pd-tmw"><input type="time" step="300" class="pd-time" value="'+esc(tmv||'')+'" aria-label="Time"><button class="btn sm" data-pa="time">Set time</button>'+(tmv?'<button class="link-btn sm" data-pa="notime">no time</button>':'')+'</span></div>':'')+'</div>'+
+    (menu===t.id?menuHtml(t,tmv):'')+'</div>'+
     '<span class="pd-mv"><button class="icon-btn sm pd-rs'+(menu===t.id?' on':'')+'" data-pr="'+t.id+'" title="Reschedule or set a time" aria-label="Reschedule">📅</button><button class="icon-btn sm" data-mv="-1" aria-label="Move up">↑</button><button class="icon-btn sm" data-mv="1" aria-label="Move down">↓</button></span></li>';}).join('');}
   draw();
   d.addEventListener('click',function(e){
@@ -2040,7 +2042,9 @@ function openPlanDay(tmr){
     var pr=e.target.closest('[data-pr]');if(pr){var pid=pr.getAttribute('data-pr');menu=menu===pid?'':pid;draw();return;}
     var pu=e.target.closest('[data-pu]');if(pu){delete pend[pu.getAttribute('data-pu')];draw();return;}
     var pa=e.target.closest('[data-pa]');if(pa){var act=pa.getAttribute('data-pa'),tid=menu;if(!tid)return;
-      if(act==='tomorrow'){pend[tid]={kind:'date',date:TMR};menu='';draw();}
+      if(act==='keep'){delete pend[tid];menu='';draw();}
+      else if(act==='delete'){pend[tid]={kind:'delete'};menu='';draw();}
+      else if(act==='tomorrow'){pend[tid]={kind:'date',date:TMR};menu='';draw();}
       else if(act==='nottoday'){pend[tid]={kind:'nottoday'};menu='';draw();}
       else if(act==='date'){gpOpen(pa,function(ds){if(ds<=PD){toast('Pick a day after '+dayW+', or use “Set time”');return;}pend[tid]={kind:'date',date:ds};menu='';draw();});}
       else if(act==='time'){var tv=ol.querySelector('.pd-time');if(!tv||!/^\d{2}:\d{2}$/.test(tv.value)){tv&&tv.focus();return;}times[tid]=tv.value;menu='';draw();}
@@ -2049,16 +2053,20 @@ function openPlanDay(tmr){
     var mv=e.target.closest('[data-mv]');if(mv){var li=mv.closest('li'),i=order.findIndex(function(t){return t.id===li.getAttribute('data-id');}),j=i+(+mv.getAttribute('data-mv'));if(j<0||j>=order.length)return;var x=order.splice(i,1)[0];order.splice(j,0,x);draw();return;}
     var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
     if(m==='close')closeModal();
-    if(m==='use'){var prev=(S.focusOrder||[]).slice(),touched={},nMoved=0,nTimed=0;
+    if(m==='use'){var prev=(S.focusOrder||[]).slice(),touched={},nMoved=0,nTimed=0,gone=[],depsBefore={};
+      order.forEach(function(t){if(pend[t.id]&&pend[t.id].kind==='delete')gone.push(t);});
+      if(gone.length){var gi={};gone.forEach(function(t){gi[t.id]=1;});S.tasks.forEach(function(x){if(x.deps&&x.deps.some(function(z){return gi[z];}))depsBefore[x.id]=x.deps.slice();});}
       order.forEach(function(t){touched[t.id]={due:t.due,today:t.today,skip:t.skip,time:t.time};});
       order.forEach(function(t){var pm=pend[t.id];
+        if(pm&&pm.kind==='delete'){logAct('Deleted “'+t.title+'”',{id:t.id,projectId:t.projectId,title:t.title});return;}
         if(pm){nMoved++;t.skip=PD;if(t.today===PD)t.today='';if(pm.kind==='date'){t.due=pm.date;logAct('Rescheduled “'+t.title+'” to '+fmtDue(pm.date),t);}else logAct('Took “'+t.title+'” off '+dayW,t);}
         else if(!tmr)t.today=TODAY;   /* your saved plan is today's list: pin everything you kept */
         else if(t.today!==TODAY)t.today=PD;   /* ...or tomorrow's (it shows up on Today tomorrow morning) */
         if(!pm&&times[t.id]!==undefined&&times[t.id]!==(t.time||'')){nTimed++;t.time=times[t.id];if(t.time&&!t.due)t.due=PD;logAct(t.time?'Set “'+t.title+'” for '+fmtTime(t.time)+' '+dayW:'Removed the time from “'+t.title+'”',t);}
       });
+      if(gone.length){var gid={};gone.forEach(function(t){gid[t.id]=1;});S.tasks=S.tasks.filter(function(x){return !gid[x.id];});S.tasks.forEach(function(x){if(depsBefore[x.id])x.deps=x.deps.filter(function(z){return !gid[z];});});}
       setFocusOrder(order.filter(function(t){return !pend[t.id];}).map(function(t){return t.id;}));closeModal();commit();
-      undoToast((tmr?'Tomorrow’s':'Today’s')+' plan saved'+(nMoved?' · '+nMoved+' moved':'')+(nTimed?' · '+nTimed+' timed':''),function(){S.focusOrder=prev;Object.keys(touched).forEach(function(id){var tt=task(id);if(tt){var o=touched[id];tt.due=o.due;tt.today=o.today;tt.skip=o.skip;tt.time=o.time;}});commit();});}
+      undoToast((tmr?'Tomorrow’s':'Today’s')+' plan saved'+(nMoved?' · '+nMoved+' moved':'')+(gone.length?' · '+gone.length+' deleted':'')+(nTimed?' · '+nTimed+' timed':''),function(){S.focusOrder=prev;gone.forEach(function(t){if(!task(t.id))S.tasks.push(t);});Object.keys(depsBefore).forEach(function(id){var x=task(id);if(x)x.deps=depsBefore[id];});Object.keys(touched).forEach(function(id){var tt=task(id);if(tt){var o=touched[id];tt.due=o.due;tt.today=o.today;tt.skip=o.skip;tt.time=o.time;}});commit();});}
   });
   var dr=null;
   ol.addEventListener('pointerdown',function(e){var g=e.target.closest('.pd-grip');if(!g)return;e.preventDefault();var li=g.closest('li');dr={li:li,pid:e.pointerId,y:e.clientY,raf:0};li.classList.add('pd-drag');try{g.setPointerCapture(e.pointerId);}catch(_){}
