@@ -741,9 +741,11 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cal-ev.allday{background:color-mix(in srgb,var(--c) 22%,var(--surface));color:var(--text);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
 .cal-ev:hover,.cg-ev:hover{filter:brightness(1.06)}
 .cal-ev.flash,.cg-ev.flash{outline:2px solid var(--accent);outline-offset:1px}
-.cal-grid{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 58px;border-top:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--hh));box-sizing:content-box}
-.cg-col{position:relative;border-left:1px solid var(--line);min-width:0}.cg-col:first-child{border-left:0}.cg-col.today{background:color-mix(in srgb,var(--accent) 5%,transparent)}
-.cg-gut{position:relative;border-left:1px solid var(--line)}.cg-gut span{position:absolute;left:6px;font-size:10.5px;font-weight:600;color:var(--faint);transform:translateY(2px)}
+.cal-grid{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 58px;border-top:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--line) 45%,transparent) 0 1px,transparent 1px var(--hh));box-sizing:content-box}
+.cg-col{position:relative;border-left:1px solid color-mix(in srgb,var(--line) 45%,transparent);min-width:0}.cg-col:first-child{border-left:0}.cg-col.today{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.cg-gut{position:relative;border-left:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
+.cg-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;border:0;border-top:1px solid var(--line);background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;text-align:left}
+.cg-toggle:hover{color:var(--text)}.cg-toggle .cg-car{width:12px;color:var(--accent)}.cg-toggle .cg-n{margin-left:auto;font-weight:600;color:var(--faint)}.cg-gut span{position:absolute;left:6px;font-size:10px;font-weight:600;color:var(--faint);transform:translateY(1px)}
 .cg-ev{position:absolute;box-sizing:border-box;padding:3px 6px;border-radius:6px;background:var(--c);color:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:1px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .cg-ev b{font-weight:700;overflow-wrap:anywhere}.cg-ev span{opacity:.85;font-size:10.5px}.cg-ev.short{flex-direction:row;gap:5px;align-items:baseline}.cg-ev.short b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.cg-ev.short span{white-space:nowrap;flex:none}
 .ev-add{margin-right:8px}
@@ -2582,10 +2584,13 @@ function evRepeatOpts(ds){var d=parseD(ds),dow=d.toLocaleDateString(undefined,{w
   return [['','Doesn’t repeat'],['daily','Every day'],['weekdays','Every weekday (Mon–Fri)'],['weekly','Every week on '+dow],['biweekly','Every 2 weeks on '+dow],['monthly','Every month on the '+n+sfx],['yearly','Every year on '+d.toLocaleDateString(undefined,{month:'long',day:'numeric'})]];}
 function evRepeatText(e){if(!e.repeat)return '';var o=evRepeatOpts(e.date).filter(function(x){return x[0]===e.repeat;})[0];return (o?o[1]:'')+(e.until?' until '+fmtDue(e.until):'');}
 function evChip(e,ds){return '<div draggable="'+(editable?'true':'false')+'" data-calev="'+e.id+'|'+ds+'" class="cal-ev'+(e.allDay?' allday':'')+(ui.calFlash===e.id?' flash':'')+'" data-act="open-event" data-id="'+e.id+'" data-occ="'+ds+'" style="--c:'+esc(evColor(e))+'" title="'+esc((e.allDay?'All day':fmtTime(e.start)+'–'+fmtTime(e.end))+' · '+e.title+(e.repeat?' ('+evRepeatText(e)+')':''))+'">'+(e.allDay?'':'<span class="ev-tm">'+fmtTime(e.start)+'</span>')+esc(e.title)+(e.repeat?'<span class="ev-rp" aria-label="repeats">↻</span>':'')+'</div>';}
+function cgOpen(){if(ui.cgOpen===undefined){try{ui.cgOpen=localStorage.getItem('pm-cghours')!=='0';}catch(_){ui.cgOpen=true;}}return ui.cgOpen;}
 function weekGrid(ws,q){
-  var days=[],lo=7*60,hi=20*60;for(var i=0;i<7;i++){var ds=addTo(ws,i),ev=evsOn(ds,q).filter(function(e){return !e.allDay;});ev.forEach(function(e){lo=Math.min(lo,Math.floor(evMins(e.start)/60)*60);hi=Math.max(hi,Math.ceil(Math.max(evMins(e.end),evMins(e.start)+30)/60)*60);});days.push({ds:ds,ev:ev});}
-  hi=Math.min(hi,24*60);var HH=46,rows=(hi-lo)/60;
-  var h='<div class="cal-grid" style="--hh:'+HH+'px;height:'+(rows*HH)+'px">';
+  var days=[],lo=7*60,hi=19*60;for(var i=0;i<7;i++){var ds=addTo(ws,i),ev=evsOn(ds,q).filter(function(e){return !e.allDay;});ev.forEach(function(e){lo=Math.min(lo,Math.floor(evMins(e.start)/60)*60);hi=Math.max(hi,Math.ceil(Math.max(evMins(e.end),evMins(e.start)+30)/60)*60);});days.push({ds:ds,ev:ev});}
+  hi=Math.min(hi,24*60);var HH=28,rows=(hi-lo)/60,nEv=days.reduce(function(a,D){return a+D.ev.length;},0),open=cgOpen();
+  var bar='<button class="cg-toggle" data-act="cg-toggle" aria-expanded="'+open+'"><span class="cg-car">'+(open?'▾':'▸')+'</span> Times · '+fmtTime(String(lo/60)+':00')+'–'+fmtTime(String(hi/60)+':00')+'<span class="cg-n">'+(nEv?nEv+' timed event'+(nEv===1?'':'s'):'no timed events')+'</span></button>';
+  if(!open)return bar;
+  var h=bar+'<div class="cal-grid" style="--hh:'+HH+'px;height:'+(rows*HH)+'px">';
   days.forEach(function(D){
     /* lay out overlaps side by side */
     var items=D.ev.map(function(e){var a=evMins(e.start),b=Math.max(evMins(e.end),a+20);return {e:e,a:a,b:b};}),groups=[],cur=null;
@@ -2679,7 +2684,7 @@ document.addEventListener('pointermove',function(e){
   e.preventDefault();
   g.el.style.pointerEvents='none';var under=document.elementFromPoint(e.clientX,e.clientY);g.el.style.pointerEvents='';
   var col=under&&under.closest&&under.closest('.cg-col');if(col&&col!==g.el.parentNode)col.appendChild(g.el);
-  col=g.el.parentNode;var hh=parseFloat(getComputedStyle(col.parentNode).getPropertyValue('--hh'))||46,cr=col.getBoundingClientRect();
+  col=g.el.parentNode;var hh=parseFloat(getComputedStyle(col.parentNode).getPropertyValue('--hh'))||28,cr=col.getBoundingClientRect();
   var y=Math.max(0,Math.min(e.clientY-cr.top-g.off,cr.height-g.el.offsetHeight));y=Math.round(y/(hh/4))*(hh/4);
   g.el.style.top=y+'px';g.el.style.left='2px';g.el.style.width='calc(100% - 4px)';g.y2=y;
   var lo=+col.getAttribute('data-lo'),st=lo+Math.round(y/hh*60),sp=g.el.querySelector('span');var ev=S.events.filter(function(x){return x.id===g.id;})[0];
@@ -2688,7 +2693,7 @@ document.addEventListener('pointermove',function(e){
 document.addEventListener('pointerup',function(e){
   var g=gDrag;gDrag=null;if(!g||!g.moved)return;gSwallow=true;setTimeout(function(){gSwallow=false;},50);
   var ev=S.events.filter(function(x){return x.id===g.id;})[0];if(!ev){render();return;}
-  var col=g.el.parentNode,hh=parseFloat(getComputedStyle(col.parentNode).getPropertyValue('--hh'))||46,lo=+col.getAttribute('data-lo');
+  var col=g.el.parentNode,hh=parseFloat(getComputedStyle(col.parentNode).getPropertyValue('--hh'))||28,lo=+col.getAttribute('data-lo');
   var st=lo+Math.round((g.y2||0)/hh*60);st=Math.round(st/15)*15;var dur=evMins(ev.end)-evMins(ev.start);if(st+dur>24*60-1)st=24*60-1-dur;
   var nd=col.getAttribute('data-date');
   if(nd===g.occ&&mm2t(st)===ev.start){render();return;}
@@ -3291,6 +3296,7 @@ root.addEventListener('click',function(e){
     case 'year-day':{var yd=el.getAttribute('data-date');clearTimeout(ui.ydT);var goYd=function(){ui.calWeek=weekStart(yd);ui.calMonth=yd.slice(0,7);ui.calMode='week';try{localStorage.setItem('pm-calmode','week');}catch(_){}render();window.scrollTo(0,0);};if(editable)ui.ydT=setTimeout(goYd,280);else goYd();break;}
     case 'year-layout':try{localStorage.setItem('pm-yearlayout',el.getAttribute('data-l'));}catch(_){}ui.yearLayout=el.getAttribute('data-l');render();break;
     case 'year-pal':var pals=Object.keys(YEAR_PALS),ni=(pals.indexOf(yearPal())+1)%pals.length;ui.yearPal=pals[ni];try{localStorage.setItem('pm-yearpal',ui.yearPal);}catch(_){}render();break;
+    case 'cg-toggle':ui.cgOpen=!cgOpen();try{localStorage.setItem('pm-cghours',ui.cgOpen?'1':'0');}catch(_){}render();break;
     case 'year-past':ui.yearHidePast=!yearHidePast();try{localStorage.setItem('pm-yearhidepast',ui.yearHidePast?'1':'0');}catch(_){}render();break;
     case 'year-print':document.body.classList.add('print-year');setTimeout(function(){window.print();},50);break;
     case 'cal-jump':{var jd=el.getAttribute('data-date');if(calMode()==='week')ui.calWeek=weekStart(jd);ui.calMonth=jd.slice(0,7);ui.calYear=+jd.slice(0,4);ui.calFlash=el.getAttribute('data-id');render();
@@ -3367,7 +3373,7 @@ root.addEventListener('dblclick',function(e){
   if(day&&editable&&!e.target.closest('.cal-t')&&!e.target.closest('.cal-ev'))openTask(null,{due:day.getAttribute('data-date')});
   var yd=e.target.closest&&e.target.closest('.yd[data-date]');if(yd&&editable){e.preventDefault();clearTimeout(ui.ydT);openEvent(null,null,{date:yd.getAttribute('data-date')});return;}
   var col=e.target.closest&&e.target.closest('.cg-col');
-  if(col&&editable&&!e.target.closest('.cg-ev')){var r=col.getBoundingClientRect(),hh=parseFloat(getComputedStyle(col.parentNode).getPropertyValue('--hh'))||46,mins=+col.getAttribute('data-lo')+Math.floor((e.clientY-r.top)/hh*2)*30;
+  if(col&&editable&&!e.target.closest('.cg-ev')){var r=col.getBoundingClientRect(),hh=parseFloat(getComputedStyle(col.parentNode).getPropertyValue('--hh'))||28,mins=+col.getAttribute('data-lo')+Math.floor((e.clientY-r.top)/hh*2)*30;
     openEvent(null,null,{date:col.getAttribute('data-date'),start:String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')});}
 });
 /* calendar drag */

@@ -44,3 +44,4 @@ Corner (private version)
 2026-12-03  Bigger calendar title
 2026-12-03  Calendar title solid
 2026-12-03  Roll-over more sensitive
+2026-12-03  Week view slimmer
