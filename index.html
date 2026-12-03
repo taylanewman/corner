@@ -1989,6 +1989,7 @@ function setFocusOrder(ids){
 /* ---------- Plan my day: a suggested order for today's list (simple rules, no AI) ---------- */
 var PD_PR={high:0,med:1,low:3},PD_DAY='';
 function pdSort(list,mode){
+  if(mode==='mine')return byFocusOrder(list);   /* the order you saved last time */
   var urg=function(t){return isOverdue(t)?0:(t.due===(PD_DAY||TODAY)?1:2);},pr=function(t){var v=PD_PR[t.priority];return v===undefined?2:v;};
   var blocked=list.filter(function(t){return t.blocked;}),free=list.filter(function(t){return !t.blocked;});
   free.sort(function(a,b){return (urg(a)-urg(b))||(pr(a)-pr(b))||((+a.est||9)-(+b.est||9))||(isOverdue(a)&&isOverdue(b)?(a.due<b.due?-1:1):0);});
@@ -2015,12 +2016,13 @@ function openPlanDay(tmr){
   var list=tmr?planTmrList():planDayList(),onList={};(tmr?list:focusList()).forEach(function(t){onList[t.id]=1;});
   if(!list.length){if(tmr)toast('Nothing is due or planned for tomorrow yet. Use Pick a date… on today’s plan, or set due dates to tomorrow.');return;}
   var dayWd=parseD(PD).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),dayW=tmr?'tomorrow':'today';
-  var mode='balanced',order=pdSort(list,mode),tot=list.reduce(function(a,t){return a+(+t.est||0);},0),noEst=list.filter(function(t){return !t.est;}).length;
+  var fo={};(S.focusOrder||[]).forEach(function(id){fo[id]=1;});var hasMine=list.filter(function(t){return fo[t.id];}).length>=Math.min(2,list.length);
+  var mode=hasMine?'mine':'balanced',order=pdSort(list,mode),tot=list.reduce(function(a,t){return a+(+t.est||0);},0),noEst=list.filter(function(t){return !t.est;}).length;
   var evs=evsOn(PD),nowM=new Date().getHours()*60+new Date().getMinutes();if(!tmr)evs=evs.filter(function(e){return e.allDay||evMins(e.end)>nowM;});
   var d=openModal('<div class="dlg-h"><h2>'+(tmr?'Planning tomorrow 🌙 <span class="pd-day">'+esc(dayWd)+'</span>':greet()+' ☀️')+'</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
     '<p class="pd-sub">You have <b>'+list.length+' thing'+(list.length===1?'':'s')+'</b> on '+dayW+'’s list'+(tot?' (about <b>'+fmtHours(tot)+'</b>'+(noEst?', plus '+noEst+' without a time estimate':'')+')':'')+'. Here’s an order that could work. Drag to change it, or 📅 to move something or give it a time, then save.</p>'+
     (evs.length?'<div class="pd-evs"><span class="pd-l">Fixed times '+dayW+'</span>'+evs.map(function(e){return '<span class="pd-ev" style="--c:'+esc(evColor(e))+'">'+(e.allDay?'All day':fmtTime(e.start))+' · '+esc(e.title)+'</span>';}).join('')+'</div>':'')+
-    '<div class="seg3 pd-mode" role="group" aria-label="How to order"><button data-pm="balanced" class="on">Most urgent first</button><button data-pm="quick">Start with a quick win</button><button data-pm="big">Biggest one first</button></div>'+
+    '<div class="seg3 pd-mode" role="group" aria-label="How to order">'+(hasMine?'<button data-pm="mine" class="on">Your saved order</button>':'')+'<button data-pm="balanced"'+(hasMine?'':' class="on"')+'>Most urgent first</button><button data-pm="quick">Start with a quick win</button><button data-pm="big">Biggest one first</button></div>'+
     '<ol class="pd-list" id="pd-list"></ol>'+
     '<div class="dlg-f"><span class="hint">Nothing changes until you save.</span><span class="grow"></span><button class="btn ghost" data-m="close">Not now</button><button class="btn primary" data-m="use">Use this order</button></div>','pd-dlg');
   var ol=d.querySelector('#pd-list'),pend={},times={},menu='';
