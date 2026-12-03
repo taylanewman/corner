@@ -40,3 +40,4 @@ Corner (private version)
 2026-12-03  Year view runs through Dec 2028
 2026-12-03  Calendar Go to date
 2026-12-03  Calendar transitions + scroll-past-end
+2026-12-03  Vertical slide on scroll roll-over

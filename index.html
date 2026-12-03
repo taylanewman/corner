@@ -750,11 +750,13 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cal-goto{position:relative;display:inline-flex;align-items:center;gap:5px;margin-right:8px;padding:7px 12px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .cal-goto:hover{background:var(--surface-2);color:var(--text)}
 .cal-goto input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
-.cal-in-next{animation:calInNext .26s ease-out}.cal-in-prev{animation:calInPrev .26s ease-out}.cal-in-fade{animation:calInFade .22s ease-out}
+.cal-in-next{animation:calInNext .26s ease-out}.cal-in-prev{animation:calInPrev .26s ease-out}.cal-in-fade{animation:calInFade .22s ease-out}.cal-in-down{animation:calInDown .26s ease-out}.cal-in-up{animation:calInUp .26s ease-out}
+@keyframes calInDown{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes calInUp{from{opacity:0;transform:translateY(-26px)}to{opacity:1;transform:none}}
 @keyframes calInNext{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
 @keyframes calInPrev{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
 @keyframes calInFade{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.cal-in-next,.cal-in-prev,.cal-in-fade{animation:none}}
+@media (prefers-reduced-motion:reduce){.cal-in-next,.cal-in-prev,.cal-in-fade,.cal-in-down,.cal-in-up{animation:none}}
 .cal-over-hint{position:fixed;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:6px;padding:7px 14px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.12);font-size:13px;font-weight:600;color:var(--text);opacity:0;pointer-events:none;transition:opacity .15s;overflow:hidden}
 .cal-over-hint.on{opacity:1}.cal-over-hint.down{bottom:22px}.cal-over-hint.up{top:22px}
 .cal-over-hint span{color:var(--accent);font-weight:800}
@@ -2774,10 +2776,10 @@ function calLabel(){
   var m=ui.calMonth||TODAY.slice(0,7);return new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});}
 /* sideways scroll / swipe / arrow keys flip the calendar (month or week) */
 var calFlipAt=0,calWX=0;
-function calAnimate(kind){var el=document.querySelector('.year-wrap')||document.querySelector('.cal');if(!el)return;el.classList.remove('cal-in-next','cal-in-prev','cal-in-fade');void el.offsetWidth;el.classList.add('cal-in-'+kind);}
+function calAnimate(kind){var el=document.querySelector('.year-wrap')||document.querySelector('.cal');if(!el)return;el.classList.remove('cal-in-next','cal-in-prev','cal-in-fade','cal-in-down','cal-in-up');void el.offsetWidth;el.classList.add('cal-in-'+kind);}
 function calScroller(){return calMode()==='year'?document.querySelector('.year-wrap'):document.querySelector('.content');}
 function calFlip(n,land){var now=Date.now();if(now-calFlipAt<650)return;calFlipAt=now;
-  if(land&&n>0&&calMode()==='year'){var by=ui.calYear||+TODAY.slice(0,4);ui.calYear=Math.max(by,YEAR_RUN_TO)+1;}else calShift(n);render();calAnimate(n>0?'next':'prev');
+  if(land&&n>0&&calMode()==='year'){var by=ui.calYear||+TODAY.slice(0,4);ui.calYear=Math.max(by,YEAR_RUN_TO)+1;}else calShift(n);render();calAnimate(land?(n>0?'down':'up'):(n>0?'next':'prev'));
   if(land){var sc=calScroller();if(sc)sc.scrollTop=land==='top'?0:sc.scrollHeight;}}
 /* keep scrolling past the bottom (or top) to roll into the next (or previous) month / week / year */
 var calOver={acc:0,dir:0,edgeAt:0,t:null,lock:false,lt:null,last:0,gEdge:false},calHintEl=null;
