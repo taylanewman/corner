@@ -909,6 +909,10 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),transparent 62%),radial-gradient(900px 520px at -8% 108%,rgba(96,165,250,.13),transparent 60%),radial-gradient(700px 420px at 45% 50%,rgba(167,139,250,.06),transparent 70%),var(--bg);background-attachment:fixed}
 .top h1,.hello h2,.brand-title,.dlg-h h2,.rv-n,.stat .n,.web-name,.side-card h3,.mp-card h3,.rv-hero b,.empty b,.empty-map b{font-family:var(--font-head);font-weight:800;letter-spacing:-.01em}
 .top h1{font-size:25px}
+.cal-title{display:inline-flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:2px 0 4px}
+.cal-title .ct-main{font-size:42px;line-height:1.05;font-weight:800;letter-spacing:-.025em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cal-title .ct-year{font-size:24px;font-weight:700;color:var(--faint);letter-spacing:-.01em}
+@media (max-width:700px){.cal-title .ct-main{font-size:32px}.cal-title .ct-year{font-size:19px}}
 .hello h2{font-size:30px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
 .side{background:linear-gradient(180deg,color-mix(in srgb,var(--side1) 11%,var(--surface)) 0%,color-mix(in srgb,var(--side2) 10%,var(--surface)) 50%,color-mix(in srgb,var(--side3) 11%,var(--surface)) 100%);border-right-color:var(--line)}
 .logo{background:var(--grad);box-shadow:0 4px 14px rgba(167,139,250,.45);border-radius:10px;position:relative}
@@ -1327,7 +1331,7 @@ function sidebar(){
 function topbar(){
   var title='',sub='',actions='';
   if(ui.view==='today'){title='';sub='';}
-  else if(ui.view==='calendar'){title=calLabel();
+  else if(ui.view==='calendar'){title=calTitleHtml();
     var cw=calMode()==='week';
     actions='<div class="seg3 cal-mode" role="group" aria-label="Calendar view">'+[['week','Week'],['month','Month'],['year','Year']].map(function(o){var on=calMode()===o[0];return '<button data-act="cal-mode" data-m="'+o[0]+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+o[1]+'</button>';}).join('')+'</div>'+
       (editable?'<button class="btn ghost ev-add" data-act="new-event">'+ico.plus+'Event</button>':'')+'<label class="cal-goto" title="Go to a date"><span aria-hidden="true">📅</span> Go to<input type="date" id="cal-goto" aria-label="Go to date"></label><div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous '+(cw?'week':calMode()==='year'?'year':'month')+'">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next '+(cw?'week':calMode()==='year'?'year':'month')+'">›</button></div>';}
@@ -2768,6 +2772,11 @@ function calendarView(){
   }
   return h+'</div><p class="hint" style="margin-top:10px">'+(editable?'Drag a task to another day to reschedule it. Double-click a day to add a task'+(wkMode?', or double-click a time slot below to add an event':'')+'. ':'')+'The Load column adds up time estimates for each week (you’ve set '+cap+'h a week).</p>';
 }
+function calTitleHtml(){var m=calMode(),main,yr='';
+  if(m==='year')main=String(ui.calYear||+TODAY.slice(0,4));
+  else if(m==='week'){var a=parseD(ui.calWeek||weekStart(TODAY)),b=parseD(addTo(dstr(a),6)),same=a.getMonth()===b.getMonth(),md=function(x){return x.toLocaleDateString(undefined,{month:'short',day:'numeric'});};main=md(a)+' – '+(same?b.getDate():md(b));yr=String(b.getFullYear());}
+  else{var cm=ui.calMonth||TODAY.slice(0,7),d=new Date(+cm.slice(0,4),+cm.slice(5,7)-1,1);main=d.toLocaleDateString(undefined,{month:'long'});yr=cm.slice(0,4);}
+  return '<span class="cal-title" aria-label="'+esc(calLabel())+'"><span class="ct-main">'+esc(main)+'</span>'+(yr?'<span class="ct-year">'+yr+'</span>':'')+'</span>';}
 function calLabel(){
   if(calMode()==='year')return String(ui.calYear||+TODAY.slice(0,4));
   if(calMode()==='week'){var a=parseD(ui.calWeek||weekStart(TODAY)),b=parseD(addTo(dstr(a),6)),same=a.getMonth()===b.getMonth();
@@ -2831,7 +2840,7 @@ document.addEventListener('keydown',function(e){
 });
 document.addEventListener('scroll',function(e){var w=e.target;if(!w||!w.classList||!w.classList.contains('year-wrap'))return;
   var bands=w.querySelectorAll('.year-band'),cur=null,wt=w.getBoundingClientRect().top;for(var i=0;i<bands.length;i++){if(bands[i].getBoundingClientRect().top-wt<=60)cur=bands[i];}
-  var h1=document.querySelector('.main h1, h1');if(cur&&h1&&h1.textContent!==cur.getAttribute('data-y'))h1.textContent=cur.getAttribute('data-y');},true);
+  var h1=document.querySelector('.ct-main')||document.querySelector('.main h1, h1');if(cur&&h1&&h1.textContent!==cur.getAttribute('data-y'))h1.textContent=cur.getAttribute('data-y');},true);
 function calGoTo(ds){if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||''))return;
   ui.calWeek=weekStart(ds);ui.calMonth=ds.slice(0,7);ui.calYear=+ds.slice(0,4);ui.calGoDay=ds;render();calAnimate('fade');
   setTimeout(function(){var el=document.querySelector('.yd[data-date="'+ds+'"],.cal-day[data-date="'+ds+'"]');if(el){el.classList.add('go-flash');if(el.classList.contains('yd'))el.scrollIntoView({block:'center',inline:'center'});setTimeout(function(){el.classList.remove('go-flash');},2500);}},60);}
