@@ -822,6 +822,22 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 .hero-q.swap blockquote,.hero-q.swap figcaption span{animation:qfade .35s ease-out}
 @keyframes qfade{from{opacity:0;transform:translateY(4px)}}
 .hero-sum{position:relative;margin-top:16px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.plan-day-btn{position:relative;margin-top:12px;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--accent-ink,var(--accent));background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);cursor:pointer}
+.plan-day-btn:hover{background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
+.pd-dlg{max-width:620px}.pd-sub{margin:-2px 0 12px;color:var(--muted);font-size:14px;line-height:1.5}.pd-sub b{color:var(--text)}
+.pd-evs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}.pd-l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);margin-right:2px}
+.pd-ev{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 15%,var(--surface));border-left:3px solid var(--c)}
+.pd-mode{margin:0 0 10px}
+.pd-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}
+.pd-list li{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.pd-list li.pd-drag{box-shadow:0 8px 20px rgba(0,0,0,.14);position:relative;z-index:2}
+.pd-grip{cursor:grab;color:var(--faint);touch-action:none;display:inline-flex;padding-top:2px}.pd-grip svg{width:16px;height:16px}
+.pd-n{font-weight:800;color:var(--accent);min-width:18px;padding-top:1px}
+.pd-b{flex:1;min-width:0}.pd-t{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;overflow-wrap:anywhere}.pd-t .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.pd-est{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;padding-left:8px}
+.pd-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.pd-tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.pd-tag.red{background:color-mix(in srgb,#e5484d 12%,var(--surface));color:#c2373c}.pd-tag.hi{background:color-mix(in srgb,#f59e0b 14%,var(--surface));color:#a16207}.pd-tag.ok{background:color-mix(in srgb,#22c55e 14%,var(--surface));color:#15803d}
+.pd-mv{display:flex;gap:2px}.pd-mv .icon-btn{font-size:13px;width:26px;height:26px}
 .hero-sum .red{color:var(--red)}
 @media (max-width:760px){.hero{padding:20px 18px}.hero-date{font-size:26px}.hero-q blockquote{font-size:15.5px}}
 .boot{min-height:100vh;display:grid;place-items:center;padding:24px}
@@ -1880,6 +1896,56 @@ function setFocusOrder(ids){
   var seen={},live={};S.tasks.forEach(function(t){live[t.id]=1;});
   S.focusOrder=ids.concat(S.focusOrder||[]).filter(function(id){if(seen[id]||!live[id])return false;seen[id]=1;return true;}).slice(0,300);
 }
+/* ---------- Plan my day: a suggested order for today's list (simple rules, no AI) ---------- */
+var PD_PR={high:0,med:1,low:3};
+function pdSort(list,mode){
+  var urg=function(t){return isOverdue(t)?0:(t.due===TODAY?1:2);},pr=function(t){var v=PD_PR[t.priority];return v===undefined?2:v;};
+  var blocked=list.filter(function(t){return t.blocked;}),free=list.filter(function(t){return !t.blocked;});
+  free.sort(function(a,b){return (urg(a)-urg(b))||(pr(a)-pr(b))||((+a.est||9)-(+b.est||9))||(isOverdue(a)&&isOverdue(b)?(a.due<b.due?-1:1):0);});
+  if(mode==='quick'){var qi=-1,best=99;free.forEach(function(t,i){var e=+t.est||0;if(e&&e<=0.5&&e<best){best=e;qi=i;}});if(qi>0)free.unshift(free.splice(qi,1)[0]);}
+  if(mode==='big'){var bi=-1,bb=0;free.forEach(function(t,i){var e=+t.est||0;if(e>bb){bb=e;bi=i;}});if(bi>0)free.unshift(free.splice(bi,1)[0]);}
+  return free.concat(blocked);
+}
+function pdTags(t,i,mode){
+  var tg=[];
+  if(t.blocked)tg.push(['wait','Waiting on '+(t.blocked.by==='supervisor'?'supervisor':'someone')+', so it’s last']);
+  else if(isOverdue(t))tg.push(['red','Overdue '+dayWord(-daysUntil(t.due))]);
+  else if(t.due===TODAY)tg.push(['red','Due today']);
+  if(t.priority==='high'&&!t.blocked)tg.push(['hi','High priority']);
+  if(i===0&&mode==='quick'&&+t.est&&+t.est<=0.5&&!t.blocked)tg.push(['ok','Quick win to get going']);
+  else if(i===0&&mode==='big'&&+t.est&&!t.blocked)tg.push(['ok','Biggest one while you’re fresh']);
+  return tg;
+}
+function openPlanDay(){
+  var list=focusList();if(!list.length)return;
+  var mode='balanced',order=pdSort(list,mode),tot=list.reduce(function(a,t){return a+(+t.est||0);},0),noEst=list.filter(function(t){return !t.est;}).length;
+  var evs=evsOn(TODAY),nowM=new Date().getHours()*60+new Date().getMinutes();evs=evs.filter(function(e){return e.allDay||evMins(e.end)>nowM;});
+  var d=openModal('<div class="dlg-h"><h2>'+greet()+' ☀️</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+    '<p class="pd-sub">You have <b>'+list.length+' thing'+(list.length===1?'':'s')+'</b> on today’s list'+(tot?' (about <b>'+fmtHours(tot)+'</b>'+(noEst?', plus '+noEst+' without a time estimate':'')+')':'')+'. Here’s an order that could work. Drag to change it, then save it to Today.</p>'+
+    (evs.length?'<div class="pd-evs"><span class="pd-l">Fixed times today</span>'+evs.map(function(e){return '<span class="pd-ev" style="--c:'+esc(evColor(e))+'">'+(e.allDay?'All day':fmtTime(e.start))+' · '+esc(e.title)+'</span>';}).join('')+'</div>':'')+
+    '<div class="seg3 pd-mode" role="group" aria-label="How to order"><button data-pm="balanced" class="on">Most urgent first</button><button data-pm="quick">Start with a quick win</button><button data-pm="big">Biggest one first</button></div>'+
+    '<ol class="pd-list" id="pd-list"></ol>'+
+    '<div class="dlg-f"><span class="hint">Nothing changes until you save.</span><span class="grow"></span><button class="btn ghost" data-m="close">Not now</button><button class="btn primary" data-m="use">Use this order</button></div>','pd-dlg');
+  var ol=d.querySelector('#pd-list');
+  function draw(){ol.innerHTML=order.map(function(t,i){var p=proj(t.projectId);return '<li data-id="'+t.id+'"><span class="pd-grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span><span class="pd-n">'+(i+1)+'</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+(+t.est?'<span class="pd-est">'+fmtHours(+t.est)+'</span>':'')+'</div>'+
+    (function(tg){return tg.length?'<div class="pd-tags">'+tg.map(function(x){return '<span class="pd-tag '+x[0]+'">'+esc(x[1])+'</span>';}).join('')+'</div>':'';})(pdTags(t,i,mode))+'</div>'+
+    '<span class="pd-mv"><button class="icon-btn sm" data-mv="-1" aria-label="Move up">↑</button><button class="icon-btn sm" data-mv="1" aria-label="Move down">↓</button></span></li>';}).join('');}
+  draw();
+  d.addEventListener('click',function(e){
+    var pm=e.target.closest('[data-pm]');if(pm){mode=pm.getAttribute('data-pm');[].forEach.call(d.querySelectorAll('[data-pm]'),function(b){b.classList.toggle('on',b===pm);});order=pdSort(list,mode);draw();return;}
+    var mv=e.target.closest('[data-mv]');if(mv){var li=mv.closest('li'),i=order.findIndex(function(t){return t.id===li.getAttribute('data-id');}),j=i+(+mv.getAttribute('data-mv'));if(j<0||j>=order.length)return;var x=order.splice(i,1)[0];order.splice(j,0,x);draw();return;}
+    var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
+    if(m==='close')closeModal();
+    if(m==='use'){var prev=(S.focusOrder||[]).slice();setFocusOrder(order.map(function(t){return t.id;}));closeModal();commit();undoToast('Today’s order saved',function(){S.focusOrder=prev;commit();});}
+  });
+  var dr=null;
+  ol.addEventListener('pointerdown',function(e){var g=e.target.closest('.pd-grip');if(!g)return;e.preventDefault();var li=g.closest('li');dr={li:li,pid:e.pointerId};li.classList.add('pd-drag');try{g.setPointerCapture(e.pointerId);}catch(_){}});
+  ol.addEventListener('pointermove',function(e){if(!dr||e.pointerId!==dr.pid)return;var sib=[].filter.call(ol.children,function(c){return c!==dr.li;});
+    var tgt=null;for(var i=0;i<sib.length;i++){var r=sib[i].getBoundingClientRect();if(e.clientY<r.top+r.height/2){tgt=sib[i];break;}}ol.insertBefore(dr.li,tgt);});
+  var end=function(e){if(!dr)return;dr.li.classList.remove('pd-drag');dr=null;var ids=[].map.call(ol.children,function(c){return c.getAttribute('data-id');});
+    order=ids.map(function(id){return order.filter(function(t){return t.id===id;})[0];});draw();};
+  ol.addEventListener('pointerup',end);ol.addEventListener('pointercancel',end);
+}
 function greet(){var h=new Date().getHours();return h<12?'Good morning':(h<17?'Good afternoon':'Good evening');}
 function focusCard(t){
   var r=todayReason(t);
@@ -2117,6 +2183,7 @@ function todayHero(summary){
     '<figure class="hero-q" id="hero-q"><blockquote>'+esc(q[0])+'</blockquote>'+
       '<figcaption><button class="hero-next back" data-act="prev-quote" title="Previous quote" aria-label="Show the previous quote">'+ico.arrowL+'</button><span>— '+esc(q[1])+'</span><button class="hero-next" data-act="next-quote" title="Next quote" aria-label="Show the next quote">'+ico.arrow+'</button></figcaption></figure>'+
     (summary?'<div class="hero-sum">'+summary+'</div>':'')+
+    (editable&&focusList().length>1?'<button class="plan-day-btn" data-act="plan-day">☀️ Plan my day</button>':'')+
   '</header>';
 }
 /* roll over to the new day at midnight: fresh date, fresh quote, fresh Today list */
@@ -3047,6 +3114,7 @@ root.addEventListener('click',function(e){
     case 'recover-no':recovery=null;local.del(RECOVER_KEY);render();break;
     case 'toggle-merge':if(!editable){render();break;}var mp=proj(id);if(mp){mp.mergeSubs=mp.mergeSubs===false;commit();}break;
     case 'toggle-subvis':var hp=proj(el.getAttribute('data-pid'));if(hp){hp.hideSubs=hp.hideSubs||[];var ix=hp.hideSubs.indexOf(id);if(ix>=0)hp.hideSubs.splice(ix,1);else hp.hideSubs.push(id);commit();}break;
+    case 'plan-day':openPlanDay();break;
     case 'focus-auto':var prevO=S.focusOrder.slice();S.focusOrder=[];commit();undoToast('Back to auto order',function(){S.focusOrder=prevO;commit();});break;
     case 'skip-today':var sk=task(id);if(sk){sk.skip=TODAY;if(sk.today===TODAY)sk.today='';commit();}break;
     case 'pick-today':openPickToday();break;
