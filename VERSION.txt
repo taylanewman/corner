@@ -38,3 +38,4 @@ Corner (private version)
 2026-12-03  Year planner view
 2026-12-03  Year view: hide/show past months
 2026-12-03  Year view runs through Dec 2028
+2026-12-03  Calendar Go to date

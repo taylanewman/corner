@@ -747,6 +747,10 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cg-ev{position:absolute;box-sizing:border-box;padding:3px 6px;border-radius:6px;background:var(--c);color:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:1px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .cg-ev b{font-weight:700;overflow-wrap:anywhere}.cg-ev span{opacity:.85;font-size:10.5px}.cg-ev.short{flex-direction:row;gap:5px;align-items:baseline}.cg-ev.short b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.cg-ev.short span{white-space:nowrap;flex:none}
 .ev-add{margin-right:8px}
+.cal-goto{position:relative;display:inline-flex;align-items:center;gap:5px;margin-right:8px;padding:7px 12px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.cal-goto:hover{background:var(--surface-2);color:var(--text)}
+.cal-goto input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.go-flash{box-shadow:inset 0 0 0 3px var(--accent)!important}
 .year-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}.year-tools .seg3{margin:0}.year-tools .hint{font-size:12.5px}
 .year-wrap{overflow:auto;max-height:calc(100vh - 210px);border:1px solid var(--line);border-radius:14px;background:#fffdfa;color:#2a2430}
 .year{display:grid;gap:0}
@@ -1315,7 +1319,7 @@ function topbar(){
   else if(ui.view==='calendar'){title=calLabel();
     var cw=calMode()==='week';
     actions='<div class="seg3 cal-mode" role="group" aria-label="Calendar view">'+[['week','Week'],['month','Month'],['year','Year']].map(function(o){var on=calMode()===o[0];return '<button data-act="cal-mode" data-m="'+o[0]+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+o[1]+'</button>';}).join('')+'</div>'+
-      (editable?'<button class="btn ghost ev-add" data-act="new-event">'+ico.plus+'Event</button>':'')+'<div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous '+(cw?'week':calMode()==='year'?'year':'month')+'">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next '+(cw?'week':calMode()==='year'?'year':'month')+'">›</button></div>';}
+      (editable?'<button class="btn ghost ev-add" data-act="new-event">'+ico.plus+'Event</button>':'')+'<label class="cal-goto" title="Go to a date"><span aria-hidden="true">📅</span> Go to<input type="date" id="cal-goto" aria-label="Go to date"></label><div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous '+(cw?'week':calMode()==='year'?'year':'month')+'">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next '+(cw?'week':calMode()==='year'?'year':'month')+'">›</button></div>';}
   else if(ui.view==='meeting'){title='Supervisor meeting prep';sub='Everything you need for your next meeting, in one place.';}
   else if(ui.view==='review'){title='Weekly review';sub='Week of '+fmtDue(weekStart())+'. Look back, tidy up, look ahead.';}
   else if(ui.view==='activity'){title='Activity';sub='A history of what changed and when.';}
@@ -2781,6 +2785,11 @@ document.addEventListener('keydown',function(e){
 document.addEventListener('scroll',function(e){var w=e.target;if(!w||!w.classList||!w.classList.contains('year-wrap'))return;
   var bands=w.querySelectorAll('.year-band'),cur=null,wt=w.getBoundingClientRect().top;for(var i=0;i<bands.length;i++){if(bands[i].getBoundingClientRect().top-wt<=60)cur=bands[i];}
   var h1=document.querySelector('.main h1, h1');if(cur&&h1&&h1.textContent!==cur.getAttribute('data-y'))h1.textContent=cur.getAttribute('data-y');},true);
+function calGoTo(ds){if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||''))return;
+  ui.calWeek=weekStart(ds);ui.calMonth=ds.slice(0,7);ui.calYear=+ds.slice(0,4);ui.calGoDay=ds;render();
+  setTimeout(function(){var el=document.querySelector('.yd[data-date="'+ds+'"],.cal-day[data-date="'+ds+'"]');if(el){el.classList.add('go-flash');if(el.classList.contains('yd'))el.scrollIntoView({block:'center',inline:'center'});setTimeout(function(){el.classList.remove('go-flash');},2500);}},60);}
+document.addEventListener('click',function(e){var i=e.target&&e.target.id==='cal-goto'?e.target:null;if(i&&i.showPicker){try{i.showPicker();}catch(_){}}});
+document.addEventListener('change',function(e){if(e.target&&e.target.id==='cal-goto')calGoTo(e.target.value);});
 window.addEventListener('afterprint',function(){document.body.classList.remove('print-year');});
 function calShift(n){
   if(calMode()==='year'){ui.calYear=n===0?+TODAY.slice(0,4):(ui.calYear||+TODAY.slice(0,4))+n;return;}
