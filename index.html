@@ -2802,15 +2802,14 @@ function calOverReset(){calOver.acc=0;calOver.dir=0;calHint('');}
 function calOverPush(delta){
   var dir=delta>0?1:-1,nowG=Date.now();
   /* a new scroll gesture starts after a short pause; only a gesture that STARTS at the edge can roll over */
-  if(nowG-calOver.last>300)calOver.gEdge=calAtEdge(dir);calOver.last=nowG;
-  if(!calOver.gEdge){calOverReset();return false;}
-  if(calOver.lock){clearTimeout(calOver.lt);calOver.lt=setTimeout(function(){calOver.lock=false;},500);return true;}
+  calOver.last=nowG;
+  if(calOver.lock){clearTimeout(calOver.lt);calOver.lt=setTimeout(function(){calOver.lock=false;},350);return true;}
   if(!calAtEdge(dir)){calOver.edgeAt=0;calOverReset();return false;}
   var now=Date.now();if(!calOver.edgeAt||calOver.dir!==dir){calOver.edgeAt=now;calOver.dir=dir;calOver.acc=0;}
-  if(now-calOver.edgeAt<120)return true;
-  calOver.acc+=Math.abs(delta);var need=650,pct=Math.min(calOver.acc/need,1);
+
+  calOver.acc+=Math.abs(delta);var need=200,pct=Math.min(calOver.acc/need,1);
   calHint(calNextLabel(dir),pct,dir);clearTimeout(calOver.t);calOver.t=setTimeout(function(){calOverReset();calOver.edgeAt=0;},700);
-  if(calOver.acc>=need){calOverReset();calOver.edgeAt=0;calOver.lock=true;clearTimeout(calOver.lt);calOver.lt=setTimeout(function(){calOver.lock=false;},500);calFlip(dir,dir>0?'top':'bottom');}
+  if(calOver.acc>=need){calOverReset();calOver.edgeAt=0;calOver.lock=true;clearTimeout(calOver.lt);calOver.lt=setTimeout(function(){calOver.lock=false;},350);calFlip(dir,dir>0?'top':'bottom');}
   return true;
 }
 document.addEventListener('wheel',function(e){
