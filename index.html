@@ -2014,7 +2014,7 @@ function planTmrList(){var tm=addTo(TODAY,1);return liveOpen().filter(function(t
 function openPlanDay(tmr){
   var PD=tmr?addTo(TODAY,1):TODAY;PD_DAY=PD;
   var list=tmr?planTmrList():planDayList(),onList={};(tmr?list:focusList()).forEach(function(t){onList[t.id]=1;});
-  if(!list.length){if(tmr)toast('Nothing is due or planned for tomorrow yet. Use Pick a date… on today’s plan, or set due dates to tomorrow.');return;}
+  if(!list.length){if(!tmr)toast('Nothing left on today’s list 🎉 Try 🌙 Plan tomorrow.');if(tmr)toast('Nothing is due or planned for tomorrow yet. Use Pick a date… on today’s plan, or set due dates to tomorrow.');return;}
   var dayWd=parseD(PD).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),dayW=tmr?'tomorrow':'today';
   var fo={};(S.focusOrder||[]).forEach(function(id){fo[id]=1;});var hasMine=list.filter(function(t){return fo[t.id];}).length>=Math.min(2,list.length);
   var mode=hasMine?'mine':'balanced',order=pdSort(list,mode),tot=list.reduce(function(a,t){return a+(+t.est||0);},0),noEst=list.filter(function(t){return !t.est;}).length;
@@ -2326,7 +2326,7 @@ function todayHero(summary){
     '<figure class="hero-q" id="hero-q"><blockquote>'+esc(q[0])+'</blockquote>'+
       '<figcaption><button class="hero-next back" data-act="prev-quote" title="Previous quote" aria-label="Show the previous quote">'+ico.arrowL+'</button><span>— '+esc(q[1])+'</span><button class="hero-next" data-act="next-quote" title="Next quote" aria-label="Show the next quote">'+ico.arrow+'</button></figcaption></figure>'+
     (summary?'<div class="hero-sum">'+summary+'</div>':'')+
-    (editable?'<div class="plan-day-row">'+(planDayList().length>1?'<button class="plan-day-btn" data-act="plan-day">☀️ Plan my day</button>':'')+'<button class="plan-day-btn sm" data-act="plan-tmr">🌙 Plan tomorrow</button></div>':'')+
+    (editable?'<div class="plan-day-row">'+'<button class="plan-day-btn" data-act="plan-day">☀️ Plan my day</button>'+'<button class="plan-day-btn sm" data-act="plan-tmr">🌙 Plan tomorrow</button></div>':'')+
   '</header>';
 }
 /* roll over to the new day at midnight: fresh date, fresh quote, fresh Today list */
