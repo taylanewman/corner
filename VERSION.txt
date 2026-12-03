@@ -60,3 +60,4 @@ Corner (private version)
 2026-12-03  Plan my day: moved to bottom
 2026-12-03  Plan my day autoscroll
 2026-12-03  Plan tomorrow
+2026-12-03  Bigger plan buttons
