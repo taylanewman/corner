@@ -2793,9 +2793,9 @@ document.addEventListener('pointerup',function(e){
   var g=gDrag;gDrag=null;if(!g||!g.moved)return;gSwallow=true;setTimeout(function(){gSwallow=false;},50);
   if(g.el.getAttribute('data-task')){var tk2=task(g.id),col2=g.el.parentNode;if(!tk2||!editable){render();return;}
     var hh2=parseFloat(getComputedStyle(col2.parentNode).getPropertyValue('--hh'))||28,st2=Math.round((+col2.getAttribute('data-lo')+Math.round((g.y2||0)/hh2*60))/15)*15,nd2=col2.getAttribute('data-date');
-    var prevT={due:tk2.due,time:tk2.time};if(nd2===tk2.due&&mm2t(st2)===tk2.time){render();return;}
-    tk2.due=nd2;tk2.time=mm2t(Math.min(st2,24*60-15));logAct('Moved “'+tk2.title+'” to '+fmtDue(nd2)+' at '+fmtTime(tk2.time),tk2);commit();
-    undoToast('Moved to '+fmtTime(tk2.time),function(){tk2.due=prevT.due;tk2.time=prevT.time;commit();});return;}
+    var prevT={due:tk2.due,time:tk2.time,today:tk2.today};if(nd2===tk2.due&&mm2t(st2)===tk2.time){render();return;}
+    tk2.due=nd2;tk2.time=mm2t(Math.min(st2,24*60-15));unpinIfLater(tk2);logAct('Moved “'+tk2.title+'” to '+fmtDue(nd2)+' at '+fmtTime(tk2.time),tk2);commit();
+    undoToast('Moved to '+fmtTime(tk2.time),function(){tk2.due=prevT.due;tk2.time=prevT.time;tk2.today=prevT.today;commit();});return;}
   var ev=S.events.filter(function(x){return x.id===g.id;})[0];if(!ev){render();return;}
   var col=g.el.parentNode,hh=parseFloat(getComputedStyle(col.parentNode).getPropertyValue('--hh'))||28,lo=+col.getAttribute('data-lo');
   var st=lo+Math.round((g.y2||0)/hh*60);st=Math.round(st/15)*15;var dur=evMins(ev.end)-evMins(ev.start);if(st+dur>24*60-1)st=24*60-1-dur;
@@ -3258,6 +3258,8 @@ function advance(d,rep){
   else if(rep==='monthly'){var day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+1);var last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(day,last));}
   return dstr(x);
 }
+/* moved to a later day: it no longer belongs on today's list */
+function unpinIfLater(t){if(t&&t.today===TODAY&&t.due&&t.due>TODAY){t.today='';return true;}return false;}
 function spawnRepeat(t){
   if(!t.repeat)return null;
   var nd=advance(t.due||TODAY,t.repeat),guard=0;while(nd<TODAY&&guard++<400)nd=advance(nd,t.repeat);
@@ -3316,13 +3318,13 @@ function wkEnd(drop){
   if(!t||!day)return;
   var ids=[].map.call(w.over.querySelectorAll('.cal-t'),function(c){return c.getAttribute('data-id');}).filter(function(id){return id!==w.id;});
   var bi=w.before?ids.indexOf(w.before.getAttribute('data-id')):-1;if(bi<0)bi=ids.length;ids.splice(bi,0,w.id);
-  var prev=t.due,prevOrder=(S.focusOrder||[]).slice(),moved=day!==t.due;
+  var prev=t.due,prevPin=t.today,prevOrder=(S.focusOrder||[]).slice(),moved=day!==t.due;
   var oldIds=moved?null:[].map.call(w.over.querySelectorAll('.cal-t'),function(c){return c.getAttribute('data-id');});
   if(!moved&&oldIds.join()===ids.join())return;
-  t.due=day;placeInFocusOrder(ids);
+  t.due=day;unpinIfLater(t);placeInFocusOrder(ids);
   if(moved)logAct('Moved “'+t.title+'” to '+fmtDue(day),t);
   commit();
-  undoToast(moved?'Moved to '+shortDate(day):'Order saved',function(){var tt=task(w.id);if(tt){tt.due=prev;S.focusOrder=prevOrder;commit();}});
+  undoToast(moved?'Moved to '+shortDate(day):'Order saved',function(){var tt=task(w.id);if(tt){tt.due=prev;tt.today=prevPin;S.focusOrder=prevOrder;commit();}});
 }
 root.addEventListener('pointerdown',function(e){
   var el=e.target.closest&&e.target.closest('.wk-drag');if(!el||!editable||e.button>0)return;
@@ -3458,7 +3460,7 @@ root.addEventListener('click',function(e){
     case 'rv-back':ui.reviewStep=Math.max(0,(ui.reviewStep||0)-1);render();break;
     case 'rv-pick':var dp=el.parentNode,di=dp.querySelector('input');dp.classList.add('open');try{di.focus();if(di.showPicker)di.showPicker();}catch(_){}break;
     case 'rv-move':var rt=task(id),how=el.getAttribute('data-how');if(rt){var origDue=rvDecided[rt.id]||rt.due||'0';
-        if(how==='next'){var nd=addTo(rt.due||TODAY,7),nm=addTo(weekStart(),7);rt.due=nd<nm?nm:nd;logAct('Moved “'+rt.title+'” to '+fmtDue(rt.due)+' in weekly review',rt);}
+        if(how==='next'){var nd=addTo(rt.due||TODAY,7),nm=addTo(weekStart(),7);rt.due=nd<nm?nm:nd;unpinIfLater(rt);logAct('Moved “'+rt.title+'” to '+fmtDue(rt.due)+' in weekly review',rt);}
         else if(how==='none'){rt.due='';logAct('Removed the due date from “'+rt.title+'”',rt);}
         else if(how==='done')setStatusOf(rt,'done');
         else if(how==='undone'){setStatusOf(rt,'todo');delete rvDecided[rt.id];commit();break;}
@@ -3495,7 +3497,7 @@ root.addEventListener('input',function(e){
 });
 root.addEventListener('change',function(e){
   var rd=e.target.getAttribute&&e.target.getAttribute('data-rvdate');
-  if(rd&&editable&&e.target.value){var t=task(rd);if(t){rvDecided[t.id]=rvDecided[t.id]||t.due||'0';t.due=e.target.value;logAct('Moved “'+t.title+'” to '+fmtDue(t.due)+' in weekly review',t);commit();}}
+  if(rd&&editable&&e.target.value){var t=task(rd);if(t){rvDecided[t.id]=rvDecided[t.id]||t.due||'0';t.due=e.target.value;unpinIfLater(t);logAct('Moved “'+t.title+'” to '+fmtDue(t.due)+' in weekly review',t);commit();}}
 });
 root.addEventListener('scroll',function(){reportPins();},true);
 window.addEventListener('resize',function(){reportPins();});
@@ -3514,7 +3516,7 @@ root.addEventListener('dragstart',function(e){var v=e.target.closest&&e.target.c
 root.addEventListener('dragstart',function(e){if(calDrag==='__ev')return;var c=e.target.closest&&e.target.closest('[data-cal]');if(!c||!editable)return;calDrag=c.getAttribute('data-cal');c.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',calDrag);}catch(_){}});
 root.addEventListener('dragover',function(e){if(!calDrag)return;var d=e.target.closest&&e.target.closest('.cal-day');if(!d)return;e.preventDefault();document.querySelectorAll('.cal-day.over').forEach(function(x){if(x!==d)x.classList.remove('over');});d.classList.add('over');});
 root.addEventListener('drop',function(e){if(!calDrag)return;var d=e.target.closest&&e.target.closest('.cal-day');var id=calDrag;calDrag=null;if(!d)return;e.preventDefault();
-  if(id==='__ev'){var ce=calDragEv;calDragEv=null;var ev=S.events.filter(function(x){return x.id===ce[0];})[0];if(ev)moveEvent(ev,ce[1],d.getAttribute('data-date'),ev.start,ev.end);return;}var t=task(id);if(t&&t.due!==d.getAttribute('data-date')){t.due=d.getAttribute('data-date');logAct('Rescheduled “'+t.title+'” to '+fmtDue(t.due),t);commit();}});
+  if(id==='__ev'){var ce=calDragEv;calDragEv=null;var ev=S.events.filter(function(x){return x.id===ce[0];})[0];if(ev)moveEvent(ev,ce[1],d.getAttribute('data-date'),ev.start,ev.end);return;}var t=task(id);if(t&&t.due!==d.getAttribute('data-date')){var pv={due:t.due,today:t.today};t.due=d.getAttribute('data-date');unpinIfLater(t);logAct('Rescheduled “'+t.title+'” to '+fmtDue(t.due),t);commit();undoToast('Moved to '+fmtDue(t.due),function(){t.due=pv.due;t.today=pv.today;commit();});}});
 root.addEventListener('dragend',function(){calDrag=null;document.querySelectorAll('.cal-day.over').forEach(function(x){x.classList.remove('over');});});
 function showCopyBox(txt){var d=openModal('<div class="dlg-h"><h2>Copy this text</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div><div class="fld"><textarea rows="12" readonly id="cp-ta">'+esc(txt)+'</textarea><span class="hint">Select all and copy.</span></div>','sm');d.addEventListener('click',function(e){if(e.target.closest('[data-m="close"]'))closeModal();});var ta=d.querySelector('#cp-ta');ta.focus();ta.select();}
 root.addEventListener('submit',function(e){
@@ -3840,6 +3842,7 @@ function openTask(id,preset){
     if(orig&&(orig.time||'')!==t.time)logAct(t.time?'Set “'+t.title+'” for '+fmtTime(t.time):'Removed the time from “'+t.title+'”',target);
     target.time=t.time;target.dur=t.dur;
     target.est=t.est;target.repeat=t.repeat;target.deps=t.deps.slice();target.attachments=t.attachments;target.today=t.today;
+    if(orig&&oldDue!==t.due&&unpinIfLater(target))toast('Moved to '+fmtDue(t.due)+', so it’s off today’s list');
     if(orig&&oldDue!==t.due)logAct(t.due?'Rescheduled “'+t.title+'” to '+fmtDue(t.due):'Removed the due date from “'+t.title+'”',target);
     if(moved)target.order=maxOrder()+1;
     var sn=d.querySelector('#f-stucknote').value.trim();
