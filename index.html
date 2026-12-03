@@ -3542,7 +3542,7 @@ function openBunch(txt,ctx){
   rows.forEach(function(r){if(r.pin===undefined)r.pin=!!ctx.today;});
   if(ctx.today)rows.forEach(function(r){if(!r._seen)r.pin=true;});
   var d=openModal('<div class="dlg-h"><h2>Add multiple tasks</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
-    '<p class="hint" style="margin:-4px 0 10px">One task per row. Press <b>Enter</b> for a new row (it copies the date and priority from the row above). Pasting a list fills in rows for you.</p>'+
+    '<p class="hint" style="margin:-4px 0 10px">One task per row. Press <b>Enter</b> for a new row. Pasting a list fills in rows for you.</p>'+
     '<div class="bk-head"><span>Task</span><span>Due</span><span>Priority</span><span title="Pin to Today">Today</span><span></span></div>'+
     '<div class="bk-rows" id="bk-rows"></div>'+
     '<button type="button" class="link-btn sm" data-m="bk-row">+ Add a row</button>'+
@@ -3560,7 +3560,7 @@ function openBunch(txt,ctx){
   function draw(focusIx){box.innerHTML=rows.map(rowHtml).join('');count();if(focusIx!=null){var f=box.querySelectorAll('.bk-t')[focusIx];if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length);}}}
   function filled(){read();return rows.filter(function(r){return r.title.trim();});}
   function count(){var n=rows.filter(function(r){return (r.title||'').trim();}).length;nEl.textContent=n?n+' task'+(n===1?'':'s'):'';[].forEach.call(d.querySelectorAll('[data-m="bk-all"],[data-m="bk-go"]'),function(b){b.disabled=!n;});}
-  function addAfter(ix,carry){read();var p0=rows[ix]||rows[rows.length-1]||{};rows.splice(ix+1,0,{title:carry||'',due:p0.due||'',prio:p0.prio||'med',pin:!!p0.pin});draw(ix+1);}
+  function addAfter(ix,carry){read();rows.splice(ix+1,0,{title:carry||'',due:'',prio:'med',pin:!!ctx.today});draw(ix+1);}
   box.addEventListener('input',function(){read();count();});
   box.addEventListener('change',function(){read();});
   box.addEventListener('keydown',function(e){
@@ -3573,7 +3573,7 @@ function openBunch(txt,ctx){
   box.addEventListener('paste',function(e){
     var t=e.target;if(!t.classList.contains('bk-t'))return;var txt=(e.clipboardData||window.clipboardData).getData('text'),more=bunchRowsFrom(txt);if(more.length<2)return;
     e.preventDefault();read();var ix=+t.closest('.bk-row').getAttribute('data-ix'),p0=rows[ix];
-    more.forEach(function(m){m.due=p0.due;m.pin=p0.pin;if(m.prio!=='high')m.prio=p0.prio;});
+    more.forEach(function(m){if(m.pin===undefined)m.pin=!!ctx.today;});
     if(!p0.title.trim())rows.splice(ix,1);else ix++;
     Array.prototype.splice.apply(rows,[p0.title.trim()?ix:ix,0].concat(more));draw(Math.min(rows.length-1,ix+more.length-1));
   });
@@ -3707,7 +3707,7 @@ function openTask(id,preset){
   var hist=orig?S.activity.filter(function(a){return a.task===orig.id;}).slice(0,6):[];
   var blocksList=orig?dependents(orig):[];
   var d=openModal(
-    (preset.bunch&&bunchQ?'<div class="bunch-bar"><b>🧺 '+(bunchQ.i+1)+' of '+bunchQ.items.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="bk-skip">Skip</button><button class="link-btn sm" data-m="bk-rest">Add the rest as they are</button><button class="link-btn sm" data-m="bk-stop">Stop</button></div>':'')+
+    (preset.bunch&&bunchQ?'<div class="bunch-bar">'+(bunchQ.i>0?'<button class="link-btn sm" data-m="bk-prev">← Previous task</button>':'')+'<b>'+(bunchQ.i+1)+' of '+bunchQ.items.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="bk-skip">Skip</button><button class="link-btn sm" data-m="bk-rest">Add the rest as they are</button><button class="link-btn sm" data-m="bk-stop">Stop</button></div>':'')+
     '<div class="dlg-h"><input class="title-in" id="f-title" placeholder="Task title" value="'+esc(t.title)+'"'+dis+'><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
     '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label>'+(editable?'<div class="web-sug no-present" hidden></div>':'')+'</div>'+
     '<div class="grid">'+
@@ -3719,7 +3719,7 @@ function openTask(id,preset){
       '<label class="fld">Repeats<select id="f-rep"'+dis+'>'+opt(REPEATS,t.repeat)+'</select></label>'+
       '<label class="fld" id="f-doneon-w"'+(t.status==='done'?'':' hidden')+'>Finished on<input type="date" id="f-doneon" max="'+TODAY+'" value="'+esc(t.completedAt||TODAY)+'"'+dis+'></label>'+
       '<div class="fld span2">Waits on <div class="deps" id="f-deps"></div></div>'+
-      (orig&&editable?'<div class="fld span2">Questions for supervisor <div class="deps" id="f-qs"></div></div>':'')+
+      (editable?'<div class="fld span2">Questions for supervisor <div class="deps" id="f-qs"></div></div>':'')+
     '</div>'+
     (blocksList.length?'<div class="fld">Other tasks waiting on this one<div class="deps">'+blocksList.map(function(x){return '<button class="dep-chip link" data-goto="'+x.id+'">'+esc(x.title)+'</button>';}).join('')+'</div></div>':'')+
     '<div class="fld"><span>Stuck? <span id="f-stuckinfo"></span></span><div class="seg stuckseg" id="f-stuck"></div><input id="f-stucknote" placeholder="What are you waiting for? (optional)" style="margin-top:6px;display:none"'+dis+'></div>'+
@@ -3850,8 +3850,8 @@ function openTask(id,preset){
     else{if(target.blocked)logAct('Unstuck “'+t.title+'”',target);target.blocked=null;}
     setStatusOf(target,t.newStatus);
     if(target.status==='done'&&t.newDoneOn&&t.newDoneOn!==target.completedAt){target.completedAt=t.newDoneOn;logAct('Marked “'+target.title+'” as finished on '+fmtDue(t.newDoneOn),target);}
-    if(orig&&d.querySelector('#f-qs'))openQs().forEach(function(q){q.taskIds=(q.taskIds||[]).filter(function(x){return x!==target.id;});if(qPend[q.id])q.taskIds.push(target.id);});
-    if(preset.bunch&&bunchQ){bunchQ.i++;bunchQ.added++;var bq=bunchQ;bunchQ=null;closeModal();bunchQ=bq;commit();setTimeout(bunchOpen,60);return;}
+    if(d.querySelector('#f-qs'))openQs().forEach(function(q){q.taskIds=(q.taskIds||[]).filter(function(x){return x!==target.id;});if(qPend[q.id])q.taskIds.push(target.id);});
+    if(preset.bunch&&bunchQ){bunchQ.made=bunchQ.made||[];if(!orig)bunchQ.added++;bunchQ.made[bunchQ.i]=target.id;bunchQ.i++;var bq=bunchQ;bunchQ=null;closeModal();bunchQ=bq;commit();setTimeout(bunchOpen,60);return;}
     closeModal();commit();
   }
   (function(){var sh=d.querySelector('#f-time-show'),hd=d.querySelector('#f-time-hide'),w=d.querySelector('#f-time-w');
@@ -3897,7 +3897,9 @@ function openTask(id,preset){
     if(b.hasAttribute('data-sub')){var s=t.subtasks[+b.getAttribute('data-sub')];s.done=!s.done;drawSubs();return;}
     if(b.hasAttribute('data-subdel')){t.subtasks.splice(+b.getAttribute('data-subdel'),1);drawSubs();return;}
     var m=b.getAttribute('data-m');
-    if(m==='bk-skip'&&bunchQ){bunchQ.i++;var bq1=bunchQ;bunchQ=null;closeModal();bunchQ=bq1;setTimeout(bunchOpen,60);return;}
+    if(m==='bk-prev'&&bunchQ&&bunchQ.i>0){var bq2=bunchQ;bq2.i--;var pid0=(bq2.made||[])[bq2.i];bunchQ=null;closeModal();bunchQ=bq2;
+      setTimeout(function(){if(pid0&&task(pid0))openTask(pid0,{bunch:true});else bunchOpen();},60);return;}
+    if(m==='bk-skip'&&bunchQ){(bunchQ.made=bunchQ.made||[])[bunchQ.i]=null;bunchQ.i++;var bq1=bunchQ;bunchQ=null;closeModal();bunchQ=bq1;setTimeout(bunchOpen,60);return;}
     if(m==='bk-rest'&&bunchQ){var rest=bunchQ.items.slice(bunchQ.i),n=bunchQ.added+rest.length;addBunchRows(rest,bunchQ.pid,bunchQ.status);bunchQ=null;closeModal();commit();toast('Added '+n+' task'+(n===1?'':'s')+' 🎉');return;}
     if(m==='bk-stop'){closeModal();return;}
     if(m==='close')closeModal();

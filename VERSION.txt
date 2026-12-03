@@ -62,3 +62,4 @@ Corner (private version)
 2026-12-03  Plan tomorrow
 2026-12-03  Bigger plan buttons
 2026-12-03  Unpin when moved later
+2026-12-03  Multiple fixes
