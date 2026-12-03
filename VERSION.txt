@@ -58,3 +58,4 @@ Corner (private version)
 2026-12-03  Plan my day reschedule
 2026-12-03  Plan my day: all due today
 2026-12-03  Plan my day: moved to bottom
+2026-12-03  Plan my day autoscroll
