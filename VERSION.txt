@@ -52,3 +52,4 @@ Corner (private version)
 2026-12-03  Rename Bunch to Multiple
 2026-12-03  Today add row sizing
 2026-12-03  Money updates + web reparent
+2026-12-03  Fix false sync pop-up

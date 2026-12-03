@@ -3069,7 +3069,8 @@ function applyRemote(){
   dbLoad().then(function(st){
     remoteParts={};if(!st)return;
     var next=normalize(st);
-    if(stableStr(next)===stableStr(S))return;
+    /* compare tidied-up copies, so your own save coming back (with default fields filled in) isn't mistaken for another device */
+    if(stableStr(next)===stableStr(S)||stableStr(next)===stableStr(normalize(JSON.parse(JSON.stringify(S)))))return;
     S=next;syncChunkSubs(lastChunks);render();toast('Updated with changes from another device');
   }).catch(function(){});
 }
