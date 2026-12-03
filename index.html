@@ -536,6 +536,7 @@ button.pchip:hover{border-color:var(--red)}
 .tcolors .sw{border-radius:50%}
 /* ===== Today ===== */
 .today{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start;max-width:1180px}
+.today-main,.today-side{min-width:0}
 .hello h2{font-size:26px;letter-spacing:-.02em;margin:4px 0 4px}
 .hello p{margin:0 0 22px;color:var(--muted);font-size:14px}
 .hello .red{color:var(--red);font-weight:600}
@@ -570,7 +571,7 @@ button.pchip:hover{border-color:var(--red)}
 .calm-empty{display:flex;gap:14px;align-items:center;padding:22px;border:1px dashed var(--line-2);border-radius:12px;color:var(--muted);background:var(--surface)}
 .calm-empty svg{width:28px;height:28px;color:var(--green)}
 .calm-empty b{display:block;color:var(--text)}
-.today-add{display:flex;gap:8px;margin-top:12px}
+.today-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .nw-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:10px 0 4px;padding:12px;border:1px dashed var(--accent,#a855f7);border-radius:12px;background:var(--accent-soft,rgba(168,85,247,.08))}
 .nw-h{width:100%;font-size:12px;font-weight:700;color:var(--accent,#8b5cf6);text-transform:uppercase;letter-spacing:.04em}
 .nw-row .nw-name{flex:1 1 200px;min-width:0;border:1px solid var(--line-2,#ddd);background:var(--surface);border-radius:9px;padding:9px 11px;font-size:14px;outline:none}
@@ -578,9 +579,9 @@ button.pchip:hover{border-color:var(--red)}
 .nw-lab select{border:1px solid var(--line-2,#ddd);background:var(--surface);border-radius:9px;padding:8px;font-size:14px;color:var(--text);min-width:0}
 .nw-btns{display:flex;gap:6px;margin-left:auto}
 #f-due.flash{box-shadow:0 0 0 3px rgba(168,85,247,.45);transition:box-shadow .3s}
-.today-add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:10px 12px;outline:none}
+.today-add input{flex:3 1 240px;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:10px 12px;outline:none}
 .today-add input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.today-add select{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:0 8px;max-width:180px}
+.today-add select{flex:1 1 140px;min-width:0;max-width:220px;min-height:40px;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:0 8px;text-overflow:ellipsis}
 .link-btn{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:600;font-size:13px;margin-top:10px}
 .link-btn:hover{text-decoration:underline}
 .link-btn.sm{margin:0;font-size:12px}
@@ -870,7 +871,7 @@ body.calm .leg.hot{box-shadow:0 0 0 2px rgba(232,52,44,.35),0 0 16px 3px rgba(23
 @media (prefers-reduced-motion:reduce){.web.hot{animation:none;box-shadow:0 0 0 3px rgba(232,52,44,.5),0 0 32px 8px rgba(232,52,44,.4)}.leg.hot,.web-badge,.pchip .pd,.save.wait i{animation:none}.edge-glow{animation:edge-still 3s ease-in-out forwards;box-shadow:inset 0 0 60px 6px rgba(232,52,44,.35)}}
 body.commenting .card,body.commenting .row,body.commenting .fcard,body.commenting .leg,body.commenting .web{cursor:copy}
 @media (max-width:1000px){.today{grid-template-columns:1fr}.today-side{position:static}.mp-grid{grid-template-columns:1fr}}
-@media (max-width:760px){.rv-week{grid-template-columns:repeat(2,1fr)}.content:has(.cal){overflow-x:auto}.hello h2{font-size:22px}.today-add{flex-wrap:wrap}.today-add select{max-width:none;flex:1;height:38px}}
+@media (max-width:760px){.rv-week{grid-template-columns:repeat(2,1fr)}.content:has(.cal){overflow-x:auto}.hello h2{font-size:22px}.today-add select{max-width:none}}
 /* ===== Today hero ===== */
 .hero{position:relative;overflow:hidden;border-radius:20px;padding:26px 28px 24px;margin:2px 0 26px;background:var(--grad-soft);border:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
 .hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none}
