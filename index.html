@@ -752,7 +752,7 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cg-ev{position:absolute;box-sizing:border-box;padding:3px 6px;border-radius:6px;background:var(--c);color:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:1px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .cg-ev b{font-weight:700;overflow-wrap:anywhere}.cg-ev span{opacity:.85;font-size:10.5px}.cg-ev.short{flex-direction:row;gap:5px;align-items:baseline}.cg-ev.short b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.cg-ev.short span{white-space:nowrap;flex:none}
 .ev-add{margin-right:8px}
-.tm-in{display:flex;gap:6px}.tm-in input{flex:1;min-width:0}.tm-in select{flex:1;min-width:0}
+.tm-in{display:flex;gap:6px}.fld-row{display:flex;align-items:center;gap:6px}.fld-row .tm-show{margin-left:auto;font-size:12px;padding:0 2px}.fld[hidden]{display:none}.tm-in input{flex:1;min-width:0}.tm-in select{flex:1;min-width:0}
 .chip.tm-chip{background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);font-weight:700}
 .ct-tm{font-weight:700;opacity:.75;margin-right:4px}
 .cg-task{background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--text);border:1.5px solid color-mix(in srgb,var(--c) 70%,transparent);box-shadow:none}
@@ -3662,8 +3662,8 @@ function openTask(id,preset){
     '<div class="grid">'+
       '<label class="fld">Status<select id="f-status"'+dis+'>'+opt(STATUSES,t.status)+'</select></label>'+
       '<label class="fld">Priority<select id="f-prio"'+dis+'>'+opt(PRIOS,t.priority)+'</select></label>'+
-      '<label class="fld">Due date<input type="date" id="f-due" value="'+esc(t.due)+'"'+dis+'></label>'+
-      '<div class="fld">Time <span class="hint">(optional)</span><span class="tm-in"><input type="time" id="f-time" step="300" value="'+esc(t.time||'')+'"'+dis+'><select id="f-dur" aria-label="How long"'+dis+'>'+opt(DUR_OPTS,String(t.dur||''))+'</select></span></div>'+
+      '<label class="fld"><span class="fld-row">Due date'+(editable?'<button type="button" class="link-btn sm tm-show" id="f-time-show"'+(t.time?' hidden':'')+'>＋ time</button>':'')+'</span><input type="date" id="f-due" value="'+esc(t.due)+'"'+dis+'></label>'+
+      '<div class="fld" id="f-time-w"'+(t.time?'':' hidden')+'><span class="fld-row">Time'+(editable?'<button type="button" class="link-btn sm tm-show" id="f-time-hide" title="Remove the time">✕ remove</button>':'')+'</span><span class="tm-in"><input type="time" id="f-time" step="300" value="'+esc(t.time||'')+'"'+dis+'><select id="f-dur" aria-label="How long"'+dis+'>'+opt(DUR_OPTS,String(t.dur||''))+'</select></span></div>'+
       '<label class="fld">Estimate<span class="est-in"><input type="number" id="f-est" min="0" step="0.25" placeholder="0" value="'+(t.est||'')+'"'+dis+'><i>hours</i></span></label>'+
       '<label class="fld">Repeats<select id="f-rep"'+dis+'>'+opt(REPEATS,t.repeat)+'</select></label>'+
       '<label class="fld" id="f-doneon-w"'+(t.status==='done'?'':' hidden')+'>Finished on<input type="date" id="f-doneon" max="'+TODAY+'" value="'+esc(t.completedAt||TODAY)+'"'+dis+'></label>'+
@@ -3802,6 +3802,9 @@ function openTask(id,preset){
     if(preset.bunch&&bunchQ){bunchQ.i++;bunchQ.added++;var bq=bunchQ;bunchQ=null;closeModal();bunchQ=bq;commit();setTimeout(bunchOpen,60);return;}
     closeModal();commit();
   }
+  (function(){var sh=d.querySelector('#f-time-show'),hd=d.querySelector('#f-time-hide'),w=d.querySelector('#f-time-w');
+    if(sh)sh.onclick=function(e){e.preventDefault();w.hidden=false;sh.hidden=true;var ti=d.querySelector('#f-time');if(ti)ti.focus();};
+    if(hd)hd.onclick=function(e){e.preventDefault();w.hidden=true;if(sh)sh.hidden=false;d.querySelector('#f-time').value='';d.querySelector('#f-dur').value='';};})();
   var stuckBy=(t.blocked&&t.status!=='done')?t.blocked.by:'';
   function drawStuck(){
     var opts=[['','Not stuck'],['supervisor','Stuck by supervisor'],['team','Stuck by team']];
