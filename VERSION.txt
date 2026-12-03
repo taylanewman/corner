@@ -34,3 +34,4 @@ Corner (private version)
 2026-12-02  Calendar events with times and repeats
 2026-12-02  Drag events; Today's events card
 2026-12-03  Plan my day
+2026-12-03  Calendar sideways flip

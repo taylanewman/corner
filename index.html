@@ -2678,6 +2678,25 @@ function calLabel(){
     var md=function(x){return x.toLocaleDateString(undefined,{month:'short',day:'numeric'});};
     return md(a)+' – '+(same?b.getDate():md(b))+', '+b.getFullYear();}
   var m=ui.calMonth||TODAY.slice(0,7);return new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});}
+/* sideways scroll / swipe / arrow keys flip the calendar (month or week) */
+var calFlipAt=0,calWX=0;
+function calFlip(n){var now=Date.now();if(now-calFlipAt<650)return;calFlipAt=now;calShift(n);render();}
+function calCanScrollX(el,dir){for(;el&&el!==document.body;el=el.parentElement){var cs=getComputedStyle(el);if(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth+2){if(dir>0?el.scrollLeft+el.clientWidth<el.scrollWidth-2:el.scrollLeft>2)return true;}}return false;}
+document.addEventListener('wheel',function(e){
+  if(ui.view!=='calendar'||document.querySelector('.modal-bg,.dialog')||!e.target.closest||!e.target.closest('.cal,.cal-search'))return;
+  if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2){calWX=0;return;}
+  var dir=e.deltaX>0?1:-1;if(calCanScrollX(e.target,dir))return;
+  e.preventDefault();calWX+=e.deltaX;if(Math.abs(calWX)>90){calWX=0;calFlip(dir);}
+},{passive:false});
+var calTouch=null;
+document.addEventListener('touchstart',function(e){if(ui.view!=='calendar'||e.touches.length!==1||!e.target.closest||!e.target.closest('.cal')||e.target.closest('.cg-ev'))return;calTouch={x:e.touches[0].clientX,y:e.touches[0].clientY,t:e.target};},{passive:true});
+document.addEventListener('touchend',function(e){var c=calTouch;calTouch=null;if(!c||gDrag)return;var t=e.changedTouches[0],dx=t.clientX-c.x,dy=t.clientY-c.y;
+  if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*0.6)return;var dir=dx<0?1:-1;if(calCanScrollX(c.t,dir))return;calFlip(dir);},{passive:true});
+document.addEventListener('keydown',function(e){
+  if(ui.view!=='calendar'||e.altKey||e.ctrlKey||e.metaKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+  var a=document.activeElement;if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable)||document.querySelector('.dialog'))return;
+  e.preventDefault();calFlip(e.key==='ArrowRight'?1:-1);
+});
 function calShift(n){
   if(calMode()==='week'){ui.calWeek=n===0?weekStart(TODAY):addTo(ui.calWeek||weekStart(TODAY),7*n);ui.calMonth=ui.calWeek.slice(0,7);return;}var m=ui.calMonth||TODAY.slice(0,7),d=new Date(+m.slice(0,4),+m.slice(5,7)-1+n,1);ui.calMonth=n===0?TODAY.slice(0,7):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 
