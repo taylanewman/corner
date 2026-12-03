@@ -1019,7 +1019,7 @@ function applyTheme(th,md){var r=document.documentElement;themeFont(th);
 }
 (function(){try{var t=JSON.parse(localStorage.getItem('pm-theme')||'null');if(t)applyTheme(t[0],t[1]);}catch(_){}})();
 /* ---------- add-ons: optional sections that live in their own file and only load when switched on ---------- */
-var APP_BUILD='f18d532651';
+var APP_BUILD='708158e0ef';
 var ADDONS=[{id:'money',name:'Money',icon:'coin',file:'addons/money.js',desc:'Debts and a path to debt freedom, a monthly budget with charts, and savings goals.'}];
 var addonDefs={},addonState={},addonEls={};
 function addonOn(id){return !!(S&&S.settings&&S.settings.addons&&S.settings.addons[id]);}
@@ -3858,6 +3858,12 @@ function openProject(id,pos,parentId){
     if(!name){d.querySelector('#p-name').focus();return;}
     var desc=d.querySelector('#p-desc').value.trim();
     var par=d.querySelector('#p-parent').value||null;
+    if(orig&&par&&par!==(orig.parentId||null)&&proj(par)){
+      /* moved under a different web: walk it (and anything inside it) over next to its new parent on the map */
+      var tp=proj(par),sp2=freeSpotNear(tp),dx=sp2.x-(+orig.x||0),dy=sp2.y-(+orig.y||0);
+      [orig].concat(descendants(orig.id)).forEach(function(q){q.x=(+q.x||0)+dx;q.y=(+q.y||0)+dy;});
+      if(!pickedColor)descendants(orig.id).forEach(function(q){if(q.color===orig.color)q.color=p.color;});
+    }
     if(orig){orig.parentId=par;orig.name=name;orig.description=desc;orig.color=p.color;var ar=d.querySelector('#p-arch');if(ar)orig.archived=ar.checked;if(orig.archived)ui.showArchived=true;}
     else{
       var sp=pos||(par&&proj(par)?freeSpotNear(proj(par)):freeSpot());
@@ -3870,9 +3876,12 @@ function openProject(id,pos,parentId){
     closeModal();commit();
   }
   drawSw();drawFoot(false);
+  var pickedColor=false;
+  /* moving a web under another one: take on that web's color (unless you picked one yourself) */
+  d.querySelector('#p-parent').addEventListener('change',function(){var np=proj(this.value);if(np&&!pickedColor){p.color=np.color;drawSw();}});
   d.addEventListener('click',function(e){
     var b=e.target.closest('[data-m],[data-c]');if(!b)return;
-    if(b.hasAttribute('data-c')){p.color=b.getAttribute('data-c');drawSw();return;}
+    if(b.hasAttribute('data-c')){p.color=b.getAttribute('data-c');pickedColor=true;drawSw();return;}
     var m=b.getAttribute('data-m');
     if(m==='close')closeModal();else if(m==='save')save();else if(m==='delete')drawFoot(true);else if(m==='nodel')drawFoot(false);
     else if(m==='tpl'){saveTemplate(orig);scheduleSave();toast('Saved “'+orig.name+'” as a template. Use it when you create a new project');}

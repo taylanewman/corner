@@ -14,12 +14,13 @@
 
   function blank() {
     return { v: 1, setupDone: false, incomes: [], sources: [], side: [], goals: [], events: [], taxRate: 25, bills: [], debts: [], paid: {},
-      style: 'snowball', extra: 0, cushion: { goal: 500, saved: 0 }, showOnToday: true };
+      style: 'snowball', extra: 0, cushion: { goal: 500, saved: 0 }, showOnToday: true, cars: [], gasPrice: '' };
   }
   function norm(d) {
     var b = blank(); d = d && typeof d === 'object' ? d : {};
     Object.keys(b).forEach(function (k) { if (d[k] === undefined || d[k] === null) d[k] = b[k]; });
-    ['incomes', 'sources', 'side', 'goals', 'events', 'bills', 'debts'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
+    ['incomes', 'sources', 'side', 'goals', 'events', 'bills', 'debts', 'cars'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
+    d.debts.forEach(function (x) { if (!Array.isArray(x.promos)) x.promos = []; });
     if (typeof d.paid !== 'object') d.paid = {};
     if (!d.cushion || typeof d.cushion !== 'object') d.cushion = b.cushion;
     return d;
@@ -75,7 +76,7 @@
   /* bill + debt-minimum due dates between from..to */
   function dues(from, to) {
     var out = [], src = D.bills.map(function (b) { return { id: b.id, name: b.name || 'Bill', amount: num(b.amount), freq: b.freq || 'monthly', day: +b.day || 1, month: +b.month || 1, date: b.date, autopay: !!b.autopay, kind: 'bill', since: b.added || D.since || '' }; })
-      .concat(D.debts.filter(function (d) { return num(d.min) > 0 && num(d.balance) > 0; }).map(function (d) { return { id: 'd-' + d.id, name: (d.name || 'Debt') + ' (minimum)', amount: num(d.min), freq: 'monthly', day: +d.day || 1, autopay: !!d.autopay, kind: 'debt', since: d.added || D.since || '' }; }));
+      .concat(D.debts.filter(function (d) { return (num(d.min) > 0 || promoNeed(d) > 0) && num(d.balance) > 0; }).map(function (d) { var pt = payThisMonth(d), keep = pt > num(d.min) + 0.005; return { id: 'd-' + d.id, name: (d.name || 'Debt') + (keep ? ' (to keep 0%)' : ' (minimum)'), amount: pt, freq: 'monthly', day: +d.day || 1, autopay: !!d.autopay, kind: 'debt', since: d.added || D.since || '' }; }));
     var y0 = P(from).getFullYear(), m0 = P(from).getMonth();
     src.forEach(function (b) {
       if (b.freq === 'once') { if (b.date && b.date >= from && b.date <= to) out.push(occ(b, b.date)); return; }
@@ -96,33 +97,50 @@
   function occ(b, date) { var key = b.id + ':' + date; return { key: key, id: b.id, name: b.name, amount: b.amount, date: date, autopay: b.autopay, kind: b.kind, paid: !!D.paid[key] }; }
 
   /* ---------------- debt plan: plain sorting + month-by-month math ---------------- */
+  /* "no interest if paid in full by …" purchases (PayPal Credit, store cards). Only counts what's still unpaid and not past its date. */
+  function ymOf(s) { return (s || '').slice(0, 7); }
+  function ymNow() { return ymOf(today()); }
+  function ymGap(ym, ymEnd) { var a = ym.split('-'), b = ymEnd.split('-'); return ((+b[0]) - (+a[0])) * 12 + ((+b[1]) - (+a[1])); }
+  function livePromos(d, ym) { ym = ym || ymNow(); return (d.promos || []).filter(function (q) { return num(q.amount) > 0 && q.by && ymOf(q.by) >= ym; }); }
+  function promoTotal(d, ym) { return livePromos(d, ym).reduce(function (a, q) { return a + num(q.amount); }, 0); }
+  function promoNeed(d, ym) { ym = ym || ymNow(); return livePromos(d, ym).reduce(function (a, q) { return a + num(q.amount) / (ymGap(ym, ymOf(q.by)) + 1); }, 0); }
+  function payThisMonth(d) { return Math.min(num(d.balance), Math.max(num(d.min), Math.ceil(promoNeed(d) * 100) / 100)); }
+  function effApr(d) { return num(d.balance) - promoTotal(d) <= 0.01 && promoTotal(d) > 0 ? 0 : num(d.apr); }
+  /* gas: miles you drive ÷ miles per gallon × price per gallon */
+  function carMonthlyMiles(c) { var m = num(c.miles); return c.per === 'day' ? m * 365 / 12 : c.per === 'month' ? m : m * 52 / 12; }
+  function gasMonthly() { var pr = num(D.gasPrice); if (!pr) return 0; return D.cars.reduce(function (a, c) { var mpg = num(c.mpg); return a + (mpg ? carMonthlyMiles(c) / mpg * pr : 0); }, 0); }
   function liveDebts() { return D.debts.filter(function (d) { return num(d.balance) > 0; }); }
   function order(style) {
     return liveDebts().slice().sort(function (a, b) {
-      return style === 'avalanche' ? (num(b.apr) - num(a.apr)) || (num(a.balance) - num(b.balance)) : (num(a.balance) - num(b.balance)) || (num(b.apr) - num(a.apr));
+      return style === 'avalanche' ? (effApr(b) - effApr(a)) || (num(a.balance) - num(b.balance)) : (num(a.balance) - num(b.balance)) || (effApr(b) - effApr(a));
     });
   }
   function simulate(style) {
-    var ds = order(style).map(function (d) { return { id: d.id, name: d.name, bal: num(d.balance), r: num(d.apr) / 1200, min: num(d.min), promo: d.promoEnd || '', fee: num(d.fee), feeMonth: d.feeMonth ? +d.feeMonth : 0 }; });
+    var ds = order(style).map(function (d) { return { id: d.id, name: d.name, bal: num(d.balance), r: num(d.apr) / 1200, min: num(d.min), promo: d.promoEnd || '', fee: num(d.fee), feeMonth: d.feeMonth ? +d.feeMonth : 0,
+      promos: (d.promos || []).filter(function (q) { return num(q.amount) > 0 && q.by; }).map(function (q) { return { amt: num(q.amount), by: ymOf(q.by) }; }) }; });
     if (!ds.length) return { months: 0, interest: 0, done: {}, stuck: false };
     var budget = ds.reduce(function (a, d) { return a + d.min; }, 0) + num(D.extra);
-    var t = P(today()), y = t.getFullYear(), m = t.getMonth(), interest = 0, done = {}, n = 0;
+    var t = P(today()), y = t.getFullYear(), m = t.getMonth(), interest = 0, done = {}, n = 0, lost = {}, lastYm = '';
     while (n < 600 && ds.some(function (d) { return d.bal > 0.005; })) {
-      n++; m++; if (m > 11) { m = 0; y++; }
-      var ym = y + '-' + ('0' + (m + 1)).slice(-2);
+      var ym = y + '-' + ('0' + (m + 1)).slice(-2); lastYm = ym; n++;
       ds.forEach(function (d) {
         if (d.bal <= 0.005) return;
-        var rate = (d.promo && ym <= d.promo.slice(0, 7)) ? 0 : d.r, i = d.bal * rate; d.bal += i; interest += i;
-        if (d.fee && d.feeMonth === m + 1) d.bal += d.fee;
+        d.promos.forEach(function (q) { if (q.amt > 0.005 && q.by < ym) { lost[d.id] = 1; q.amt = 0; } });   /* missed the date: it's ordinary balance now */
+        var protectedAmt = d.promos.reduce(function (a, q) { return a + q.amt; }, 0);
+        var rate = (d.promo && ym <= d.promo.slice(0, 7)) ? 0 : d.r, i = Math.max(0, d.bal - protectedAmt) * rate; if (n > 1) { d.bal += i; interest += i; }
+        if (d.fee && d.feeMonth === m + 1 && n > 1) d.bal += d.fee;
       });
-      var left = budget;
-      ds.forEach(function (d) { if (d.bal <= 0.005) return; var p = Math.min(d.min, d.bal); d.bal -= p; left -= p; });
-      for (var i = 0; i < ds.length && left > 0.005; i++) { var d = ds[i]; if (d.bal <= 0.005) continue; var p2 = Math.min(left, d.bal); d.bal -= p2; left -= p2; }
+      var need = ds.map(function (d) { if (d.bal <= 0.005) return 0; var req = d.promos.reduce(function (a, q) { return a + (q.amt > 0.005 ? q.amt / (ymGap(ym, q.by) + 1) : 0); }, 0); return Math.min(d.bal, Math.max(d.min, req)); });
+      var left = Math.max(budget, need.reduce(function (a, v) { return a + v; }, 0));
+      var payDebt = function (d, p) { d.bal -= p; left -= p; var r = p; d.promos.slice().sort(function (a, b) { return a.by < b.by ? -1 : 1; }).forEach(function (q) { var x = Math.min(q.amt, r); q.amt -= x; r -= x; }); };
+      ds.forEach(function (d, ix) { if (d.bal <= 0.005) return; payDebt(d, Math.min(need[ix], d.bal)); });
+      for (var i = 0; i < ds.length && left > 0.005; i++) { var d = ds[i]; if (d.bal <= 0.005) continue; payDebt(d, Math.min(left, d.bal)); }
       ds.forEach(function (d) { if (d.bal <= 0.005 && !done[d.id]) done[d.id] = ym; });
+      m++; if (m > 11) { m = 0; y++; }
     }
-    return { months: n, interest: interest, done: done, stuck: n >= 600, end: n ? (y + '-' + ('0' + (m + 1)).slice(-2)) : '' };
+    return { months: n, interest: interest, done: done, stuck: n >= 600, end: lastYm, lost: lost };
   }
-  function ymNice(ym) { if (!ym) return ''; var a = ym.split('-'); return new Date(+a[0], +a[1] - 1, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }); }
+  function ymNice(ym) { if (!ym) return ''; if (ym === ymNow()) return 'this month'; var a = ym.split('-'); return new Date(+a[0], +a[1] - 1, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }); }
   function spanWords(n) { var y = Math.floor(n / 12), m = n % 12; return (y ? y + ' yr' + (y > 1 ? 's' : '') : '') + (y && m ? ' ' : '') + (m ? m + ' mo' : '') || 'this month'; }
 
   /* ---------------- taxes on side income ---------------- */
@@ -142,7 +160,8 @@
     var tax = sideIn * num(D.taxRate) / 100;
     var ds = dues(from, to), bills = ds.filter(function (o) { return o.kind === 'bill'; }).reduce(function (a, o) { return a + o.amount; }, 0);
     var mins = ds.filter(function (o) { return o.kind === 'debt'; }).reduce(function (a, o) { return a + o.amount; }, 0);
-    return { y: y, m: m, payIn: payIn, sideIn: sideIn, tax: tax, bills: bills, mins: mins, left: payIn + sideIn - tax - bills - mins, pays: pays };
+    var gas = gasMonthly(); bills += gas;
+    return { y: y, m: m, payIn: payIn, sideIn: sideIn, tax: tax, bills: bills, gas: gas, mins: mins, left: payIn + sideIn - tax - bills - mins, pays: pays };
   }
 
   /* ---------------- drawing ---------------- */
@@ -154,7 +173,8 @@
     snowball: 'Quick wins: pay off the smallest balance first. Each payoff frees up money for the next one, which keeps you motivated.',
     avalanche: 'Save most: pay off the highest interest % first. It costs less overall, but the first win can take longer.',
     extra: 'Anything above your minimums that you can put toward debt each month. The app sends all of it to your focus debt.',
-    promo: 'If a card has 0% interest until a certain date, put it here. The plan treats it as 0% until then.',
+    promo: 'If the WHOLE card has 0% interest until a certain date, put it here. The plan treats it as 0% until then.',
+    promos: 'For deals like PayPal Credit’s “no interest if paid in full in 6 months”: add each purchase and its pay-by date. The plan spreads it into monthly payments so it’s paid off in time, and doesn’t count interest on it meanwhile.',
     fee: 'Some cards charge a yearly fee. Add it and pick the month it’s charged, and the plan will include it.',
     taxrate: 'A common rule of thumb for side/contract income is to set aside about 25–30%. Self-employment tax alone is about 15%, plus income tax. A tax professional can tell you the right % for you.',
     cushion: 'A small savings buffer for surprises (car repair, a slow month) so you don’t have to use a card. Many people start with $500, then build up.',
@@ -220,7 +240,7 @@
   function billRows() {
     return '<div class="mny-rows">' + (D.bills.length ? D.bills.map(function (x) {
       var f = x.freq || 'monthly';
-      return '<div class="mny-row bill"><input data-k="bill.name" data-id="' + x.id + '" placeholder="Bill, e.g. Rent, Phone, Netflix" value="' + esc(x.name || '') + '"' + RO() + '>' +
+      return '<div class="mny-row bill" data-row="' + x.id + '"><input data-k="bill.name" data-id="' + x.id + '" placeholder="Bill, e.g. Rent, Phone, Netflix" value="' + esc(x.name || '') + '"' + RO() + '>' +
         '<span class="mny-cur"><input data-k="bill.amount" data-id="' + x.id + '" inputmode="decimal" placeholder="Amount" value="' + esc(x.amount || '') + '"' + RO() + '></span>' +
         '<select data-k="bill.freq" data-id="' + x.id + '"' + RO() + '>' + [['monthly', 'Every month'], ['yearly', 'Once a year'], ['once', 'Just once']].map(function (o) { return '<option value="' + o[0] + '"' + (f === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         (f === 'once' ? '<label class="mny-sm">Due ' + dsel('bill.date', x.id, x.date || '', 0, 3) + '</label>' :
@@ -233,15 +253,18 @@
   }
   function debtRows(detail) {
     return '<div class="mny-rows">' + (D.debts.length ? D.debts.map(function (x) {
-      return '<div class="mny-debt"><div class="mny-row debt"><input data-k="debt.name" data-id="' + x.id + '" placeholder="e.g. Visa, Car loan, IRS 2025" value="' + esc(x.name || '') + '"' + RO() + '>' +
+      return '<div class="mny-debt" data-row="' + x.id + '"><div class="mny-row debt"><input data-k="debt.name" data-id="' + x.id + '" placeholder="e.g. Visa, Car loan, IRS 2025" value="' + esc(x.name || '') + '"' + RO() + '>' +
         '<label class="mny-sm">Owe <span class="mny-cur"><input data-k="debt.balance" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.balance || '') + '"' + RO() + '></span></label>' +
         '<label class="mny-sm">Interest % ' + i('apr') + '<input data-k="debt.apr" data-id="' + x.id + '" inputmode="decimal" placeholder="e.g. 24.9" value="' + esc(x.apr || '') + '"' + RO() + '></label>' +
         '<label class="mny-sm">Minimum ' + i('min') + '<span class="mny-cur"><input data-k="debt.min" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.min || '') + '"' + RO() + '></span></label>' +
         '<label class="mny-sm">Due day <input data-k="debt.day" data-id="' + x.id + '" inputmode="numeric" placeholder="1–31" value="' + esc(x.day || '') + '"' + RO() + '></label>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="debts" data-id="' + x.id + '" aria-label="Remove">✕</button>' : '') + '</div>' +
-        (detail ? '<details class="mny-more"' + (x.promoEnd || x.fee || x.notes ? ' open' : '') + '><summary>Extras: 0% promo, yearly fee, notes</summary><div class="mny-row">' +
+        (detail ? '<details class="mny-more"' + (x.promoEnd || x.fee || x.notes || (x.promos || []).length ? ' open' : '') + '><summary>Extras: 0% deals, yearly fee, notes</summary><div class="mny-row">' +
           '<label class="mny-sm">0% until ' + i('promo') + '' + dsel('debt.promoEnd', x.id, x.promoEnd || '', 0, 6) + '</label>' +
           '<label class="mny-sm">Yearly fee ' + i('fee') + '<span class="mny-cur"><input data-k="debt.fee" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.fee || '') + '"' + RO() + '></span> in <select data-k="debt.feeMonth" data-id="' + x.id + '"' + RO() + '><option value="">—</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (mm) { return '<option value="' + mm + '"' + ((+x.feeMonth) === mm ? ' selected' : '') + '>' + new Date(2000, mm - 1, 1).toLocaleDateString(undefined, { month: 'short' }) + '</option>'; }).join('') + '</select></label>' +
+          '</div><div class="mny-promos"><div class="mny-sm"><b>“No interest if paid in full by…” purchases</b> ' + i('promos') + '</div>' + (x.promos || []).map(function (q) {
+            return '<div class="mny-row"><label class="mny-sm">Amount <span class="mny-cur"><input data-k="dp.amount" data-id="' + x.id + '|' + q.id + '" inputmode="decimal" value="' + esc(q.amount || '') + '"' + RO() + '></span></label><label class="mny-sm">Pay in full by ' + dsel('dp.by', x.id + '|' + q.id, q.by || '', 0, 3) + '</label>' + (API.editable ? '<button type="button" class="mny-del" data-delpromo="' + x.id + '|' + q.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
+          }).join('') + (API.editable ? '<button type="button" class="mny-add soft" data-addpromo="' + x.id + '">+ Add a 0% purchase</button>' : '') + '</div><div class="mny-row">' +
           '<label class="mny-chk"><input type="checkbox" data-k="debt.autopay" data-id="' + x.id + '"' + (x.autopay ? ' checked' : '') + RO() + '> Autopay</label>' +
           '<input class="mny-notes" data-k="debt.notes" data-id="' + x.id + '" placeholder="Notes" value="' + esc(x.notes || '') + '"' + RO() + '></div></details>' : '') + '</div>';
     }).join('') : '<div class="mny-empty">No debts. 🎉</div>') +
@@ -281,6 +304,7 @@
         '<div><span>You’ll get</span><b>' + money(s.payIn + s.sideIn) + '</b></div>' +
         (s.sideIn ? '<div class="sub"><span>· incl. side income</span><b>' + money(s.sideIn) + '</b></div>' : '') +
         '<div><span>Bills</span><b>−' + money(s.bills) + '</b></div>' +
+        (s.gas ? '<div class="sub"><span>· incl. gas (estimate)</span><b>' + money(s.gas) + '</b></div>' : '') +
         '<div><span>Debt minimums</span><b>−' + money(s.mins) + '</b></div>' +
         (s.tax ? '<div><span>Set aside for taxes</span><b>−' + money(s.tax) + '</b></div>' : '') +
         '<div class="tot"><span>Left over ' + i('left') + '</span><b class="' + (s.left < 0 ? 'neg' : 'pos') + '">' + money(s.left) + (s.left > 0 ? ' 🎉' : '') + '</b></div>' +
@@ -307,7 +331,7 @@
     var t = today(), late = o.date < t && !o.paid;
     return '<div class="mny-due' + (o.paid ? ' paid' : '') + (late ? ' late' : '') + '">' +
       (API.editable ? '<button type="button" class="mny-ck" data-paid="' + esc(o.key) + '" aria-label="' + (o.paid ? 'Mark not paid' : 'Mark paid') + '">' + (o.paid ? '✓' : '') + '</button>' : '<span class="mny-ck">' + (o.paid ? '✓' : '') + '</span>') +
-      '<span class="nm">' + (o.kind === 'debt' ? '💳 ' : '') + esc(o.name) + '</span><span class="dt">' + (o.date === t ? 'Today' : short(o.date)) + (late ? ' · late?' : '') + (o.autopay ? ' · autopay' : '') + '</span><b>' + m$(o.amount) + '</b></div>';
+      '<span class="nm">' + (API.editable ? '<button type="button" class="mny-goedit" data-goedit="' + (o.kind === 'debt' ? 'debts:' + esc(String(o.id).slice(2)) : 'bills:' + esc(o.id)) + '" title="Edit">' : '') + (o.kind === 'debt' ? '💳 ' : '') + esc(o.name) + (API.editable ? '</button>' : '') + '</span><span class="dt">' + (o.date === t ? 'Today' : short(o.date)) + (late ? ' · late?' : '') + (o.autopay ? ' · autopay' : '') + '</span><b>' + m$(o.amount) + '</b></div>';
   }
 
   /* --- Bills & paydays (grouped by paycheck) --- */
@@ -315,24 +339,45 @@
     var t = today(), back = allPaydays(add(t, -35), t), start = back.length ? back[back.length - 1].date : t;
     var fut = allPaydays(add(start, 1), add(t, 75)), pays = [{ date: start, items: back.length ? back[back.length - 1].items : [], amount: back.length ? back[back.length - 1].amount : 0, none: !back.length }].concat(fut).slice(0, 5);
     if (pays.length < 2) pays.push({ date: add(t, 31), items: [], amount: 0 });
-    var h = '<div class="mny-card"><h3>By paycheck</h3><p class="mny-p">Each paycheck, and the bills it needs to cover before the next one arrives. Tick them off as you pay.</p>';
+    var h = '<div class="mny-card"><div class="mny-hrow"><h3>By paycheck</h3>' + (API.editable ? '<span class="grow"></span><button type="button" class="mny-jump" data-jump="mny-bills">✎ Edit bills</button><button type="button" class="mny-jump" data-jump="mny-pays">✎ Edit paychecks</button><button type="button" class="mny-jump" data-jump="mny-gas">⛽ Gas</button>' : '') + '</div><p class="mny-p">Each paycheck, and the bills it needs to cover before the next one arrives. Tick them off as you pay. Click a bill’s name to change it.</p>';
+    var gasM = gasMonthly();
     if (!D.incomes.length) h += '<p class="mny-warn">Add your paychecks below to group bills by payday.</p>';
     var behind = dues(add(start, -45), add(start, -1)).filter(needsTick);
     if (behind.length) h += '<div class="mny-pay late-box"><div class="mny-pay-h"><b>⏰ Not ticked off yet</b><span>from before this paycheck</span></div>' + behind.map(dueRow).join('') + '</div>';
     for (var k = 0; k < pays.length - 1; k++) {
-      var p = pays[k], until = add(pays[k + 1].date, -1), list = dues(p.date, until), sum = list.reduce(function (a, o) { return a + o.amount; }, 0);
+      var p = pays[k], until = add(pays[k + 1].date, -1), list = dues(p.date, until), gasShare = gasM ? Math.round(gasM * ((P(until) - P(p.date)) / 864e5 + 1) / (365 / 12)) : 0, sum = list.reduce(function (a, o) { return a + o.amount; }, 0) + gasShare;
       var sides = D.side.filter(function (x) { return x.date >= p.date && x.date <= until && num(x.amount); }), sideNet = sides.reduce(function (a, x) { return a + num(x.amount) * (1 - num(D.taxRate) / 100); }, 0);
       h += '<div class="mny-pay"><div class="mny-pay-h"><b>' + (p.none ? 'Now' : '💵 ' + nice(p.date)) + '</b>' +
         (p.none ? '' : '<span>' + p.items.map(function (x) { return esc(x.inc.who || 'Paycheck'); }).join(' + ') + ' · ' + money(p.amount) + '</span>') +
         '<span class="grow"></span><span class="mny-sm">covers until ' + short(until) + '</span></div>' +
         sides.map(function (x) { return '<div class="mny-due incoming"><span class="mny-ck in">+</span><span class="nm">' + esc(srcName(x)) + '</span><span class="dt">' + short(x.date) + ' · after tax slice</span><b class="pos">+' + m$(Math.round(num(x.amount) * (1 - num(D.taxRate) / 100) * 100) / 100) + '</b></div>'; }).join('') +
         (list.length ? list.map(dueRow).join('') : '<div class="mny-empty">Nothing due in this stretch.</div>') +
+        (gasShare ? '<div class="mny-due gasrow"><span class="mny-ck in">⛽</span><span class="nm">Gas (estimate)</span><span class="dt">for these days</span><b>' + money(gasShare) + '</b></div>' : '') +
         (p.none && !sides.length ? '' : '<div class="mny-left">Left from this stretch: <b class="' + (p.amount + sideNet - sum < 0 ? 'neg' : 'pos') + '">' + money(p.amount + sideNet - sum) + '</b></div>') + '</div>';
     }
     h += '</div>';
-    h += '<div class="mny-card"><h3>Your paychecks</h3>' + incomeRows() + '</div>';
-    h += '<div class="mny-card"><h3>Your bills</h3><p class="mny-p">Card and loan minimums come from the Debts page automatically.</p>' + billRows() + '</div>';
+    h += '<div class="mny-card" id="mny-pays"><h3>Your paychecks</h3>' + incomeRows() + '</div>';
+    h += '<div class="mny-card" id="mny-bills"><h3>Your bills</h3><p class="mny-p">Change anything right in the boxes. ✕ removes a bill. Card and loan minimums come from the Debts page automatically.</p>' + billRows() + '</div>';
+    h += gasCard();
     return h;
+  }
+
+  function gasCard() {
+    var g = gasMonthly(), PICK = [['', 'Pick a type…'], ['33', 'Small car (~33 mpg)'], ['30', 'Sedan (~30 mpg)'], ['26', 'Small SUV / crossover (~26 mpg)'], ['22', 'Large SUV / minivan (~22 mpg)'], ['19', 'Pickup truck (~19 mpg)'], ['48', 'Hybrid (~48 mpg)']];
+    return '<div class="mny-card" id="mny-gas"><h3>⛽ Gas</h3><p class="mny-p">Add each car, how far you drive, and today’s gas price. It works out a monthly gas cost and adds it to your bills, spread across paychecks. For your car’s exact MPG, look it up at <a href="https://www.fueleconomy.gov/feg/findacar.shtml" target="_blank" rel="noopener">fueleconomy.gov</a>; for your local price, <a href="https://gasprices.aaa.com" target="_blank" rel="noopener">AAA gas prices</a>.</p>' +
+      '<div class="mny-row"><label class="mny-sm">Gas price per gallon <span class="mny-cur"><input data-k="gasPrice" data-id="x" inputmode="decimal" placeholder="e.g. 3.05" value="' + esc(D.gasPrice || '') + '"' + RO() + '></span></label></div>' +
+      '<div class="mny-rows">' + (D.cars.length ? D.cars.map(function (c) {
+        var mpgPick = PICK.some(function (o) { return o[0] && o[0] === String(c.mpg); }) ? String(c.mpg) : '';
+        var cm = num(c.mpg) && num(D.gasPrice) ? carMonthlyMiles(c) / num(c.mpg) * num(D.gasPrice) : 0;
+        return '<div class="mny-row car"><input data-k="car.name" data-id="' + c.id + '" placeholder="Car, e.g. My Civic" value="' + esc(c.name || '') + '"' + RO() + '>' +
+          '<label class="mny-sm">MPG <input data-k="car.mpg" data-id="' + c.id + '" inputmode="decimal" placeholder="e.g. 30" value="' + esc(c.mpg || '') + '"' + RO() + ' style="width:64px"></label>' +
+          '<select data-k="car.mpg" data-id="' + c.id + '" aria-label="Typical MPG by car type"' + RO() + '>' + PICK.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === mpgPick ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+          '<label class="mny-sm">Drive <input data-k="car.miles" data-id="' + c.id + '" inputmode="decimal" placeholder="miles" value="' + esc(c.miles || '') + '"' + RO() + ' style="width:70px"> miles per <select data-k="car.per" data-id="' + c.id + '"' + RO() + '>' + [['day', 'day'], ['week', 'week'], ['month', 'month']].map(function (o) { return '<option value="' + o[0] + '"' + ((c.per || 'week') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+          '<span class="mny-sm">' + (cm ? '≈ <b>' + money(cm) + '</b>/mo' : '') + '</span>' +
+          (API.editable ? '<button type="button" class="mny-del" data-del="cars" data-id="' + c.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
+      }).join('') : '<div class="mny-empty">No cars yet.</div>') +
+      (API.editable ? '<button type="button" class="mny-add" data-addrow="cars">+ Add a car</button>' : '') + '</div>' +
+      (g ? '<div class="mny-left">Gas each month: <b>' + money(g) + '</b> (about ' + money(g * 12 / 26) + ' per 2-week paycheck)</div>' : (D.cars.length && !num(D.gasPrice) ? '<p class="mny-warn">Add today’s gas price to see the monthly cost.</p>' : '')) + '</div>';
   }
 
   /* --- Debts --- */
@@ -342,10 +387,11 @@
     if (live.length) {
       var A = simulate('snowball'), B = simulate('avalanche'), mine = D.style === 'avalanche' ? B : A, other = D.style === 'avalanche' ? A : B;
       var ord = order(D.style), focus = ord[0], diff = Math.round(Math.abs(A.interest - B.interest));
-      var tooLow = live.filter(function (d) { return num(d.min) > 0 && num(d.min) <= num(d.balance) * num(d.apr) / 1200 && !d.promoEnd; });
+      var tooLow = live.filter(function (d) { return num(d.min) > 0 && num(d.min) <= (num(d.balance) - promoTotal(d)) * num(d.apr) / 1200 && !d.promoEnd && num(d.balance) - promoTotal(d) > 0.01; });
       h += '<div class="mny-card"><div class="mny-big"><span>You owe</span><b>' + money(owe) + '</b>' +
-        (mine.stuck ? '<em>Payments don’t cover the interest yet: see below</em>' : '<em>Debt-free by <b>' + ymNice(mine.end) + '</b> · ' + spanWords(mine.months) + ' to go</em>') + '</div>' +
-        '<div class="mny-focus"><div>🎯 <b>Focus on: ' + esc(focus.name || 'this debt') + '</b> (' + money(num(focus.balance)) + ')</div><p>Pay the minimum on everything else. Anything extra goes here.</p></div>' +
+        (mine.stuck ? '<em>Payments don’t cover the interest yet: see below</em>' : '<em>All debts paid off by <b>' + ymNice(mine.end) + '</b> · ' + (mine.months <= 1 ? 'this month' : spanWords(mine.months) + ' to go') + '</em>') + '</div>' +
+        '<div class="mny-focus"><div>🎯 <b>Focus on: ' + esc(focus.name || 'this debt') + '</b> (' + money(num(focus.balance)) + ')' + (mine.done[focus.id] ? ' · paid off <b>' + ymNice(mine.done[focus.id]) + '</b>' : '') + '</div><p>Pay the minimum on everything else. Anything extra goes here.</p></div>' + promoNotes(live, mine) +
+        (API.editable ? '<div class="mny-row"><button type="button" class="mny-jump" data-jump="mny-debts">✎ Edit your debts</button></div>' : '') +
         '<div class="mny-row"><span class="mny-lbl">Style</span><div class="mny-seg">' +
           '<button type="button" class="' + (D.style !== 'avalanche' ? 'on' : '') + '" data-style="snowball">Quick wins</button><button type="button" class="' + (D.style === 'avalanche' ? 'on' : '') + '" data-style="avalanche">Save most</button></div>' + i(D.style === 'avalanche' ? 'avalanche' : 'snowball') +
           '<span class="mny-sm">' + (diff >= 1 ? (B.interest < A.interest ? (D.style === 'avalanche' ? 'Saves ' + money(diff) + ' vs quick wins' : 'Save most would save ' + money(diff) + ' more') : 'Both styles cost about the same here') : 'Both styles cost about the same here') + '</span></div>' +
@@ -355,8 +401,19 @@
         (tooLow.length ? '<p class="mny-warn">Heads up: the minimum on ' + tooLow.map(function (d) { return '<b>' + esc(d.name || 'a debt') + '</b>'; }).join(', ') + ' barely covers (or doesn’t cover) its interest, so the balance won’t shrink much without extra.</p>' : '') +
         '</div>';
     }
-    h += '<div class="mny-card"><h3>Your debts</h3><p class="mny-p">Fill in what you know. Interest % is on your statement or card app (often called APR). Last year’s taxes owed? Add it here as “IRS”.</p>' + debtRows(true) + '</div>';
+    h += '<div class="mny-card" id="mny-debts"><h3>Your debts</h3><p class="mny-p">Change anything right in the boxes; ✕ removes a debt. Fill in what you know. Interest % is on your statement or card app (often called APR). Last year’s taxes owed? Add it here as “IRS”.</p>' + debtRows(true) + '</div>';
     return h;
+  }
+  function promoNotes(live, sim) {
+    var rows = [];
+    live.forEach(function (d) {
+      livePromos(d).forEach(function (q) {
+        var k = ymGap(ymNow(), ymOf(q.by)) + 1, per = num(q.amount) / k;
+        rows.push('<li>⏰ <b>' + esc(d.name || 'Debt') + '</b>: pay <b>' + money(num(q.amount)) + '</b> by <b>' + short(q.by) + ', ' + P(q.by).getFullYear() + '</b> to keep 0% · about <b>' + m$(Math.ceil(per)) + '</b>/month for ' + k + ' month' + (k === 1 ? '' : 's') + '</li>');
+      });
+      if (sim.lost && sim.lost[d.id]) rows.push('<li class="neg">⚠️ With what you pay now, a 0% deadline on <b>' + esc(d.name || 'a debt') + '</b> would be missed, and the card could charge all the back interest. Pay a bit more there first.</li>');
+    });
+    return rows.length ? '<div class="mny-promo"><b>0% deadlines</b><ul>' + rows.join('') + '</ul><p class="mny-sm">These payments are already counted in your plan and on the Bills page. Miss one, and cards like PayPal Credit can charge the interest from the whole promo period.</p></div>' : '';
   }
   function timeline(ord, sim) {
     if (!sim.months || sim.stuck) return '';
@@ -502,11 +559,12 @@
     }
     return true;
   }
+  function flash(el) { el.classList.remove('mny-flash'); void el.offsetWidth; el.classList.add('mny-flash'); setTimeout(function () { el.classList.remove('mny-flash'); }, 1800); }
   function togglePaid(key) { if (!API.editable) return; if (D.paid[key]) delete D.paid[key]; else D.paid[key] = today(); save(); draw(); }
 
   /* ---------------- input handling ---------------- */
   function findIn(list, id) { return D[list].filter(function (x) { return x.id === id; })[0]; }
-  var LIST = { inc: 'incomes', bill: 'bills', debt: 'debts', side: 'side', src: 'sources', goal: 'goals' };
+  var LIST = { inc: 'incomes', bill: 'bills', debt: 'debts', side: 'side', src: 'sources', goal: 'goals', car: 'cars' };
   function onInput(e) {
     var el = e.target, k = el.getAttribute && el.getAttribute('data-k'), id, v;
     var wrap = el.closest && el.closest('.mny-dsel');
@@ -518,12 +576,15 @@
       if (!k || !API.editable) return;
       id = el.getAttribute('data-id'); v = el.type === 'checkbox' ? el.checked : el.value;
     }
+    if (k === 'car.mpg' && el.tagName === 'SELECT' && !v) return;
     if (k === 'extra') D.extra = num(v);
     else if (k === 'taxRate') D.taxRate = Math.max(0, Math.min(60, num(v)));
     else if (k === 'showOnToday') D.showOnToday = !!v;
     else if (k === 'cgoal' || k === 'cush.target') D.cushion.goal = num(v);
     else if (k === 'cush.monthly') D.cushion.monthly = num(v);
     else if (k.indexOf('ev.') === 0) { var ev0 = findIn('events', id); if (!ev0) return; ev0[k.slice(3)] = v; }
+    else if (k.indexOf('dp.') === 0) { var dpi = id.split('|'), dd = findIn('debts', dpi[0]); if (!dd) return; var pq = (dd.promos || []).filter(function (x) { return x.id === dpi[1]; })[0]; if (!pq) return; pq[k.slice(3)] = v; }
+    else if (k === 'gasPrice') D.gasPrice = v;
     else if (k.indexOf('evi.') === 0) { var ids = id.split('|'), ev1 = findIn('events', ids[0]); if (!ev1) return; var it0 = (ev1.items || []).filter(function (x) { return x.id === ids[1]; })[0]; if (!it0) return; it0[k.slice(4)] = v; }
     else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; item[parts[1]] = v; }
     save();
@@ -544,6 +605,12 @@
     }
     if ((t = e.target.closest('[data-tip]'))) { var k = t.getAttribute('data-tip'); tip = (k && tip !== k) ? k : null; draw(); return; }
     if ((t = e.target.closest('[data-tab]'))) { e.preventDefault(); tab = t.getAttribute('data-tab'); tip = null; draw(); return; }
+    if ((t = e.target.closest('[data-jump]'))) { var je = root.querySelector('#' + t.getAttribute('data-jump')); if (je) { je.scrollIntoView({ behavior: 'smooth', block: 'start' }); flash(je); } return; }
+    if ((t = e.target.closest('[data-goedit]'))) {
+      var ge = t.getAttribute('data-goedit').split(':'); if (tab !== ge[0]) { tab = ge[0]; draw(); }
+      var row = root.querySelector('[data-row="' + ge[1] + '"]'); if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); flash(row); var f0 = row.querySelector('input'); if (f0) setTimeout(function () { f0.focus({ preventScroll: true }); }, 350); }
+      return;
+    }
     if (!API.editable) return;
     if ((t = e.target.closest('[data-step]'))) {
       var s = t.getAttribute('data-step');
@@ -560,9 +627,13 @@
       if (L === 'goals') { row.name = ''; row.saved = 0; }
       if (L === 'events') { row.name = ''; row.saved = 0; row.items = []; }
       if (L === 'bills' || L === 'debts') row.added = today();
+      if (L === 'debts') row.promos = [];
+      if (L === 'cars') { row.name = ''; row.per = 'week'; }
       D[L].push(row); save(); draw();
       var f = root.querySelector('[data-id="' + row.id + '"]:not([type=date])'); if (f) f.focus(); return;
     }
+    if ((t = e.target.closest('[data-addpromo]'))) { var dpa = findIn('debts', t.getAttribute('data-addpromo')); if (!dpa) return; dpa.promos = dpa.promos || []; var npq = { id: uid(), amount: '', by: '' }; dpa.promos.push(npq); save(); draw(); var pf = root.querySelector('[data-id="' + dpa.id + '|' + npq.id + '"]'); if (pf) pf.focus(); return; }
+    if ((t = e.target.closest('[data-delpromo]'))) { var dpr = t.getAttribute('data-delpromo').split('|'), dpd = findIn('debts', dpr[0]); if (!dpd) return; dpd.promos = (dpd.promos || []).filter(function (x) { return x.id !== dpr[1]; }); save(); draw(); return; }
     if ((t = e.target.closest('[data-additem]'))) {
       var eva = findIn('events', t.getAttribute('data-additem')); if (!eva) return; eva.items = eva.items || []; var ni = { id: uid(), name: '', cost: '', paid: false }; eva.items.push(ni); save(); draw();
       var nf = root.querySelector('[data-id="' + eva.id + '|' + ni.id + '"]'); if (nf) nf.focus(); return;
@@ -598,6 +669,14 @@
   /* ---------------- styles ---------------- */
   var CSS = '' +
     '.mny{display:flex;flex-direction:column;gap:14px;padding-bottom:30px}' +
+    '.mny-hrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mny-hrow h3{margin:0}.mny-hrow .grow{flex:1}' +
+    '.mny-jump{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;font-weight:600;color:var(--accent);cursor:pointer}.mny-jump:hover{background:var(--surface-2)}' +
+    '.mny-goedit{all:unset;cursor:pointer;border-bottom:1px dashed transparent}.mny-goedit:hover{border-bottom-color:currentColor;color:var(--accent)}' +
+    '.mny-flash{box-shadow:0 0 0 3px var(--accent-soft,rgba(139,92,246,.25));border-radius:10px;transition:box-shadow .3s}' +
+    '.mny-promo{margin:10px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#f59e0b 10%,var(--surface));font-size:13.5px}.mny-promo ul{margin:6px 0;padding-left:18px}.mny-promo li{margin:3px 0}.mny-promo li.neg{color:var(--red)}' +
+    '.mny-promos{display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--surface-2)}' +
+    '.mny-due.gasrow .nm{color:var(--muted)}' +
+    '.mny-row.debt .mny-cur input{min-width:84px}' +
     '.mny-hero{border-radius:18px;padding:20px 22px;background:var(--grad-soft);border:1px solid var(--line)}' +
     '.mny-hero b{display:block;font-family:var(--font-head);font-size:21px;margin-bottom:4px}.mny-hero p{margin:0;color:var(--muted)}' +
     '.mny-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}' +
