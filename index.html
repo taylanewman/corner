@@ -744,8 +744,10 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cal-grid{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 58px;border-top:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--line) 45%,transparent) 0 1px,transparent 1px var(--hh));box-sizing:content-box}
 .cg-col{position:relative;border-left:1px solid color-mix(in srgb,var(--line) 45%,transparent);min-width:0}.cg-col:first-child{border-left:0}.cg-col.today{background:color-mix(in srgb,var(--accent) 5%,transparent)}
 .cg-gut{position:relative;border-left:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
-.cg-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;border:0;border-top:1px solid var(--line);background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;text-align:left}
-.cg-toggle:hover{color:var(--text)}.cg-toggle .cg-car{width:12px;color:var(--accent)}.cg-toggle .cg-n{margin-left:auto;font-weight:600;color:var(--faint)}.cg-gut span{position:absolute;left:6px;font-size:10px;font-weight:600;color:var(--faint);transform:translateY(1px)}
+.cg-toggle{display:flex;align-items:center;gap:6px;width:100%;padding:4px 10px;border-top:1px solid var(--line);background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted);box-sizing:border-box}
+.cg-tg,.cg-range{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:5px 6px;border-radius:7px;display:inline-flex;align-items:center;gap:6px}
+.cg-tg:hover,.cg-range:hover{background:var(--surface);color:var(--text)}
+.cg-hint{font-weight:500;color:var(--faint)}.cg-range{font-weight:600;color:var(--accent)}.cg-range span{font-size:11px}.cg-toggle .cg-car{width:12px;color:var(--accent)}.cg-toggle .cg-n{margin-left:auto;font-weight:600;color:var(--faint)}.cg-gut span{position:absolute;left:6px;font-size:10px;font-weight:600;color:var(--faint);transform:translateY(1px)}
 .cg-ev{position:absolute;box-sizing:border-box;padding:3px 6px;border-radius:6px;background:var(--c);color:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:1px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .cg-ev b{font-weight:700;overflow-wrap:anywhere}.cg-ev span{opacity:.85;font-size:10.5px}.cg-ev.short{flex-direction:row;gap:5px;align-items:baseline}.cg-ev.short b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.cg-ev.short span{white-space:nowrap;flex:none}
 .ev-add{margin-right:8px}
@@ -2584,11 +2586,25 @@ function evRepeatOpts(ds){var d=parseD(ds),dow=d.toLocaleDateString(undefined,{w
   return [['','Doesn’t repeat'],['daily','Every day'],['weekdays','Every weekday (Mon–Fri)'],['weekly','Every week on '+dow],['biweekly','Every 2 weeks on '+dow],['monthly','Every month on the '+n+sfx],['yearly','Every year on '+d.toLocaleDateString(undefined,{month:'long',day:'numeric'})]];}
 function evRepeatText(e){if(!e.repeat)return '';var o=evRepeatOpts(e.date).filter(function(x){return x[0]===e.repeat;})[0];return (o?o[1]:'')+(e.until?' until '+fmtDue(e.until):'');}
 function evChip(e,ds){return '<div draggable="'+(editable?'true':'false')+'" data-calev="'+e.id+'|'+ds+'" class="cal-ev'+(e.allDay?' allday':'')+(ui.calFlash===e.id?' flash':'')+'" data-act="open-event" data-id="'+e.id+'" data-occ="'+ds+'" style="--c:'+esc(evColor(e))+'" title="'+esc((e.allDay?'All day':fmtTime(e.start)+'–'+fmtTime(e.end))+' · '+e.title+(e.repeat?' ('+evRepeatText(e)+')':''))+'">'+(e.allDay?'':'<span class="ev-tm">'+fmtTime(e.start)+'</span>')+esc(e.title)+(e.repeat?'<span class="ev-rp" aria-label="repeats">↻</span>':'')+'</div>';}
+function cgRange(){if(!ui.cgRange){var r=null;try{r=JSON.parse(localStorage.getItem('pm-cgrange')||'null');}catch(_){}ui.cgRange=(r&&r.length===2&&r[0]<r[1])?r:[7,19];}return ui.cgRange;}
+function openCgRange(){var r=cgRange(),hrs=[];for(var i=0;i<=24;i++)hrs.push([String(i),i===24?'12am (midnight)':fmtTime(i+':00')]);
+  var d=openModal('<div class="dlg-h"><h2>Which hours to show</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+    '<p class="hint" style="margin:-4px 0 12px">Week view shows these hours. If an event is earlier or later, the grid still stretches to fit it.</p>'+
+    '<div class="grid" style="grid-template-columns:1fr 1fr"><label class="fld">From<select id="cg-from">'+opt(hrs.slice(0,24),String(r[0]))+'</select></label><label class="fld">To<select id="cg-to">'+opt(hrs.slice(1),String(r[1]))+'</select></label></div>'+
+    '<div class="dlg-f"><button class="btn ghost" data-m="reset">Reset to 7am–7pm</button><span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">Save</button></div>','sm');
+  d.addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
+    if(m==='close'){closeModal();return;}
+    var a=m==='reset'?7:+d.querySelector('#cg-from').value,z=m==='reset'?19:+d.querySelector('#cg-to').value;
+    if(z<=a){d.querySelector('#cg-to').focus();toast('“To” needs to be after “From”');return;}
+    ui.cgRange=[a,z];try{localStorage.setItem('pm-cgrange',JSON.stringify(ui.cgRange));}catch(_){}closeModal();render();});
+}
 function cgOpen(){if(ui.cgOpen===undefined){try{ui.cgOpen=localStorage.getItem('pm-cghours')!=='0';}catch(_){ui.cgOpen=true;}}return ui.cgOpen;}
 function weekGrid(ws,q){
-  var days=[],lo=7*60,hi=19*60;for(var i=0;i<7;i++){var ds=addTo(ws,i),ev=evsOn(ds,q).filter(function(e){return !e.allDay;});ev.forEach(function(e){lo=Math.min(lo,Math.floor(evMins(e.start)/60)*60);hi=Math.max(hi,Math.ceil(Math.max(evMins(e.end),evMins(e.start)+30)/60)*60);});days.push({ds:ds,ev:ev});}
+  var rg=cgRange(),days=[],lo=rg[0]*60,hi=rg[1]*60;for(var i=0;i<7;i++){var ds=addTo(ws,i),ev=evsOn(ds,q).filter(function(e){return !e.allDay;});ev.forEach(function(e){lo=Math.min(lo,Math.floor(evMins(e.start)/60)*60);hi=Math.max(hi,Math.ceil(Math.max(evMins(e.end),evMins(e.start)+30)/60)*60);});days.push({ds:ds,ev:ev});}
   hi=Math.min(hi,24*60);var HH=28,rows=(hi-lo)/60,nEv=days.reduce(function(a,D){return a+D.ev.length;},0),open=cgOpen();
-  var bar='<button class="cg-toggle" data-act="cg-toggle" aria-expanded="'+open+'"><span class="cg-car">'+(open?'▾':'▸')+'</span> Times · '+fmtTime(String(lo/60)+':00')+'–'+fmtTime(String(hi/60)+':00')+'<span class="cg-n">'+(nEv?nEv+' timed event'+(nEv===1?'':'s'):'no timed events')+'</span></button>';
+  var bar='<div class="cg-toggle"><button class="cg-tg" data-act="cg-toggle" aria-expanded="'+open+'"><span class="cg-car">'+(open?'▾':'▸')+'</span> Times <span class="cg-hint">(click to '+(open?'hide':'show')+')</span></button>'+
+    '<button class="cg-range" data-act="cg-range" title="Change which hours show">'+fmtTime(rg[0]+':00')+'–'+fmtTime((rg[1]%24)+':00')+' <span aria-hidden="true">✎</span></button>'+
+    '<span class="cg-n">'+(nEv?nEv+' timed event'+(nEv===1?'':'s'):'no timed events')+'</span></div>';
   if(!open)return bar;
   var h=bar+'<div class="cal-grid" style="--hh:'+HH+'px;height:'+(rows*HH)+'px">';
   days.forEach(function(D){
@@ -3296,6 +3312,7 @@ root.addEventListener('click',function(e){
     case 'year-day':{var yd=el.getAttribute('data-date');clearTimeout(ui.ydT);var goYd=function(){ui.calWeek=weekStart(yd);ui.calMonth=yd.slice(0,7);ui.calMode='week';try{localStorage.setItem('pm-calmode','week');}catch(_){}render();window.scrollTo(0,0);};if(editable)ui.ydT=setTimeout(goYd,280);else goYd();break;}
     case 'year-layout':try{localStorage.setItem('pm-yearlayout',el.getAttribute('data-l'));}catch(_){}ui.yearLayout=el.getAttribute('data-l');render();break;
     case 'year-pal':var pals=Object.keys(YEAR_PALS),ni=(pals.indexOf(yearPal())+1)%pals.length;ui.yearPal=pals[ni];try{localStorage.setItem('pm-yearpal',ui.yearPal);}catch(_){}render();break;
+    case 'cg-range':openCgRange();break;
     case 'cg-toggle':ui.cgOpen=!cgOpen();try{localStorage.setItem('pm-cghours',ui.cgOpen?'1':'0');}catch(_){}render();break;
     case 'year-past':ui.yearHidePast=!yearHidePast();try{localStorage.setItem('pm-yearhidepast',ui.yearHidePast?'1':'0');}catch(_){}render();break;
     case 'year-print':document.body.classList.add('print-year');setTimeout(function(){window.print();},50);break;
