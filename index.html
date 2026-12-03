@@ -751,8 +751,19 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cg-ev{position:absolute;box-sizing:border-box;padding:3px 6px;border-radius:6px;background:var(--c);color:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:1px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .cg-ev b{font-weight:700;overflow-wrap:anywhere}.cg-ev span{opacity:.85;font-size:10.5px}.cg-ev.short{flex-direction:row;gap:5px;align-items:baseline}.cg-ev.short b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.cg-ev.short span{white-space:nowrap;flex:none}
 .ev-add{margin-right:8px}
-.cal-goto{display:inline-flex;align-items:center;gap:6px;margin-right:8px;font-size:13.5px;font-weight:600;color:var(--muted)}
-.cal-goto input{width:auto;height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.cal-goto-b{display:inline-flex;align-items:center;gap:5px;margin-right:8px;padding:7px 12px;border:0;background:none;border-radius:10px;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.cal-goto-b:hover{background:var(--surface-2);color:var(--text)}
+.gp-pop{position:fixed;z-index:80;width:268px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:0 14px 36px rgba(0,0,0,.16)}
+.gp-h{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.gp-h select{flex:1;min-width:0;height:30px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:600}
+.gp-h .gp-y{flex:0 0 74px}
+.gp-nav{width:28px;height:30px;border:0;background:none;border-radius:8px;font-size:16px;color:var(--muted);cursor:pointer}.gp-nav:hover{background:var(--surface-2);color:var(--text)}
+.gp-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.gp-wd{font-size:11px;font-weight:700;color:var(--faint);padding:2px 0 4px}
+.gp-d{height:32px;border:0;background:none;border-radius:8px;font:inherit;font-size:13px;color:var(--text);cursor:pointer}
+.gp-d:hover{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.gp-d.gp-now{color:var(--accent);font-weight:800;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.gp-f{display:flex;justify-content:flex-end;margin-top:8px}.gp-today{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;font-size:13px;cursor:pointer;padding:4px 8px;border-radius:7px}.gp-today:hover{background:var(--surface-2)}
 .cal-in-next{animation:calInNext .26s ease-out}.cal-in-prev{animation:calInPrev .26s ease-out}.cal-in-fade{animation:calInFade .22s ease-out}.cal-in-down{animation:calInDown .26s ease-out}.cal-in-up{animation:calInUp .26s ease-out}
 @keyframes calInDown{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 @keyframes calInUp{from{opacity:0;transform:translateY(-26px)}to{opacity:1;transform:none}}
@@ -1337,7 +1348,7 @@ function topbar(){
   else if(ui.view==='calendar'){title=calTitleHtml();
     var cw=calMode()==='week';
     actions='<div class="seg3 cal-mode" role="group" aria-label="Calendar view">'+[['week','Week'],['month','Month'],['year','Year']].map(function(o){var on=calMode()===o[0];return '<button data-act="cal-mode" data-m="'+o[0]+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+o[1]+'</button>';}).join('')+'</div>'+
-      (editable?'<button class="btn ghost ev-add" data-act="new-event">'+ico.plus+'Event</button>':'')+'<label class="cal-goto" title="Pick or type a date to jump there"><span class="cal-goto-l">Go to</span><input type="date" id="cal-goto" aria-label="Go to date"></label><div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous '+(cw?'week':calMode()==='year'?'year':'month')+'">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next '+(cw?'week':calMode()==='year'?'year':'month')+'">›</button></div>';}
+      (editable?'<button class="btn ghost ev-add" data-act="new-event">'+ico.plus+'Event</button>':'')+'<button class="cal-goto-b" data-act="cal-goto" title="Jump to a date" aria-haspopup="dialog"><span aria-hidden="true">📅</span> Go to</button><div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous '+(cw?'week':calMode()==='year'?'year':'month')+'">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next '+(cw?'week':calMode()==='year'?'year':'month')+'">›</button></div>';}
   else if(ui.view==='meeting'){title='Supervisor meeting prep';sub='Everything you need for your next meeting, in one place.';}
   else if(ui.view==='review'){title='Weekly review';sub='Week of '+fmtDue(weekStart())+'. Look back, tidy up, look ahead.';}
   else if(ui.view==='activity'){title='Activity';sub='A history of what changed and when.';}
@@ -2863,7 +2874,31 @@ document.addEventListener('scroll',function(e){var w=e.target;if(!w||!w.classLis
 function calGoTo(ds){if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||''))return;
   ui.calWeek=weekStart(ds);ui.calMonth=ds.slice(0,7);ui.calYear=+ds.slice(0,4);ui.calGoDay=ds;render();calAnimate('fade');
   setTimeout(function(){var el=document.querySelector('.yd[data-date="'+ds+'"],.cal-day[data-date="'+ds+'"]');if(el){el.classList.add('go-flash');if(el.classList.contains('yd'))el.scrollIntoView({block:'center',inline:'center'});setTimeout(function(){el.classList.remove('go-flash');},2500);}},60);}
-document.addEventListener('change',function(e){if(e.target&&e.target.id==='cal-goto')calGoTo(e.target.value);});
+/* small built-in date picker for Go to (the browser's own picker can't be opened from a button here) */
+var gp=null;
+function gpClose(){if(gp&&gp.el.parentNode)gp.el.parentNode.removeChild(gp.el);gp=null;}
+function gpDraw(){
+  var y=gp.y,m=gp.m,first=new Date(y,m,1),off=(first.getDay()+6)%7,dim=new Date(y,m+1,0).getDate(),MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var yrs='';for(var yy=y-5;yy<=y+5;yy++)yrs+='<option value="'+yy+'"'+(yy===y?' selected':'')+'>'+yy+'</option>';
+  var h='<div class="gp-h"><button class="gp-nav" data-gp="-1" aria-label="Previous month">‹</button><select class="gp-m" aria-label="Month">'+MN.map(function(n,i){return '<option value="'+i+'"'+(i===m?' selected':'')+'>'+n+'</option>';}).join('')+'</select><select class="gp-y" aria-label="Year">'+yrs+'</select><button class="gp-nav" data-gp="1" aria-label="Next month">›</button></div>';
+  h+='<div class="gp-g">'+['M','T','W','T','F','S','S'].map(function(d){return '<span class="gp-wd">'+d+'</span>';}).join('');
+  for(var i=0;i<off;i++)h+='<span></span>';
+  for(var d=1;d<=dim;d++){var ds=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');h+='<button class="gp-d'+(ds===TODAY?' gp-now':'')+'" data-gpd="'+ds+'">'+d+'</button>';}
+  h+='</div><div class="gp-f"><button class="gp-today" data-gpd="'+TODAY+'">Today</button></div>';
+  gp.el.innerHTML=h;
+}
+function gpOpen(btn){
+  if(gp){gpClose();return;}
+  var base=calMode()==='year'?((ui.calYear||+TODAY.slice(0,4))+'-'+(ui.calYear&&ui.calYear!==+TODAY.slice(0,4)?'01':TODAY.slice(5,7))):(calMode()==='week'?(ui.calWeek||weekStart(TODAY)).slice(0,7):(ui.calMonth||TODAY.slice(0,7)));
+  var el=document.createElement('div');el.className='gp-pop';el.setAttribute('role','dialog');el.setAttribute('aria-label','Go to a date');document.body.appendChild(el);
+  gp={el:el,y:+base.slice(0,4),m:+base.slice(5,7)-1};gpDraw();
+  var r=btn.getBoundingClientRect(),w=el.offsetWidth;el.style.top=(r.bottom+6)+'px';el.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';
+  el.addEventListener('click',function(e){e.stopPropagation();var n=e.target.closest('[data-gp]');if(n){gp.m+=+n.getAttribute('data-gp');if(gp.m<0){gp.m=11;gp.y--;}if(gp.m>11){gp.m=0;gp.y++;}gpDraw();return;}
+    var d=e.target.closest('[data-gpd]');if(d){var ds=d.getAttribute('data-gpd');gpClose();calGoTo(ds);}});
+  el.addEventListener('change',function(e){if(e.target.classList.contains('gp-m'))gp.m=+e.target.value;if(e.target.classList.contains('gp-y'))gp.y=+e.target.value;gpDraw();});
+}
+document.addEventListener('mousedown',function(e){if(gp&&!gp.el.contains(e.target)&&!(e.target.closest&&e.target.closest('[data-act=cal-goto]')))gpClose();},true);
+document.addEventListener('keydown',function(e){if(gp&&e.key==='Escape'){e.stopPropagation();gpClose();}},true);
 window.addEventListener('afterprint',function(){document.body.classList.remove('print-year');});
 function calShift(n){
   if(calMode()==='year'){ui.calYear=n===0?+TODAY.slice(0,4):(ui.calYear||+TODAY.slice(0,4))+n;return;}
@@ -3310,6 +3345,7 @@ root.addEventListener('click',function(e){
     case 'year-day':{var yd=el.getAttribute('data-date');clearTimeout(ui.ydT);var goYd=function(){ui.calWeek=weekStart(yd);ui.calMonth=yd.slice(0,7);ui.calMode='week';try{localStorage.setItem('pm-calmode','week');}catch(_){}render();window.scrollTo(0,0);};if(editable)ui.ydT=setTimeout(goYd,280);else goYd();break;}
     case 'year-layout':try{localStorage.setItem('pm-yearlayout',el.getAttribute('data-l'));}catch(_){}ui.yearLayout=el.getAttribute('data-l');render();break;
     case 'year-pal':var pals=Object.keys(YEAR_PALS),ni=(pals.indexOf(yearPal())+1)%pals.length;ui.yearPal=pals[ni];try{localStorage.setItem('pm-yearpal',ui.yearPal);}catch(_){}render();break;
+    case 'cal-goto':gpOpen(el);break;
     case 'cg-range':openCgRange();break;
     case 'cg-toggle':ui.cgOpen=!cgOpen();try{localStorage.setItem('pm-cghours',ui.cgOpen?'1':'0');}catch(_){}render();break;
     case 'year-past':ui.yearHidePast=!yearHidePast();try{localStorage.setItem('pm-yearhidepast',ui.yearHidePast?'1':'0');}catch(_){}render();break;
