@@ -47,3 +47,4 @@ Corner (private version)
 2026-12-03  Week view slimmer
 2026-12-03  Editable week hours
 2026-12-03  Go to one click
+2026-12-03  Go to visible date field
