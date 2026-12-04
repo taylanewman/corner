@@ -477,8 +477,8 @@
         '<span class="mny-sm">→ set aside <b>' + m$(Math.round(part * 100) / 100) + '</b></span>' +
         '<label class="mny-chk"><input type="checkbox" data-k="side.moved" data-id="' + x.id + '"' + (x.moved ? ' checked' : '') + RO() + '> Moved to savings</label>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="side" data-id="' + x.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
-    }).join('') : '<div class="mny-empty">' + (opts && opts.empty || 'No payouts logged yet.') + '</div>') +
-      (API.editable && !(opts && opts.noAdd) ? '<button type="button" class="mny-add" data-addrow="side">' + ((opts && opts.addLabel) || '+ Log a payout') + '</button>' : '') + '</div>';
+    }).join('') : (opts && opts.empty === '' ? '' : '<div class="mny-empty">' + (opts && opts.empty || 'No payouts logged yet.') + '</div>')) +
+      (API.editable && !(opts && opts.noAdd) ? '<button type="button" class="mny-add" data-addrow="side"' + (opts && opts.past ? ' data-past="1"' : '') + '>' + ((opts && opts.addLabel) || '+ Log a payout') + '</button>' : '') + '</div>';
   }
 
   /* --- Income: paychecks + side income together --- */
@@ -504,7 +504,8 @@
   /* --- Taxes (side / contract income) --- */
   function taxesView() {
     var yr = P(today()).getFullYear(), T = taxYear(yr), rate = num(D.taxRate);
-    var rows = D.side.filter(function (x) { return !x.moved; }).sort(function (a, b) { return (b.date || '') < (a.date || '') ? -1 : 1; });
+    var early = D.side.filter(function (x) { return x.early && (x.date || '').slice(0, 4) === String(yr); }).sort(function (a, b) { return (a.date || '') < (b.date || '') ? -1 : 1; });
+    var rows = D.side.filter(function (x) { return !x.moved && !(x.early && (x.date || '').slice(0, 4) === String(yr)); }).sort(function (a, b) { return (b.date || '') < (a.date || '') ? -1 : 1; });
     return '<div class="mny-card"><h3>Taxes on side income · ' + yr + '</h3>' +
       '<p class="mny-p">Taxes aren’t taken out of contract pay, so it helps to move a slice into savings (like your HYSA) each time you’re paid, then pay the IRS from there.</p>' +
       '<div class="mny-row"><span class="mny-lbl">Usually set aside</span><input class="mny-pct" data-k="taxRate" data-id="x" inputmode="decimal" value="' + esc(rate) + '"' + RO() + '><span>% of each payout</span>' + i('taxrate') + '</div>' +
@@ -522,7 +523,7 @@
           (API.editable ? '<button type="button" class="mny-add soft" data-cuadd="' + yr + '">+ Add ' + (cuRec(yr).items.length ? 'another' : 'earlier income') + '</button>' : '') +
           '<div class="mny-row" style="margin-top:8px"><label class="mny-sm">Already set aside or paid in taxes <span class="mny-cur"><input data-k="cu.saved" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).saved || '') + '"' + RO() + '></span></label></div>' +
           (T.cu.earned ? '<p class="mny-sm">Earned ' + money(T.cu.earned) + ' → should have set aside <b>' + money(T.cu.should) + '</b>' + (T.cu.should - T.cu.saved > 0.5 ? ', so <b>' + money(T.cu.should - T.cu.saved) + '</b> still to move' : ' ✓ all covered') + '</p>' : '') + '</div>' +
-        '<div><b>B. One by one</b><p class="mny-sm">Log each earlier payout with its real date. Good if different clients need different %.</p>' + (API.editable ? '<button type="button" class="mny-add" data-addrow="side" data-past="1">+ Log an earlier payout</button>' : '') + '</div></div></div>' +
+        '<div class="mny-early"><b>B. One by one</b><p class="mny-sm">Log each earlier payout with its real date. Good if different clients need different %. Tick “Moved to savings” for any you already set aside.</p>' + payoutRows(early, { empty: '', past: true, addLabel: early.length ? '+ Log another earlier payout' : '+ Log an earlier payout' }) + '</div></div></div>' +
       '<div class="mny-card"><h3>Still to move to savings</h3><p class="mny-p">Payouts whose tax slice hasn’t gone into savings yet. Tick each one once you’ve moved it. Add as many as you need here. They also show on the <a href="#" class="mny-link" data-tab="income">Income</a> page.</p>' + payoutRows(rows, { empty: 'All caught up. 🎉', addLabel: rows.length ? '+ Add another payout' : '+ Add a payout' }) + '</div>' +
       '<div class="mny-card mny-info"><h3>Good to know</h3><ul>' +
         '<li>The IRS expects tax on side income to be paid <b>during</b> the year, usually in four quarterly payments. Paying it all at the end can mean a penalty. A tax professional can tell you if that applies to you.</li>' +
@@ -700,7 +701,7 @@
       var L = t.getAttribute('data-addrow'), row = { id: uid() };
       if (L === 'incomes') { row.freq = 'biweekly'; row.who = D.incomes.length ? '' : 'My paycheck'; }
       if (L === 'bills') row.freq = 'monthly';
-      if (L === 'side') { row.date = t.getAttribute('data-past') ? today().slice(0, 4) + '-01-01' : today(); if (D.sources.length) row.src = D.sources[0].id; }
+      if (L === 'side') { row.date = t.getAttribute('data-past') ? today().slice(0, 4) + '-01-01' : today(); if (t.getAttribute('data-past')) row.early = true; if (D.sources.length) row.src = D.sources[0].id; }
       if (L === 'sources') row.name = '';
       if (L === 'goals') { row.name = ''; row.saved = 0; }
       if (L === 'events') { row.name = ''; row.saved = 0; row.items = []; }

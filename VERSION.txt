@@ -78,3 +78,4 @@ Corner (private version)
 2026-12-04  Purpose setting: Work/school or Personal (asked on first visit)
 2026-12-04  Weekly review: stuck check grouped by question
 2026-12-04  Money: add more payouts in Still to move to savings
+2026-12-04  Money: earlier payouts listed right in option B
