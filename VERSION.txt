@@ -83,3 +83,4 @@ Corner (private version)
 2026-12-04  Corner notices new versions and offers a fresh refresh
 2026-12-04  Corner notices new versions and offers a fresh refresh
 2026-12-04  Money: payouts in date order, new line at bottom until done
+2026-12-04  Money: payout lines line up at any window width

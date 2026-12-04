@@ -478,12 +478,12 @@
   function payoutRows(list, opts) {
     return '<div class="mny-rows">' + (list.length ? list.map(function (x) {
       var part = num(x.amount) * rateOf(x) / 100;
-      return '<div class="mny-row payout">' + dsel('side.date', x.id, x.date || '', -2, 0) + '' +
+      return '<div class="mny-row payout">' + dsel('side.date', x.id, x.date || '', -2, 0) + '<span class="mny-from">' +
         (D.sources.length ? '<select data-k="side.src" data-id="' + x.id + '"' + RO() + '>' + D.sources.map(function (q) { return '<option value="' + q.id + '"' + (x.src === q.id ? ' selected' : '') + '>' + esc(q.name || 'Unnamed') + '</option>'; }).join('') + '<option value=""' + (!x.src ? ' selected' : '') + '>Other…</option></select>' : '') +
-        ((!D.sources.length || !x.src) ? '<input data-k="side.from" data-id="' + x.id + '" placeholder="From, e.g. client name" value="' + esc(x.from || '') + '"' + RO() + '>' : '') +
+        ((!D.sources.length || !x.src) ? '<input data-k="side.from" data-id="' + x.id + '" placeholder="From, e.g. client name" value="' + esc(x.from || '') + '"' + RO() + '>' : '') + '</span>' +
         '<span class="mny-cur"><input data-k="side.amount" data-id="' + x.id + '" inputmode="decimal" placeholder="Amount" value="' + esc(x.amount || '') + '"' + RO() + '></span>' +
         '<label class="mny-sm mny-ratein" title="Tax % for this payout. Leave empty to use the usual %.">at <input data-k="side.rate" data-id="' + x.id + '" inputmode="decimal" placeholder="' + esc(String(rateOf(Object.assign({}, x, { rate: '' })))) + '" value="' + esc(x.rate || '') + '"' + RO() + '>%</label>' +
-        '<span class="mny-sm">→ set aside <b>' + m$(Math.round(part * 100) / 100) + '</b></span>' +
+        '<span class="mny-sm mny-aside">→ set aside <b>' + m$(Math.round(part * 100) / 100) + '</b></span>' +
         '<label class="mny-chk"><input type="checkbox" data-k="side.moved" data-id="' + x.id + '"' + (x.moved ? ' checked' : '') + RO() + '> Moved to savings</label>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="side" data-id="' + x.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
     }).join('') : (opts && opts.empty === '' ? '' : '<div class="mny-empty">' + (opts && opts.empty || 'No payouts logged yet.') + '</div>')) +
@@ -806,7 +806,14 @@
     '.mny input:not([type=checkbox]),.mny select{border:1px solid var(--line-2);background:var(--surface);color:var(--text);border-radius:9px;padding:8px 10px;font-size:14px;min-width:0;font-family:inherit}' +
     '.mny input:focus,.mny select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}' +
     '.mny-row.inc>input:first-child,.mny-row.bill>input:first-child,.mny-row.debt>input:first-child{flex:1 1 180px}' +
-    '.mny-row.payout>input:nth-child(2){flex:1 1 160px}.mny-notes{flex:1 1 200px}' +
+    '.mny-notes{flex:1 1 200px}' +
+    '.mny-rows:has(.payout){container-type:inline-size}' +
+    '.mny-row.payout{display:grid;grid-template-columns:auto minmax(140px,1fr) 118px auto 128px auto 32px;grid-template-areas:"date from amt rate aside moved del";gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}' +
+    '.mny-row.payout:last-of-type{border-bottom:0}' +
+    '.mny-row.payout .mny-dsel{grid-area:date}.mny-row.payout .mny-from{grid-area:from;display:flex;gap:6px;min-width:0}.mny-row.payout .mny-from>*{flex:1 1 0;min-width:0}' +
+    '.mny-row.payout .mny-cur{grid-area:amt}.mny-row.payout .mny-cur input{width:100%}.mny-row.payout .mny-ratein{grid-area:rate}.mny-row.payout .mny-aside{grid-area:aside;white-space:nowrap}' +
+    '.mny-row.payout .mny-chk{grid-area:moved;white-space:nowrap}.mny-row.payout .mny-del{grid-area:del}' +
+    '@container (max-width:820px){.mny-row.payout{grid-template-columns:auto auto 1fr;grid-template-areas:"date date del" "from from from" "amt rate aside" "moved moved moved"}.mny-row.payout .mny-del{justify-self:end}.mny-row.payout .mny-cur{width:118px}}' +
     '.mny-cur{position:relative;display:inline-flex}.mny-cur::before{content:"$";position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}.mny-cur input{padding-left:20px!important;width:110px}' +
     '.mny-sm{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.mny-sm input{width:64px}.mny-sm input[type=date]{width:auto}' +
     '.mny-pct{width:64px}.mny-lbl{font-size:13px;font-weight:600;min-width:120px;display:inline-flex;align-items:center;gap:4px}' +
