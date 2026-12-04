@@ -435,6 +435,10 @@ svg{display:block;flex:none}
 .ss-add{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:0 16px;min-height:64px;border:1.5px dashed var(--line-2);border-radius:12px;color:var(--muted);font-weight:600;font-size:13px}
 .ss-add:hover{border-color:var(--accent);color:var(--accent)}
 .empty-strip{display:flex;gap:10px;flex-wrap:wrap}
+.purpose-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.purpose-opt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;height:auto;padding:14px;text-align:left;font-size:22px;white-space:normal}
+.purpose-opt b{font-size:15px}.purpose-opt span{font-size:12.5px;color:var(--muted);font-weight:400}
+@media (max-width:520px){.purpose-pick{grid-template-columns:1fr}}
 .empty-strip .ss-add{min-height:0;padding:7px 14px}
 .card.from-sub{border-left:3px solid var(--c)}
 .card.waiting,.row.waiting,.leg.waiting{opacity:.62}
@@ -1068,6 +1072,8 @@ function applyTheme(th,md){var r=document.documentElement;themeFont(th);
 var APP_BUILD='fac7014d57';
 var ADDONS=[{id:'money',name:'Money',icon:'coin',file:'addons/money.js',desc:'Debts and a path to debt freedom, a monthly budget with charts, and savings goals.'}];
 var addonDefs={},addonState={},addonEls={};
+function isPers(){return !!(S&&S.settings&&S.settings.purpose==='personal');}
+function W(w,p){return isPers()?p:w;}
 function addonOn(id){return !!(S&&S.settings&&S.settings.addons&&S.settings.addons[id]);}
 function addonMeta(id){return ADDONS.filter(function(a){return a.id===id;})[0];}
 window.CornerAddons={register:function(def){if(!def||!def.id)return;addonDefs[def.id]=def;addonState[def.id]='ready';if(def.init)try{def.init(apiFor(def.id),function(){if(ui.view==='today')mountAddonToday();});}catch(_){}if(ui.view==='addon:'+def.id)mountAddon();if(ui.view==='today')mountAddonToday();}};
@@ -1175,7 +1181,7 @@ function checkRecovery(){
 var DIFF_FIELDS=[['title','Title'],['status','Status'],['priority','Priority'],['due','Due'],['today','Pinned for'],['est','Hours'],['notes','Notes'],['projectId','Web'],['blocked','Stuck'],['backburner','Backburner'],['repeat','Repeats'],['completedAt','Finished on'],['subtasks','Checklist']];
 function diffVal(f,v){
   if(f==='projectId'){var p=proj(v);return p?p.name:'(another web)';}
-  if(f==='blocked')return v&&v.by?(v.by==='team'?'Team':'Supervisor')+(v.note?' · '+v.note:''):'Not stuck';
+  if(f==='blocked')return v&&v.by?(v.by==='team'?W('Team','Someone else'):W('Supervisor','Check-in'))+(v.note?' · '+v.note:''):'Not stuck';
   if(f==='subtasks')return (v||[]).length?(v||[]).filter(function(x){return x.done;}).length+' of '+(v||[]).length+' done':'none';
   if(f==='backburner')return v?'Yes':'No';
   if(f==='due'||f==='today'||f==='completedAt')return v?fmtDue(v):'—';
@@ -1323,14 +1329,14 @@ function setStatus(s){saveState=s;var el=document.getElementById('savestate');if
 function ptag(t){var p=proj(t.projectId);if(!p)return '';return '<span class="ptag"><span class="dot" style="background:'+esc(p.color)+'"></span>'+esc(p.name)+'</span>';}
 function dueChip(t){if(!t.due)return '';var c=isOverdue(t)?'over':(isSoon(t)?'soon':'');return '<span class="chip '+c+'" title="Due '+esc(t.due)+'">'+ico.cal+fmtDue(t.due)+'</span>';}
 function prioChip(t){return '<span class="chip p-'+t.priority+'">'+PRIO_LABEL[t.priority]+'</span>';}
-var STUCK_BY={supervisor:'supervisor',team:'team'};
+var STUCK_BY={get supervisor(){return W('supervisor','a check-in');},get team(){return W('team','someone else');}};
 function stuckDays(t){if(!t.blocked||t.status==='done')return -1;return Math.max(0,-daysUntil(t.blocked.since));}
 function stuckAlert(t){if(stuckDays(t)<0||t.backburner)return false;var ref=(t.blocked.nudged&&t.blocked.nudged>t.blocked.since)?t.blocked.nudged:t.blocked.since;return -daysUntil(ref)>3;}
 function stuckTasks(){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&stuckDays(t)>=0;});}
 function alertTasks(){return stuckTasks().filter(stuckAlert);}
 function dayWord(n){return n===0?'today':(n===1?'1 day':n+' days');}
 function stuckChip(t){var n=stuckDays(t);if(n<0)return '';var a=stuckAlert(t);
-  return '<span class="chip stuck'+(a?' alert':'')+'" title="Stuck on '+STUCK_BY[t.blocked.by]+' since '+esc(t.blocked.since)+(t.blocked.note?' — '+esc(t.blocked.note):'')+'">'+ico.pause+(t.blocked.by==='supervisor'?'Supervisor':'Team')+' · '+(n===0?'today':n+'d')+'</span>';}
+  return '<span class="chip stuck'+(a?' alert':'')+'" title="Stuck on '+STUCK_BY[t.blocked.by]+' since '+esc(t.blocked.since)+(t.blocked.note?' — '+esc(t.blocked.note):'')+'">'+ico.pause+(t.blocked.by==='supervisor'?W('Supervisor','Check-in'):W('Team','Someone else'))+' · '+(n===0?'today':n+'d')+'</span>';}
 function bbChip(t){return t.backburner&&t.status!=='done'?'<span class="chip bb" title="Backburner: stays on the list, no alerts">'+ico.moon+'Backburner</span>':'';}
 function subChip(t){if(!t.subtasks.length)return '';var d=t.subtasks.filter(function(s){return s.done;}).length;return '<span class="chip">'+ico.sub+d+'/'+t.subtasks.length+'</span>';}
 function tagChips(){return '';}
@@ -1382,7 +1388,7 @@ function sidebar(){
       navBtn('overview',ico.home,'Overview','')+
     '</nav>'+
     '<div class="side-h"><span>Rituals</span></div>'+
-    '<nav>'+navBtn('meeting',ico.meet,'Meeting prep',openQs().length||'')+navBtn('review',ico.review,'Weekly review',reviewDue()?'<i class="due-dot" title="Due this week"></i>':'')+ADDONS.filter(function(a){return addonOn(a.id);}).map(function(a){return navBtn('addon:'+a.id,ico[a.icon]||ico.list,esc(a.name),'');}).join('')+'</nav>'+
+    '<nav>'+navBtn('meeting',ico.meet,W('Meeting prep','Check-in prep'),openQs().length||'')+navBtn('review',ico.review,'Weekly review',reviewDue()?'<i class="due-dot" title="Due this week"></i>':'')+ADDONS.filter(function(a){return addonOn(a.id);}).map(function(a){return navBtn('addon:'+a.id,ico[a.icon]||ico.list,esc(a.name),'');}).join('')+'</nav>'+
     '<div class="side-h"><span>Projects</span>'+(editable?'<button class="icon-btn sm" data-act="new-project" title="New project" aria-label="New project">'+ico.plus+'</button>':'')+'</div>'+
     '<nav>'+(treeOrder().map(function(n){return item(n.p,n.depth);}).join('')||'<div class="empty-s">No projects yet</div>')+'</nav>'+
     (arch.length?'<button class="side-toggle" data-act="toggle-arch">'+(ui.showArchived?'Hide':'Show')+' archived ('+arch.length+')</button>'+(ui.showArchived?'<nav class="archived">'+arch.map(function(p){return item(p,0);}).join('')+'</nav>':''):'')+
@@ -1396,7 +1402,7 @@ function topbar(){
     var cw=calMode()==='week';
     actions='<div class="seg3 cal-mode" role="group" aria-label="Calendar view">'+[['week','Week'],['month','Month'],['year','Year']].map(function(o){var on=calMode()===o[0];return '<button data-act="cal-mode" data-m="'+o[0]+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+o[1]+'</button>';}).join('')+'</div>'+
       (editable?'<button class="btn ghost ev-add" data-act="new-event">'+ico.plus+'Event</button>':'')+'<button class="cal-goto-b" data-act="cal-goto" title="Jump to a date" aria-haspopup="dialog"><span aria-hidden="true">📅</span> Go to</button><div class="seg"><button data-act="cal-nav" data-n="-1" aria-label="Previous '+(cw?'week':calMode()==='year'?'year':'month')+'">‹</button><button data-act="cal-nav" data-n="0">Today</button><button data-act="cal-nav" data-n="1" aria-label="Next '+(cw?'week':calMode()==='year'?'year':'month')+'">›</button></div>';}
-  else if(ui.view==='meeting'){title='Supervisor meeting prep';sub='Everything you need for your next meeting, in one place.';}
+  else if(ui.view==='meeting'){title=W('Supervisor meeting prep','Check-in prep');sub=W('Everything you need for your next meeting, in one place.','Everything you need for your next check-in, in one place.');}
   else if(ui.view==='review'){title='Weekly review';sub='Week of '+fmtDue(weekStart())+'. Look back, tidy up, look ahead.';}
   else if(ui.view==='activity'){title='Activity';sub='A history of what changed and when.';}
   else if(ui.view.indexOf('addon:')===0){var am=addonMeta(ui.view.slice(6))||{},ad=addonDefs[ui.view.slice(6)]||{};title=esc(ad.title||am.name||'');sub=esc(ad.subtitle||'');}
@@ -1452,10 +1458,11 @@ function alertKey(){return TODAY+':'+alertTasks().map(function(t){return t.id;})
 function alertBar(){
   var a=alertTasks();if(!a.length||store.get('pm-alert-dismiss')===alertKey())return '';
   var sup=a.filter(function(t){return t.blocked.by==='supervisor';}).length,team=a.length-sup;
-  var parts=[];if(sup)parts.push(sup+' on your supervisor');if(team)parts.push(team+' on your team');
+  var parts=[];if(sup)parts.push(sup+W(' on your supervisor',' for a check-in'));if(team)parts.push(team+W(' on your team',' on someone else'));
   return '<div class="alert-bar">'+ico.pause+'<span><b>'+a.length+' task'+(a.length===1?' has':'s have')+' been stuck for more than 3 days</b> ('+parts.join(', ')+').</span><span class="grow"></span><button class="go" data-act="open-alerts">Review</button><button data-act="dismiss-alerts">Dismiss for today</button></div>';
 }
 function nudgeText(t){
+  if(isPers())return t.blocked.by==='supervisor'?'To bring up at our next check-in: “'+t.title+'”.':'Hi! Just following up on “'+t.title+'”. Any update? Thanks!';
   return t.blocked.by==='supervisor'
     ?'Hi! Just following up on “'+t.title+'”. I’m waiting on your feedback before I can move forward. Could you take a look when you get a chance? Thank you!'
     :'Hi team! Quick follow-up on “'+t.title+'”. I’m blocked until I hear back from you. Any update? Thanks!';
@@ -2027,7 +2034,7 @@ function pdSort(list,mode){
 }
 function pdTags(t,i,mode){
   var tg=[];
-  if(t.blocked)tg.push(['wait','Waiting on '+(t.blocked.by==='supervisor'?'supervisor':'someone')+', so it’s last']);
+  if(t.blocked)tg.push(['wait',(t.blocked.by==='supervisor'?W('Waiting on supervisor','Waiting for a check-in'):'Waiting on someone')+', so it’s last']);
   else if(isOverdue(t))tg.push(['red','Overdue '+dayWord(-daysUntil(t.due))]);
   else if(t.due===(PD_DAY||TODAY))tg.push(['red',PD_DAY&&PD_DAY!==TODAY?'Due tomorrow':'Due today']);
   if(t.priority==='high'&&!t.blocked)tg.push(['hi','High priority']);
@@ -2144,7 +2151,7 @@ function todayView(){
   var prompts='';
   if(reviewDue())prompts+='<div class="prompt">'+'<span class="p-ic">'+ico.review+'</span><div><b>Time for your weekly review</b><span>Look back at what you finished and set up next week. About 5 minutes.</span></div><button class="btn primary" data-act="go" data-view="review">Start</button></div>';
   var lm=lastMeeting(),supW=stuck.filter(function(t){return t.blocked.by==='supervisor';}).length;
-  prompts+='<div class="prompt soft"><span class="p-ic">'+ico.meet+'</span><div><b>Supervisor meeting</b><span>'+(lm?'Last one was '+ago(lm.date):'No meetings logged yet')+(supW?' · '+supW+' waiting on them':'')+'</span></div><button class="btn" data-act="go" data-view="meeting">Prep</button></div>';
+  prompts+='<div class="prompt soft"><span class="p-ic">'+ico.meet+'</span><div><b>'+W('Supervisor meeting','Check-in')+'</b><span>'+(lm?'Last one was '+ago(lm.date):W('No meetings logged yet','No check-ins logged yet'))+(supW?' · '+supW+W(' waiting on them',' waiting for it'):'')+'</span></div><button class="btn" data-act="go" data-view="meeting">Prep</button></div>';
   var activeP=treeOrder();
   var main=todayHero(summary.join(' · '))+
     '<section class="t-sec"><h3>Your focus'+(editable&&S.focusOrder.length&&focus.length>1?'<button class="link-btn sm" data-act="focus-auto" title="Go back to sorting by due date and priority">Auto order</button>':'')+'</h3>'+
@@ -2157,7 +2164,7 @@ function todayView(){
   var side='<div class="side-card"><h3>Your week</h3>'+loadMeter(weekStart(),'This week')+loadMeter(addTo(weekStart(),7),'Next week')+'</div>'+
     '<div class="side-card"><h3>Waiting on others'+(stuck.length?'<span class="grow"></span><button class="link-btn sm" data-act="copy-stuck" data-id="all" title="Copy this list to paste anywhere">'+ico.copy+'Copy</button><button class="link-btn sm" data-act="open-alerts">Review</button>':'')+'</h3>'+
       (stuck.length>1?'<div class="wsort" role="group" aria-label="Sort waiting list">'+[['priority','Priority'],['longest','Longest'],['newest','Newest']].map(function(o){return '<button class="'+(ws===o[0]?'on':'')+'" data-act="wait-sort" data-id="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div>':'')+
-      (stuck.length?stuck.slice(0,ui.waitAll?999:5).map(function(t){var a=stuckAlert(t);return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+esc(t.title)+'</span><span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(t.blocked.by==='supervisor'?'Supervisor':'Team')+' · '+stuckDays(t)+'d</span></div>';}).join('')+(stuck.length>5?'<button class="link-btn sm wmore" data-act="wait-all">'+(ui.waitAll?'Show fewer':'Show all '+stuck.length)+'</button>':''):'<div class="hint">Nobody is holding you up.</div>')+
+      (stuck.length?stuck.slice(0,ui.waitAll?999:5).map(function(t){var a=stuckAlert(t);return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+esc(t.title)+'</span><span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(t.blocked.by==='supervisor'?W('Supervisor','Check-in'):W('Team','Someone else'))+' · '+stuckDays(t)+'d</span></div>';}).join('')+(stuck.length>5?'<button class="link-btn sm wmore" data-act="wait-all">'+(ui.waitAll?'Show fewer':'Show all '+stuck.length)+'</button>':''):'<div class="hint">Nobody is holding you up.</div>')+
       (waitingDeps.length?'<div class="hint" style="margin-top:8px">'+ico.lock+' '+waitingDeps.length+' task'+(waitingDeps.length===1?'':'s')+' waiting on other tasks</div>':'')+'</div>'+
     '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>';
   var adSlots=ADDONS.filter(function(a){return addonOn(a.id);}).map(function(a){return '<div class="side-card addon-today" data-addon-today="'+a.id+'" hidden></div>';}).join('');
@@ -2340,15 +2347,17 @@ var QUOTES=[
 ["Our doubts are traitors, and make us lose the good we oft might win by fearing to attempt.","William Shakespeare"],
 ["Change is the law of life. And those who look only to the past or present are certain to miss the future.","John F. Kennedy"]
 ];
+var QUOTES_P=(function(){var drop=["Be less curious about people", "Genius is one percent", "If there’s a book that you want", "Imagination is more important than knowledge", "The important thing is not to stop questioning", "Research is to see what", "Science is a way of thinking", "Inspiration exists, but it has to find you working", "Hard work beats talent", "If you have knowledge, let others", "The beautiful thing about learning", "Education is the passport", "Education is the most powerful", "One child, one teacher", "Research is formalized curiosity", "Research is what I’m doing", "Study hard what interests you", "Science and everyday life", "Chance favors only the prepared mind", "Work is love made visible"];return QUOTES.filter(function(q){return !drop.some(function(d){return q[0].indexOf(d)===0;});}).concat([["It does not matter how slowly you go as long as you do not stop.", "Confucius"], ["There is no place like home.", "L. Frank Baum"], ["Happiness is not something ready made. It comes from your own actions.", "Dalai Lama"], ["The best thing to hold onto in life is each other.", "Audrey Hepburn"], ["Where there is love there is life.", "Mahatma Gandhi"], ["Self-care is not selfish. You cannot serve from an empty vessel.", "Eleanor Brownn"], ["The best time to plant a tree was 20 years ago. The second best time is now.", "Chinese proverb"], ["Each day provides its own gifts.", "Marcus Aurelius"], ["The way to get started is to quit talking and begin doing.", "Walt Disney"], ["Happiness is a direction, not a place.", "Sydney J. Harris"], ["Enjoy the little things, for one day you may look back and realize they were the big things.", "Robert Brault"], ["Plans are nothing; planning is everything.", "Dwight D. Eisenhower"], ["Let us be grateful to the people who make us happy; they are the charming gardeners who make our souls blossom.", "Marcel Proust"], ["Too many of us are not living our dreams because we are living our fears.", "Les Brown"], ["Never put off till tomorrow what you can do today.", "Thomas Jefferson"]]);})();
+function QL(){return isPers()?QUOTES_P:QUOTES;}
 function dayNumber(){var d=parseD(TODAY);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);}
 function quoteIndex(){
-  var base=(dayNumber()*37)%QUOTES.length,q=local.get('pm-quote')||{};
+  var base=(dayNumber()*37)%QL().length,q=local.get('pm-quote')||{};
   var off=q.day===TODAY?(q.off||0):0;
-  return (base+off)%QUOTES.length;
+  return (base+off)%QL().length;
 }
-function nextQuote(step){var q=local.get('pm-quote')||{};var off=q.day===TODAY?(q.off||0):0;off=(off+(step||1)+QUOTES.length)%QUOTES.length;local.set('pm-quote',{day:TODAY,off:off});}
+function nextQuote(step){var q=local.get('pm-quote')||{};var off=q.day===TODAY?(q.off||0):0;off=(off+(step||1)+QL().length)%QL().length;local.set('pm-quote',{day:TODAY,off:off});}
 function todayHero(summary){
-  var q=QUOTES[quoteIndex()];
+  var q=QL()[quoteIndex()];
   return '<header class="hero">'+
     '<div class="hero-date"><span class="hero-today">Today,</span> <span class="hero-day">'+esc(longDate(TODAY))+'</span></div>'+
     '<figure class="hero-q" id="hero-q"><blockquote>'+esc(q[0])+'</blockquote>'+
@@ -2481,10 +2490,10 @@ function openAnswer(qid){
 function meetingView(){
   var D=prepData();
   var linkedAll={};S.questions.forEach(function(q){(q.taskIds||[]).forEach(function(id){linkedAll[id]=1;});});
-  var sugg=D.waiting.filter(function(t){return !linkedAll[t.id];}).map(function(t){return 'Could you take a look at “'+t.title+'”?';}).filter(function(q){return !S.questions.some(function(x){return x.text===q;});});
-  var head='<div class="mp-head"><div><b>'+(D.lm?(D.since===TODAY?'You met today':'Since your last meeting · '+fmtDue(D.since)+' ('+ago(D.since)+')'):'Covering the last 2 weeks')+'</b>'+
-    '<span>'+(D.lm?(D.since===TODAY?'Anything you finish from now on will show up here for next time.':''):'No meetings logged yet. Log one after you meet, and the next summary starts from there.')+'</span></div>'+
-    '<div class="mp-actions no-present"><button class="btn" data-act="mp-copy">'+ico.copy+'Copy summary</button><button class="btn" data-act="mp-present">'+ico.present+'Present</button>'+(editable?'<button class="btn primary" data-act="mp-log">Log meeting</button>':'')+'</div></div>';
+  var sugg=D.waiting.filter(function(t){return !linkedAll[t.id];}).map(function(t){return W('Could you take a look at “'+t.title+'”?','What’s next for “'+t.title+'”?');}).filter(function(q){return !S.questions.some(function(x){return x.text===q;});});
+  var head='<div class="mp-head"><div><b>'+(D.lm?(D.since===TODAY?W('You met today','You checked in today'):W('Since your last meeting · ','Since your last check-in · ')+fmtDue(D.since)+' ('+ago(D.since)+')'):'Covering the last 2 weeks')+'</b>'+
+    '<span>'+(D.lm?(D.since===TODAY?'Anything you finish from now on will show up here for next time.':''):W('No meetings logged yet. Log one after you meet, and the next summary starts from there.','No check-ins logged yet. Log one after you check in, and the next summary starts from there.'))+'</span></div>'+
+    '<div class="mp-actions no-present"><button class="btn" data-act="mp-copy">'+ico.copy+'Copy summary</button><button class="btn" data-act="mp-present">'+ico.present+'Present</button>'+(editable?'<button class="btn primary" data-act="mp-log">'+W('Log meeting','Log check-in')+'</button>':'')+'</div></div>';
   var grid='<div class="mp-grid">'+
     '<section class="mp-card wide"><h3>'+ico.chat+'Questions to ask <span class="count">'+openQs().length+'</span></h3>'+
       (openQs().length?'<ol class="mp-q2">'+openQs().map(function(q){var ts=qTasks(q);return '<li data-qid="'+q.id+'"><div class="q-top">'+(editable&&openQs().length>1?'<span class="q-grip no-present" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span>':'')+'<span class="q-text"'+(editable?' data-qedit="'+q.id+'" title="Double-click to edit"':'')+'>'+esc(q.text)+'</span>'+
@@ -2497,19 +2506,19 @@ function meetingView(){
       (editable&&sugg.length?'<div class="mp-sugg no-present"><span class="hint">Suggestions:</span>'+sugg.map(function(q,i){return '<button class="dep-chip link" data-act="mp-qsug" data-i="'+i+'">+ '+esc(q)+'</button>';}).join('')+'</div>':'')+'</section>'+
     '<section class="mp-card good"><h3>'+ico.check+'Done since then <span class="count">'+D.done.length+'</span></h3>'+mpList(D.done,mpTask(function(t){return 'finished '+relDay(t.completedAt);}),'Nothing finished yet in this stretch.')+'</section>'+
     '<section class="mp-card"><h3>'+ico.clock+'In progress <span class="count">'+D.doing.length+'</span></h3>'+mpList(D.doing,mpTask(function(t){return STATUS_LABEL[t.status]+(t.due?' · due '+relDay(t.due):'');}),'Nothing in progress.')+'</section>'+
-    '<section class="mp-card warn"><h3>'+ico.pause+'Waiting on you (supervisor) <span class="count">'+D.waiting.length+'</span>'+(D.waiting.length?'<button class="link-btn sm mp-cp" data-act="copy-stuck" data-id="supervisor">'+ico.copy+'Copy list</button>':'')+'</h3>'+mpList(D.waiting,mpTask(function(t){return 'waiting '+dayWord(stuckDays(t))+(t.blocked.note?' · “'+esc(t.blocked.note)+'”':'');}),'Nothing is waiting on your supervisor.')+
+    '<section class="mp-card warn"><h3>'+ico.pause+W('Waiting on you (supervisor)','Waiting for a check-in')+' <span class="count">'+D.waiting.length+'</span>'+(D.waiting.length?'<button class="link-btn sm mp-cp" data-act="copy-stuck" data-id="supervisor">'+ico.copy+'Copy list</button>':'')+'</h3>'+mpList(D.waiting,mpTask(function(t){return 'waiting '+dayWord(stuckDays(t))+(t.blocked.note?' · “'+esc(t.blocked.note)+'”':'');}),'Nothing is waiting on your supervisor.')+
       (D.team.length?'<div class="hint" style="margin-top:8px">Also waiting on the team: '+D.team.map(function(t){return esc(t.title);}).join(', ')+'</div>':'')+'</section>'+
     '<section class="mp-card"><h3>'+ico.cal+'Coming up (2 weeks) <span class="count">'+D.next.length+'</span></h3>'+mpList(D.next,mpTask(function(t){return 'due '+relDay(t.due);}),'No deadlines in the next 2 weeks.')+'</section>'+
-    (editable?'<section class="mp-card wide no-present"><h3>'+ico.edit+'Notes for this meeting</h3><textarea id="mp-notes" class="notes-in" rows="4" placeholder="Jot things down during the meeting. They’re saved with the meeting when you log it.">'+esc(S.meetingDraft)+'</textarea></section>':'')+
+    (editable?'<section class="mp-card wide no-present"><h3>'+ico.edit+W('Notes for this meeting','Notes for this check-in')+'</h3><textarea id="mp-notes" class="notes-in" rows="4" placeholder="'+W('Jot things down during the meeting. They’re saved with the meeting when you log it.','Jot things down during the check-in. They’re saved with it when you log it.')+'">'+esc(S.meetingDraft)+'</textarea></section>':'')+
   '</div>';
   var past=S.meetings.slice().sort(function(a,b){return a.date<b.date?1:-1;});
-  var hist=past.length?'<details class="mp-past no-present"><summary>Past meetings ('+past.length+')</summary>'+past.map(function(m){return '<div class="mp-pm"><b>'+esc(longDate(m.date))+'</b>'+(m.notes?'<p>'+esc(m.notes)+'</p>':'')+(m.questions&&m.questions.length?'<ul>'+m.questions.map(function(q){return '<li>'+esc(q)+'</li>';}).join('')+'</ul>':'')+'</div>';}).join('')+'</details>':'';
+  var hist=past.length?'<details class="mp-past no-present"><summary>'+W('Past meetings','Past check-ins')+' ('+past.length+')</summary>'+past.map(function(m){return '<div class="mp-pm"><b>'+esc(longDate(m.date))+'</b>'+(m.notes?'<p>'+esc(m.notes)+'</p>':'')+(m.questions&&m.questions.length?'<ul>'+m.questions.map(function(q){return '<li>'+esc(q)+'</li>';}).join('')+'</ul>':'')+'</div>';}).join('')+'</details>':'';
   return (ui.present?'<button class="btn exit-present" data-act="mp-present">'+ico.x+'Exit presentation</button>':'')+head+grid+hist;
 }
 function prepText(){
   var D=prepData(),L=[];
-  L.push('Supervisor meeting: '+longDate(TODAY));
-  L.push(D.lm?'Since our last meeting ('+fmtDue(D.since)+')':'Last 2 weeks');L.push('');
+  L.push(W('Supervisor meeting: ','Check-in: ')+longDate(TODAY));
+  L.push(D.lm?W('Since our last meeting (','Since our last check-in (')+fmtDue(D.since)+')':'Last 2 weeks');L.push('');
   function sec(title,arr,fn){L.push(title);if(!arr.length)L.push('- (none)');arr.forEach(function(t){L.push('- '+fn(t));});L.push('');}
   sec('Done',D.done,function(t){return t.title;});
   sec('In progress',D.doing,function(t){return t.title+(t.due?' (due '+fmtDue(t.due)+')':'');});
@@ -2519,19 +2528,19 @@ function prepText(){
   return L.join('\n');
 }
 function openLogMeeting(){
-  var d=openModal('<div class="dlg-h"><h2>Log a supervisor meeting</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+  var d=openModal('<div class="dlg-h"><h2>'+W('Log a supervisor meeting','Log a check-in')+'</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
     '<label class="fld">Date<input type="date" id="lm-date" value="'+TODAY+'"></label>'+
-    '<label class="fld">Notes<textarea id="lm-notes" rows="4" placeholder="What did you agree on? Any feedback?">'+esc(S.meetingDraft)+'</textarea></label>'+
-    (S.questions.length?'<label class="cb"><input type="checkbox" id="lm-q" checked>Save the '+S.questions.length+' question'+(S.questions.length===1?'':'s')+' (with any answers) with this meeting and clear the list</label>':'')+
-    '<div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">Log meeting</button></div>','sm');
+    '<label class="fld">Notes<textarea id="lm-notes" rows="4" placeholder="'+W('What did you agree on? Any feedback?','What did you decide? Anything to remember?')+'">'+esc(S.meetingDraft)+'</textarea></label>'+
+    (S.questions.length?'<label class="cb"><input type="checkbox" id="lm-q" checked>Save the '+S.questions.length+' question'+(S.questions.length===1?'':'s')+' (with any answers) with this '+W('meeting','check-in')+' and clear the list</label>':'')+
+    '<div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">'+W('Log meeting','Log check-in')+'</button></div>','sm');
   d.addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
     if(m==='close')closeModal();
     else if(m==='save'){
       var date=d.querySelector('#lm-date').value||TODAY,notes=d.querySelector('#lm-notes').value.trim(),qc=d.querySelector('#lm-q'),keepQ=qc&&qc.checked;
       S.meetings.push({id:uid(),date:date,notes:notes,questions:keepQ?S.questions.map(function(q){return q.text+(q.answered?' ✓'+(q.answered.note?' ('+q.answered.note+')':''):'');}):[]});
       if(keepQ)S.questions=[];S.meetingDraft='';
-      logAct('Logged a supervisor meeting on '+fmtDue(date));
-      closeModal();commit();toast('Meeting logged. The next prep starts from '+fmtDue(date));
+      logAct(W('Logged a supervisor meeting on ','Logged a check-in on ')+fmtDue(date));
+      closeModal();commit();toast(W('Meeting logged','Check-in logged')+'. The next prep starts from '+fmtDue(date));
     }});
 }
 
@@ -2610,7 +2619,7 @@ function rvSummaryText(rec){
   var ws=rec.weekStart,L=['Weekly review — week of '+longDate(ws),''];
   var done=rvDoneFor(rec);L.push('Finished ('+done.length+'):');done.forEach(function(x){var p=proj(x.pid);L.push('• '+x.title+(p?' ('+p.name+')':''));});
   var mv=rvMovedFor(rec);if(mv.length){L.push('','Rescheduled:');mv.forEach(function(x){L.push('• '+x.title+' → '+x.result);});}
-  if(ws===weekStart()){var st=stuckTasks();if(st.length){L.push('','Waiting on others:');st.forEach(function(t){L.push('• '+t.title+' ('+(t.blocked.by==='team'?'team':'supervisor')+', '+dayWord(stuckDays(t))+')');});}}
+  if(ws===weekStart()){var st=stuckTasks();if(st.length){L.push('','Waiting on others:');st.forEach(function(t){L.push('• '+t.title+' ('+(t.blocked.by==='team'?W('team','someone else'):W('supervisor','check-in'))+', '+dayWord(stuckDays(t))+')');});}}
   if(rec.note)L.push('','Reflection:',rec.note);
   return L.join('\n');
 }
@@ -2910,7 +2919,7 @@ function calendarView(){
       var ds=addTo(ws,i),dd=parseD(ds),out=!wkMode&&dd.getMonth()!==mo;
       var evs=evsOn(ds,cq).filter(function(e){return !wkMode||e.allDay;});
       var ts=lt.filter(function(t){return t.due===ds&&!(wkMode&&t.time&&cgOpen());}).sort(function(a,b){return (a.status==='done')-(b.status==='done')||((a.time?0:1)-(b.time?0:1))||(a.time&&b.time?(a.time<b.time?-1:a.time>b.time?1:0):0)||PRIO_RANK[a.priority]-PRIO_RANK[b.priority];});
-      h+='<div class="cal-day'+(out?' out':'')+(ds===TODAY?' today':'')+'" data-date="'+ds+'"><div class="cal-dn">'+dd.getDate()+(meetDays[ds]?'<span class="cal-meet" title="Supervisor meeting">'+ico.meet+'</span>':'')+'</div>'+evs.map(function(e){return evChip(e,ds);}).join('')+
+      h+='<div class="cal-day'+(out?' out':'')+(ds===TODAY?' today':'')+'" data-date="'+ds+'"><div class="cal-dn">'+dd.getDate()+(meetDays[ds]?'<span class="cal-meet" title="'+W('Supervisor meeting','Check-in')+'">'+ico.meet+'</span>':'')+'</div>'+evs.map(function(e){return evChip(e,ds);}).join('')+
         ts.map(function(t){var p=proj(t.projectId);return '<div class="cal-t '+(ui.calFlash===t.id?'flash ':'')+taskHeat(t)+(t.status==='done'?' done':'')+(stuckDays(t)>=0?' stuck':'')+'" draggable="'+(editable?'true':'false')+'" data-cal="'+t.id+'" data-act="open-task" data-id="'+t.id+'" style="--c:'+esc(p?p.color:'#999')+'" title="'+esc((t.time?fmtTime(t.time)+' · ':'')+t.title)+'">'+(t.time?'<span class="ct-tm">'+fmtTime(t.time)+'</span>':'')+esc(t.title)+'</div>';}).join('')+'</div>';
     }
     var L=weekLoad(ws);
@@ -3080,6 +3089,16 @@ function commentOnTask(tid){
 }
 
 /* ---------- gentle visual alert ---------- */
+/* Corner only: ask once what the app is for, before they start */
+function askPurpose(){
+  if(!window.CORNER_PRIVATE||!editable||!S||!S.settings||S.settings.purposeAsked||modalOpen)return;
+  var d=openModal('<div class="dlg-h"><h2>Welcome! What will you use this for?</h2></div>'+
+    '<p class="hint" style="margin:0 0 12px">This changes a few names and the daily quotes. You can switch any time in Settings.</p>'+
+    '<div class="purpose-pick"><button class="btn purpose-opt" data-pp="">💼<b>Work / school</b><span>Supervisor meetings and work-focused quotes</span></button>'+
+    '<button class="btn purpose-opt" data-pp="personal">🏡<b>Personal</b><span>Check-ins (solo or with a partner) and everyday quotes</span></button></div>','sm');
+  d.addEventListener('click',function(e){var b=e.target.closest('[data-pp]');if(!b)return;
+    S.settings.purpose=b.getAttribute('data-pp');S.settings.purposeAsked=true;closeModal();commit();toast(S.settings.purpose?'Set to Personal':'Set to Work / school');});
+}
 function edgeGlow(){
   if(S.settings.alertStyle!=='edge')return;
   var hot=liveOpen().filter(function(t){return taskHeat(t)==='hot';}).length,al=alertTasks().length;
@@ -3449,7 +3468,7 @@ root.addEventListener('click',function(e){
     case 'open-alerts':openAlerts();break;
     case 'wait-sort':ui.waitSort=id;saveUI();render();break;
     case 'wait-all':ui.waitAll=!ui.waitAll;saveUI();render();break;
-    case 'next-quote':case 'prev-quote':nextQuote(a==='prev-quote'?-1:1);var hq=document.getElementById('hero-q'),qq=QUOTES[quoteIndex()];
+    case 'next-quote':case 'prev-quote':nextQuote(a==='prev-quote'?-1:1);var hq=document.getElementById('hero-q'),qq=QL()[quoteIndex()];
       if(hq){hq.classList.remove('swap');void hq.offsetWidth;hq.querySelector('blockquote').textContent=qq[0];hq.querySelector('figcaption span').textContent='— '+qq[1];hq.classList.add('swap');}break;
     case 'recover-see':openRecoverDiff();break;
     case 'recover-yes':if(recovery){try{S=normalize(JSON.parse(recovery.state));recovery=null;local.del(RECOVER_KEY);logAct('Restored unsaved changes');commit();toast('Your changes are back');}catch(_){toast('Couldn’t restore those changes');}}break;
@@ -3481,7 +3500,7 @@ root.addEventListener('click',function(e){
       ui.calMonth=anc.slice(0,7);ui.calYear=+anc.slice(0,4);
       ui.calMode=nm;try{localStorage.setItem('pm-calmode',nm);}catch(_){}render();calAnimate('fade');break;}
     case 'copy-stuck':var who=id,sl=stuckTasks().filter(function(t){return who==='all'||t.blocked.by===who;}).sort(function(a,b){return stuckDays(b)-stuckDays(a);});
-      var ctx2=sl.map(function(t){var p=proj(t.projectId);return '- '+t.title+(p?' ('+p.name+')':'')+(who==='all'?' – '+(t.blocked.by==='team'?'team':'supervisor'):'')+', waiting '+dayWord(stuckDays(t))+(t.blocked.note?': '+t.blocked.note:'');}).join('\n');
+      var ctx2=sl.map(function(t){var p=proj(t.projectId);return '- '+t.title+(p?' ('+p.name+')':'')+(who==='all'?' – '+(t.blocked.by==='team'?W('team','someone else'):W('supervisor','check-in')):'')+', waiting '+dayWord(stuckDays(t))+(t.blocked.note?': '+t.blocked.note:'');}).join('\n');
       if(!ctx2){toast('Nothing to copy');break;}
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ctx2).then(function(){toast('Copied '+sl.length+' item'+(sl.length===1?'':'s')+'. Paste it anywhere');},function(){showCopyBox(ctx2);});else showCopyBox(ctx2);break;
     case 'mp-copy':var txt=prepText();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Summary copied. Paste it into an email or chat');},function(){showCopyBox(txt);});else showCopyBox(txt);break;
@@ -3757,7 +3776,7 @@ function openTask(id,preset){
       '<label class="fld">Repeats<select id="f-rep"'+dis+'>'+opt(REPEATS,t.repeat)+'</select></label>'+
       '<label class="fld" id="f-doneon-w"'+(t.status==='done'?'':' hidden')+'>Finished on<input type="date" id="f-doneon" max="'+TODAY+'" value="'+esc(t.completedAt||TODAY)+'"'+dis+'></label>'+
       '<div class="fld span2">Waits on <div class="deps" id="f-deps"></div></div>'+
-      (editable?'<div class="fld span2">Questions for supervisor <div class="deps" id="f-qs"></div></div>':'')+
+      (editable?'<div class="fld span2">'+W('Questions for supervisor','Questions for the check-in')+' <div class="deps" id="f-qs"></div></div>':'')+
     '</div>'+
     (blocksList.length?'<div class="fld">Other tasks waiting on this one<div class="deps">'+blocksList.map(function(x){return '<button class="dep-chip link" data-goto="'+x.id+'">'+esc(x.title)+'</button>';}).join('')+'</div></div>':'')+
     '<div class="fld"><span>Stuck? <span id="f-stuckinfo"></span></span><div class="seg stuckseg" id="f-stuck"></div><input id="f-stucknote" placeholder="What are you waiting for? (optional)" style="margin-top:6px;display:none"'+dis+'></div>'+
@@ -3897,7 +3916,7 @@ function openTask(id,preset){
     if(hd)hd.onclick=function(e){e.preventDefault();w.hidden=true;if(sh)sh.hidden=false;d.querySelector('#f-time').value='';d.querySelector('#f-dur').value='';};})();
   var stuckBy=(t.blocked&&t.status!=='done')?t.blocked.by:'';
   function drawStuck(){
-    var opts=[['','Not stuck'],['supervisor','Stuck by supervisor'],['team','Stuck by team']];
+    var opts=[['','Not stuck'],['supervisor',W('Stuck by supervisor','Waiting for a check-in')],['team',W('Stuck by team','Waiting on someone else')]];
     d.querySelector('#f-stuck').innerHTML=opts.map(function(o){return '<button type="button" class="'+(stuckBy===o[0]?'on':'')+'" data-stuck="'+o[0]+'"'+dis+'>'+(o[0]?ico.pause:'')+o[1]+'</button>';}).join('');
     var note=d.querySelector('#f-stucknote');note.style.display=stuckBy?'':'none';
     var info=d.querySelector('#f-stuckinfo');
@@ -4040,6 +4059,7 @@ function openSettings(){
         '<div class="seg3" id="s-mode" role="group" aria-label="Light or dark">'+[['auto','Match device'],['light','Light'],['dark','Dark']].map(function(o){return '<button type="button" class="'+(o[0]===pickMode?'on':'')+'" data-mode="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div></div>'+
       '<div class="sect"><h3>Add-ons</h3><p class="hint" style="margin:2px 0 6px">Extra sections you can switch on. They live in their own file and only load if you turn them on. Turning one off hides it but keeps its data.</p>'+
         ADDONS.map(function(a){return '<label class="cb addon-row"><input type="checkbox" data-addon="'+a.id+'"'+(addonOn(a.id)?' checked':'')+'><span><span class="ad-name">'+(ico[a.icon]||'')+'<b>'+esc(a.name)+'</b></span><span class="hint" style="display:block">'+esc(a.desc)+'</span></span></label>';}).join('')+'</div>'+
+      '<div class="sect"><h3>What do you use this for?</h3><div class="grid g2" style="margin-top:8px"><label class="fld">Purpose<select id="s-purpose">'+opt([['','Work / school'],['personal','Personal']],isPers()?'personal':'')+'</select></label></div><p class="hint" style="margin:6px 0 0">Personal turns “Supervisor meeting” into “Check-in” (on your own or with a partner) and uses everyday quotes.</p></div>'+
       '<div class="sect"><h3>Your week</h3><div class="grid g2" style="margin-top:8px">'+
         '<label class="fld">Hours available per week<input type="number" id="s-hours" min="1" max="120" value="'+(+S.settings.weeklyHours||40)+'"></label>'+
         '<label class="fld">Weekly review day<select id="s-rday">'+opt([['1','Monday'],['2','Tuesday'],['3','Wednesday'],['4','Thursday'],['5','Friday'],['6','Saturday'],['0','Sunday']],String(S.settings.reviewDay))+'</select></label></div></div>'+
@@ -4067,6 +4087,7 @@ function openSettings(){
       S.settings.reviewDay=+d.querySelector('#s-rday').value;
       S.settings.alertStyle=d.querySelector('#s-edge').checked?'edge':'none';
       S.settings.calm=d.querySelector('#s-calm').checked;
+      var pu=d.querySelector('#s-purpose');if(pu){S.settings.purpose=pu.value==='personal'?'personal':'';S.settings.purposeAsked=true;}
       if(newLogo!==null)S.settings.logo=newLogo;
       var ad={};[].forEach.call(d.querySelectorAll('[data-addon]'),function(c){if(c.checked)ad[c.getAttribute('data-addon')]=true;});S.settings.addons=ad;
       S.settings.theme=pickTheme==='original'?'':pickTheme;S.settings.mode=pickMode==='auto'?'':pickMode;themePreview=false;
@@ -4114,7 +4135,7 @@ var justSaved=store.get('pm-justsaved');store.del('pm-justsaved');
       (function tryLoad(){
         attempt++;
         startDb(dbNs).then(function(){
-          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);
+          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);
         }).catch(function(e){
           dbMode=false;dbReady=false;
           try{console.warn('[projects] could not load saved data',e);}catch(_){}
