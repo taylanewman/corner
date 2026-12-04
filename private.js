@@ -22,6 +22,10 @@
   var META = '__meta';
   var KDF_ITER = 600000;
   var BACKUP_EVERY_DAYS = 14;
+  var REC_ITER = 100000;   /* recovery codes are long random codes, so fewer rounds are fine */
+  var HASH0 = String(location.hash || '');
+  var RESETTING = /type=recovery/.test(HASH0);                     /* arrived from a "reset your password" email */
+  var LINK_ERR = (/error_description=([^&]+)/.exec(HASH0) || [])[1];
 
   /* ---------------- small helpers ---------------- */
   var LS = {
@@ -50,6 +54,42 @@
         { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     });
   }
+  /* The data key is the same 256 bits deriveKey would make, so data locked before recovery codes existed still opens.
+     Its raw bytes only live in memory for a moment, to wrap a copy under a recovery code or a new passphrase. */
+  function deriveRaw(pass, saltB64, iter) {
+    return crypto.subtle.importKey('raw', te.encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']).then(function (base) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: unb64(saltB64), iterations: iter || KDF_ITER, hash: 'SHA-256' }, base, 256);
+    });
+  }
+  function aesKey(raw) { return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); }
+  function wrapRaw(secret, raw, iter) {
+    var salt = b64(crypto.getRandomValues(new Uint8Array(16))), iv = crypto.getRandomValues(new Uint8Array(12));
+    return deriveRaw(secret, salt, iter).then(aesKey).then(function (k) {
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: te.encode('corner-dk') }, k, raw);
+    }).then(function (ct) { return { salt: salt, iter: iter, iv: b64(iv), data: b64(ct) }; });
+  }
+  function unwrapRaw(secret, w) {
+    return deriveRaw(secret, w.salt, w.iter).then(aesKey).then(function (k) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(w.iv), additionalData: te.encode('corner-dk') }, k, unb64(w.data));
+    });
+  }
+  /* raw key → working key, after checking it really opens this space */
+  function openWith(raw, meta) {
+    return aesKey(raw).then(function (k) {
+      return unlock(k, META, meta.check).then(function (x) { if (!x || x.check !== 'corner-ok') throw 0; return { key: k, raw: raw }; });
+    });
+  }
+  function rawFromPassphrase(meta, pass) {
+    return meta.pw ? unwrapRaw(pass, meta.pw) : deriveRaw(pass, meta.salt, meta.iter || KDF_ITER);
+  }
+  var CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function newCode() {
+    var b = crypto.getRandomValues(new Uint8Array(24)), s = '';
+    for (var i = 0; i < 24; i++) { s += CODE_ABC[b[i] & 31]; if (i % 4 === 3 && i < 23) s += '-'; }
+    return s;
+  }
+  function normCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
   /* "path" is mixed in so a locked piece can't be swapped into another place */
   function lock(key, path, obj) {
     var iv = crypto.getRandomValues(new Uint8Array(12));
@@ -188,7 +228,13 @@
     '.cp-small{font-size:12px;color:#7a6f92;margin-top:14px;text-align:center}' +
     '.cp-check{display:flex!important;gap:8px;align-items:flex-start;font-weight:500!important;font-size:13px!important;line-height:1.4}' +
     '.cp-check input{margin-top:2px}' +
-    '.cp-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}' +
+    '.cp-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px}' +
+    '.cp-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.03em;text-align:center;padding:14px 8px;border:2px dashed #c4a8ec;border-radius:12px;background:#faf6ff;white-space:nowrap;overflow-x:auto;user-select:all;color:#2a2340}' +
+    '.cp-btn2{flex:1;border:1px solid #e3d8f0;border-radius:11px;padding:9px;font-size:14px;font-weight:600;background:#fff;color:#5b21b6;cursor:pointer}' +
+    '.cp-ok{color:#16a34a!important}' +
+    '.cp-nudge{position:fixed;right:14px;bottom:56px;z-index:9000;max-width:300px;background:#fff;color:#2a2340;border:1px solid #eadff5;border-radius:14px;padding:12px 14px;box-shadow:0 16px 40px rgba(120,70,170,.22);font-family:Inter,system-ui,sans-serif;font-size:13.5px;line-height:1.45}' +
+    '.cp-nudge b{display:block;margin-bottom:4px}.cp-nudge .cp-row{margin-top:10px}' +
+    '@media (prefers-color-scheme:dark){.cp-code{background:#191422;border-color:#5b4a80;color:#eee8f7}.cp-btn2{background:#191422;border-color:#3a3150;color:#c4b5fd}.cp-nudge{background:#221c2e;color:#eee8f7;border-color:#3a3150}}' +
     '.cp-fab{position:fixed;right:14px;bottom:14px;z-index:9000;width:34px;height:34px;border-radius:50%;border:1px solid rgba(139,92,246,.35);background:rgba(255,255,255,.85);backdrop-filter:blur(6px);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(120,70,170,.15)}' +
     '.cp-fab.dot::after{content:"";position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#ec4899}' +
     '.cp-fab.off{border-color:#f59e0b}' +
@@ -237,9 +283,12 @@
           '<form><label for="cp-em">Email</label><input id="cp-em" type="email" autocomplete="username" required>' +
           '<label for="cp-pw">Password</label><input id="cp-pw" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" minlength="8" required>' +
           '<div class="cp-err"></div><button class="cp-btn" type="submit">' + (signup ? 'Create account' : 'Sign in') + '</button></form>' +
+          (signup ? '' : '<div class="cp-row" style="justify-content:flex-end;margin-top:8px"><button class="cp-link" data-forgot>Forgot password?</button></div>') +
           '<div class="cp-row"><button class="cp-link" data-sw>' + (signup ? 'I already have an account' : 'First time? Create an account') + '</button>' +
           (config().baked ? '' : '<button class="cp-link" data-cfg>Change sync codes</button>') + '</div>');
         q('[data-sw]').addEventListener('click', function () { draw(signup ? 'signin' : 'signup'); });
+        var fg = q('[data-forgot]'); if (fg) fg.addEventListener('click', function () { screenForgot(q('#cp-em').value.trim()).then(function () { draw('signin'); }); });
+        if (LINK_ERR && !signup) { var le = q('.cp-err'); le.textContent = /expired|invalid/i.test(decodeURIComponent(LINK_ERR.replace(/\+/g, ' '))) ? 'That reset link has expired or was already used. Tap “Forgot password?” to get a new one.' : decodeURIComponent(LINK_ERR.replace(/\+/g, ' ')); LINK_ERR = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
         var cf = q('[data-cfg]'); if (cf) cf.addEventListener('click', function () { LS.del('cp-config'); sb = null; done('reconfig'); });
         onSubmit(function () {
           var em = q('#cp-em').value.trim(), pw = q('#cp-pw').value;
@@ -268,13 +317,151 @@
     });
   }
 
+  /* ---- forgot password: email a reset link ---- */
+  function screenForgot(prefill) {
+    return new Promise(function (done) {
+      show('<h1>Reset your password</h1><p>Type the email you signed up with. We’ll email you a link to choose a new password.</p>' +
+        '<form><label for="cp-fe">Email</label><input id="cp-fe" type="email" autocomplete="username" required value="' + esc(prefill || '') + '">' +
+        '<div class="cp-hint">This resets your <b>password</b> only. Your <b>passphrase</b> (the key to your data) stays the same.</div>' +
+        '<div class="cp-err"></div><button class="cp-btn" type="submit">Email me a reset link</button></form>' +
+        '<div class="cp-row"><button class="cp-link" data-back>← Back to sign in</button></div>');
+      q('[data-back]').addEventListener('click', function () { done(); });
+      onSubmit(function () {
+        var em = q('#cp-fe').value.trim(); if (!em) return;
+        busy(true, 'Sending…'); err('');
+        client().auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }).then(function (r) {
+          if (r && r.error) throw r.error;
+          show('<h1>Check your email</h1><p>If <b>' + esc(em) + '</b> has an account, a reset link is on its way. Open it on this device. It can take a few minutes, and check your spam folder too.</p>' +
+            '<div class="cp-row"><button class="cp-link" data-back>← Back to sign in</button></div>');
+          q('[data-back]').addEventListener('click', function () { done(); });
+        }).catch(function (e) {
+          busy(false, 'Email me a reset link');
+          var m = String((e && e.message) || e);
+          if (/rate|seconds|too many/i.test(m)) m = 'Too many reset emails just now. Please wait a little and try again.';
+          else if (/fetch|network/i.test(m)) m = 'Can’t reach the sync space. Check your internet.';
+          err(m);
+        });
+      });
+    });
+  }
+  /* ---- arrived from the reset email: choose a new password ---- */
+  function screenNewPassword() {
+    return new Promise(function (done) {
+      show('<h1>Choose a new password</h1><p>This is the password you sign in with. Your passphrase doesn’t change.</p>' +
+        '<form><label for="cp-n1">New password</label><input id="cp-n1" type="password" autocomplete="new-password" minlength="8" required>' +
+        '<label for="cp-n2">Type it again</label><input id="cp-n2" type="password" autocomplete="new-password" minlength="8" required>' +
+        '<div class="cp-err"></div><button class="cp-btn" type="submit">Save new password</button></form>');
+      onSubmit(function () {
+        var a = q('#cp-n1').value, b = q('#cp-n2').value;
+        if (a.length < 8) { err('Please use at least 8 characters.'); return; }
+        if (a !== b) { err('The two don’t match.'); return; }
+        busy(true, 'Saving…'); err('');
+        client().auth.updateUser({ password: a }).then(function (r) {
+          if (r && r.error) throw r.error;
+          RESETTING = false; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+          show('<h1>Password changed ✓</h1><p>Use your new password next time you sign in on another device.</p><button class="cp-btn" type="button" data-go>Continue</button>');
+          q('[data-go]').addEventListener('click', function () { done(); });
+        }).catch(function (e) {
+          busy(false, 'Save new password');
+          var m = String((e && e.message) || e);
+          if (/different from the old|same/i.test(m)) m = 'Please pick a password you haven’t used here before.';
+          err(m);
+        });
+      });
+    });
+  }
+
+  /* ---- recovery code: shown once, kept by the person ---- */
+  function screenShowCode(code, intro) {
+    return new Promise(function (done) {
+      show('<h1>Your recovery code</h1><p>' + (intro || 'If you ever forget your passphrase, this code opens your space instead.') + ' Keep it somewhere safe, like a password manager or on paper. <b>This is the only time it’s shown.</b></p>' +
+        '<div class="cp-code" id="cp-code">' + esc(code) + '</div>' +
+        '<div class="cp-row"><button class="cp-btn2" type="button" data-copy>📋 Copy</button><button class="cp-btn2" type="button" data-dl>⬇️ Save as file</button></div>' +
+        '<div class="cp-hint cp-ok" id="cp-saved" style="min-height:1em"></div>' +
+        '<form><label class="cp-check"><input type="checkbox" id="cp-kept"> I’ve saved my recovery code somewhere safe.</label>' +
+        '<div class="cp-err"></div><button class="cp-btn" type="submit">Continue</button></form>');
+      var said = function (m) { var e = q('#cp-saved'); if (e) e.textContent = m; };
+      q('[data-copy]').addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { said('Copied.'); }, function () { said('Couldn’t copy. Select the code and copy it.'); });
+        else said('Select the code above and copy it.');
+      });
+      q('[data-dl]').addEventListener('click', function () {
+        var blob = new Blob(['Corner recovery code\n\n' + code + '\n\nUse it on the unlock screen: “Forgot your passphrase?”\nMade ' + new Date().toLocaleDateString() + '\n'], { type: 'text/plain' });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'corner-recovery-code.txt'; document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); said('Saved to your downloads.');
+      });
+      onSubmit(function () { if (!q('#cp-kept').checked) { err('Please tick the box once you’ve saved it.'); return; } done(); });
+    });
+  }
+  /* write extra fields into the space's lock record, keeping everything else as it is */
+  function saveMeta(fields) {
+    return rowGet(META).then(function (row) {
+      if (!row) throw new Error('No lock record found.');
+      var m = JSON.parse(row.data); Object.keys(fields).forEach(function (k) { m[k] = fields[k]; });
+      var data = JSON.stringify(m);
+      return sb.from(TABLE).update({ data: data, updated_at: new Date().toISOString() }).eq('owner', uid).eq('path', META).then(function (r) {
+        if (r.error) throw r.error; LS.set('cp-meta:' + uid, { iv: row.iv, data: data, updated_at: row.updated_at }); return m;
+      });
+    });
+  }
+  /* make a recovery code for an open space (raw key in hand) and show it */
+  function addRecovery(raw, intro) {
+    var code = newCode();
+    return wrapRaw(normCode(code), raw, REC_ITER).then(function (w) { return saveMeta({ rec: w }); }).then(function () { return screenShowCode(code, intro); });
+  }
+  /* ---- forgot passphrase: open with the recovery code, then choose a new passphrase ---- */
+  function screenRecover(meta) {
+    return new Promise(function (done, fail) {
+      if (!meta.rec) {
+        show('<h1>Forgot your passphrase?</h1><p>This space doesn’t have a recovery code yet, so it can only be opened with the passphrase. Nobody else can unlock it, not even the person who set Corner up.</p>' +
+          '<p class="cp-hint">Try the words you might have used, and check your password manager. If you have a backup file, you can start fresh and restore it in Settings → Restore from a backup.</p>' +
+          '<button class="cp-btn" type="button" data-back>← Back</button>');
+        q('[data-back]').addEventListener('click', function () { fail('back'); });
+        return;
+      }
+      show('<h1>Use your recovery code</h1><p>Type the recovery code you saved. Dashes and spaces don’t matter.</p>' +
+        '<form><label for="cp-rc">Recovery code</label><input id="cp-rc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required>' +
+        '<div class="cp-err"></div><button class="cp-btn" type="submit">Open my space</button></form>' +
+        '<div class="cp-row"><button class="cp-link" data-back>← I remember my passphrase</button></div>');
+      q('[data-back]').addEventListener('click', function () { fail('back'); });
+      onSubmit(function () {
+        busy(true, 'Checking…'); err('');
+        unwrapRaw(normCode(q('#cp-rc').value), meta.rec).then(function (raw) { return openWith(raw, meta); })
+          .then(function (o) { return screenSetPassphrase('Code accepted ✓ Now choose a new passphrase.').then(function (pass) { return { o: o, pass: pass }; }); })
+          .then(function (x) {
+            show('<h1>Saving…</h1><p>Locking your new passphrase in. This takes a few seconds.</p>');
+            var code = newCode();
+            return Promise.all([wrapRaw(x.pass, x.o.raw, KDF_ITER), wrapRaw(normCode(code), x.o.raw, REC_ITER)]).then(function (w) {
+              return saveMeta({ pw: w[0], rec: w[1] });
+            }).then(function () { return screenShowCode(code, 'Your old recovery code has been used up, so here’s a new one.'); }).then(function () { done(x.o.key); });
+          })
+          .catch(function (e) { if (e === 'back') return; busy(false, 'Open my space'); err(e === 0 || (e && e.name === 'OperationError') ? 'That code didn’t work. Check it and try again.' : 'Something went wrong: ' + ((e && e.message) || e)); });
+      });
+    });
+  }
+  function screenSetPassphrase(intro) {
+    return new Promise(function (done) {
+      show('<h1>New passphrase</h1><p>' + esc(intro || '') + '</p>' +
+        '<form><label for="cp-q1">New passphrase</label><input id="cp-q1" type="password" autocomplete="new-password" required>' +
+        '<div class="cp-hint">Tip: 4 or more random words, like <i>violet-teapot-river-moon</i>.</div>' +
+        '<label for="cp-q2">Type it again</label><input id="cp-q2" type="password" autocomplete="new-password" required>' +
+        '<div class="cp-err"></div><button class="cp-btn" type="submit">Save passphrase</button></form>');
+      onSubmit(function () {
+        var a = q('#cp-q1').value, b = q('#cp-q2').value;
+        if (a.length < 12 || a.trim().split(/[\s\-_.]+/).length < 3 && a.length < 16) { err('Please use at least 12 characters, ideally 4 words.'); return; }
+        if (a !== b) { err('The two don’t match.'); return; }
+        done(a);
+      });
+    });
+  }
+
   function screenNewPassphrase() {
     return new Promise(function (done) {
       show('<h1>Create your passphrase</h1><p>This is the key to your data. Everything is locked with it <b>on this device</b> before it’s saved. Nobody else can unlock it: not the database, not anyone with the codes, not any AI.</p>' +
         '<form><label for="cp-p1">Passphrase</label><input id="cp-p1" type="password" autocomplete="new-password" required>' +
         '<div class="cp-hint">Tip: 4 or more random words, like <i>violet-teapot-river-moon</i>. Easy to remember, hard to guess.</div>' +
         '<label for="cp-p2">Type it again</label><input id="cp-p2" type="password" autocomplete="new-password" required>' +
-        '<label class="cp-check"><input type="checkbox" id="cp-ok"> I understand: if I forget it, nobody can recover my data. I’ll keep backups.</label>' +
+        '<label class="cp-check"><input type="checkbox" id="cp-ok"> I understand: if I forget it and lose my recovery code (next step), nobody can recover my data.</label>' +
         '<div class="cp-err"></div><button class="cp-btn" type="submit">Lock my space</button></form>');
       onSubmit(function () {
         var a = q('#cp-p1').value, b = q('#cp-p2').value;
@@ -283,13 +470,16 @@
         if (!q('#cp-ok').checked) { err('Please tick the box so you know it can’t be recovered.'); return; }
         busy(true, 'Locking…'); err('');
         var salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-        deriveKey(a, salt).then(function (k) {
-          return lock(k, META, { check: 'corner-ok', created: new Date().toISOString() }).then(function (chk) {
-            return sb.from(TABLE).insert({ owner: uid, path: META, iv: chk.iv, data: JSON.stringify({ v: 1, salt: salt, iter: KDF_ITER, check: chk }) }).then(function (r) {
-              if (r.error) throw r.error; return k;
+        var code = newCode();
+        deriveRaw(a, salt, KDF_ITER).then(function (raw) {
+          return aesKey(raw).then(function (k) {
+            return Promise.all([lock(k, META, { check: 'corner-ok', created: new Date().toISOString() }), wrapRaw(normCode(code), raw, REC_ITER)]).then(function (x) {
+              return sb.from(TABLE).insert({ owner: uid, path: META, iv: x[0].iv, data: JSON.stringify({ v: 1, salt: salt, iter: KDF_ITER, check: x[0], rec: x[1] }) }).then(function (r) {
+                if (r.error) throw r.error; return k;
+              });
             });
           });
-        }).then(done).catch(function (e) {
+        }).then(function (k) { return screenShowCode(code).then(function () { return k; }); }).then(done).catch(function (e) {
           busy(false, 'Lock my space');
           var m = String((e && e.message) || e);
           if (/duplicate|unique|conflict/i.test(m)) { err('This account already has a passphrase. Reloading…'); setTimeout(function () { location.reload(); }, 1200); return; }
@@ -304,13 +494,19 @@
       show('<h1>Unlock your space</h1><p>Type your passphrase once on this device. It stays unlocked here until you choose “Lock this device”.</p>' +
         '<form><label for="cp-pp">Passphrase</label><input id="cp-pp" type="password" autocomplete="current-password" required>' +
         '<div class="cp-err"></div><button class="cp-btn" type="submit">Unlock</button></form>' +
-        '<div class="cp-row"><span></span><button class="cp-link" data-out>Sign out</button></div>');
+        '<div class="cp-row"><button class="cp-link" data-forgotpp>Forgot your passphrase?</button><button class="cp-link" data-out>Sign out</button></div>');
       q('[data-out]').addEventListener('click', signOut);
+      q('[data-forgotpp]').addEventListener('click', function () {
+        screenRecover(meta).then(done, function () { screenUnlock(meta).then(done); });
+      });
       onSubmit(function () {
         var p = q('#cp-pp').value; busy(true, 'Unlocking…'); err('');
-        deriveKey(p, meta.salt).then(function (k) {
-          return unlock(k, META, meta.check).then(function (x) { if (!x || x.check !== 'corner-ok') throw 0; return k; });
-        }).then(done).catch(function () { busy(false, 'Unlock'); err('That passphrase didn’t work. Check caps and spaces.'); q('#cp-pp').select(); });
+        rawFromPassphrase(meta, p).then(function (raw) { return openWith(raw, meta); }).then(function (o) {
+          if (meta.rec) return o.key;
+          /* spaces made before recovery codes: add one now (same key, nothing is re-locked) */
+          show('<h1>Unlocked ✓</h1><p>One quick new step: making your recovery code…</p>');
+          return addRecovery(o.raw, 'New: if you ever forget your passphrase, this code opens your space instead.').then(function () { return o.key; }, function () { return o.key; });
+        }).then(done).catch(function () { busy(false, 'Unlock'); err('That passphrase didn’t work. Check caps and spaces.'); var f = q('#cp-pp'); if (f) f.select(); });
       });
     });
   }
@@ -330,7 +526,7 @@
   function drawFab() {
     ensureCss();
     if (!fab) { fab = document.createElement('button'); fab.className = 'cp-fab'; fab.textContent = '🔒'; fab.setAttribute('aria-label', 'Privacy & backup'); document.body.appendChild(fab); fab.addEventListener('click', toggleMenu); }
-    fab.classList.toggle('dot', backupDue()); setNet(netOk);
+    fab.classList.toggle('dot', backupDue() || !hasRec); setNet(netOk);
   }
   function toggleMenu() {
     if (menu) { menu.remove(); menu = null; return; }
@@ -340,14 +536,47 @@
     menu.innerHTML = '<div class="cp-mh">🔒 Locked & private' + (email ? ' · ' + esc(email) : '') + '<br>' + (netOk ? 'Synced live' : 'Offline: will sync when back') + '</div>' +
       '<button data-a="backup">⬇️ Download backup' + (backupDue() ? ' <b style="color:#ec4899">· due</b>' : '') + '</button>' +
       '<div class="cp-mh" style="padding-top:0">' + (lb ? 'Last backup ' + new Date(lb).toLocaleDateString() : 'No backup yet') + '. To restore one: Settings → Restore from a backup.</div>' +
+      '<button data-a="rec">🛟 ' + (hasRec ? 'Make a new recovery code' : 'Set up a recovery code <b style="color:#ec4899">· new</b>') + '</button>' +
       '<button data-a="lock">🔐 Lock this device</button><button data-a="out">🚪 Sign out</button>';
     document.body.appendChild(menu);
     menu.addEventListener('click', function (e) {
       var a = e.target.closest('[data-a]'); if (!a) return; var w = a.getAttribute('data-a');
-      if (w === 'backup') downloadBackup(); else if (w === 'lock') lockDevice(); else if (w === 'out') signOut();
+      if (w === 'backup') downloadBackup(); else if (w === 'lock') lockDevice(); else if (w === 'out') signOut(); else if (w === 'rec') recoveryFromMenu();
       if (menu) { menu.remove(); menu = null; }
     });
     setTimeout(function () { document.addEventListener('click', function off(ev) { if (menu && !menu.contains(ev.target) && ev.target !== fab) { menu.remove(); menu = null; } document.removeEventListener('click', off); }); }, 0);
+  }
+
+  /* recovery code from the lock menu: confirm the passphrase, then make a (new) code */
+  var hasRec = true;
+  function recoveryFromMenu() {
+    closeNudge();
+    readMeta().then(function (meta) {
+      if (!meta) return;
+      show('<h1>' + (meta.rec ? 'New recovery code' : 'Set up a recovery code') + '</h1><p>' + (meta.rec ? 'This replaces your current recovery code. The old one will stop working.' : 'If you ever forget your passphrase, a recovery code opens your space instead.') + ' First, type your passphrase.</p>' +
+        '<form><label for="cp-mp">Passphrase</label><input id="cp-mp" type="password" autocomplete="current-password" required>' +
+        '<div class="cp-err"></div><button class="cp-btn" type="submit">Continue</button></form>' +
+        '<div class="cp-row"><button class="cp-link" data-x>Cancel</button></div>');
+      q('[data-x]').addEventListener('click', hide);
+      onSubmit(function () {
+        busy(true, 'Checking…'); err('');
+        rawFromPassphrase(meta, q('#cp-mp').value).then(function (raw) { return openWith(raw, meta); }).then(function (o) {
+          return addRecovery(o.raw).then(function () { hasRec = true; hide(); drawFab(); });
+        }).catch(function (e) { busy(false, 'Continue'); err(e === 0 || (e && e.name === 'OperationError') ? 'That passphrase didn’t work. Check caps and spaces.' : 'Couldn’t save: ' + ((e && e.message) || e)); });
+      });
+    });
+  }
+  /* gentle reminder for spaces made before recovery codes existed (devices that were already unlocked) */
+  var nudge = null;
+  function closeNudge() { if (nudge) { nudge.remove(); nudge = null; } }
+  function maybeNudge() {
+    if (hasRec || nudge) return;
+    var later = LS.get('cp-recnudge:' + uid); if (later && Date.now() - later < 3 * 864e5) return;
+    ensureCss(); nudge = document.createElement('div'); nudge.className = 'cp-nudge'; nudge.setAttribute('role', 'status');
+    nudge.innerHTML = '<b>🛟 New: recovery code</b>Make one so a forgotten passphrase can never lock you out of your data.<div class="cp-row"><button class="cp-btn2" data-go>Set it up</button><button class="cp-btn2" data-later>Later</button></div>';
+    document.body.appendChild(nudge);
+    nudge.querySelector('[data-go]').addEventListener('click', recoveryFromMenu);
+    nudge.querySelector('[data-later]').addEventListener('click', function () { LS.set('cp-recnudge:' + uid, Date.now()); closeNudge(); });
   }
 
   /* backup = the app's own backup format, so Settings → "Restore from a backup" accepts it */
@@ -403,14 +632,16 @@
       }).then(function (session) {
         if (!session || !session.user) return step();
         uid = session.user.id; LS.set('cp-everin', 1); LS.set('cp-email:' + uid, session.user.email || '');
-        return keyGet('k:' + uid).then(function (k) {
+        return (RESETTING ? screenNewPassword() : Promise.resolve()).then(function () { return keyGet('k:' + uid); }).then(function (k) {
           if (k) return k;
           return readMeta().then(function (meta) {
             return (meta ? screenUnlock(meta) : screenNewPassphrase()).then(function (key) { return keyPut('k:' + uid, key).then(function () { return key; }); });
           });
         });
       }).then(function (key) {
-        KEY = key; hide(); drawFab();
+        KEY = key; hide();
+        readMeta().then(function (m) { hasRec = !!(m && m.rec); drawFab(); setTimeout(maybeNudge, 3000); }).catch(function () {});
+        drawFab();
         if (backupDue() && LS.get('cp-seen:' + uid)) setTimeout(function () { if (fab) fab.animate && fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 700, iterations: 2 }); }, 2500);
         return makeDb();
       });
