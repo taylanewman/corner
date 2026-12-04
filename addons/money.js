@@ -25,8 +25,30 @@
     if (!d.payOver || typeof d.payOver !== 'object') d.payOver = {};
     if (typeof d.paid !== 'object') d.paid = {};
     if (!d.cushion || typeof d.cushion !== 'object') d.cushion = b.cushion;
+    /* earlier-this-year totals now live as payouts in the one payout list (original lines are kept, just marked) */
+    Object.keys(d.catchup).forEach(function (yr) {
+      var c = d.catchup[yr]; if (!c || typeof c !== 'object' || c.migrated) return;
+      var items = Array.isArray(c.items) ? c.items : (num(c.earned) ? [{ label: 'Earlier income', amount: c.earned, rate: c.rate || '' }] : []);
+      var made = [];
+      items.forEach(function (it) {
+        if (!num(it.amount)) return;
+        var lbl = String(it.label || '').trim(), src = lbl ? d.sources.filter(function (q) { return String(q.name || '').trim().toLowerCase() === lbl.toLowerCase(); })[0] : null;
+        var row = { id: uid(), date: yr + '-01-01', amount: it.amount, rate: it.rate || '', early: true, fromTotals: true };
+        if (src) row.src = src.id; else row.from = lbl || 'Earlier income';
+        made.push(row); d.side.push(row);
+      });
+      /* what was already set aside: tick payouts as moved while it covers them; anything left over still counts */
+      var left = num(c.saved);
+      made.forEach(function (row) {
+        var r = String(row.rate).trim() !== '' ? num(row.rate) : (row.src ? (function (q) { return q && String(q.rate || '').trim() !== '' ? num(q.rate) : num(d.taxRate); })(d.sources.filter(function (q) { return q.id === row.src; })[0]) : num(d.taxRate));
+        var slice = num(row.amount) * r / 100; if (left >= slice - 0.005) { row.moved = true; left -= slice; }
+      });
+      c.migrated = new Date().toISOString().slice(0, 10); c.leftover = Math.max(0, Math.round(left * 100) / 100);
+      if (made.length || num(c.saved)) migratedNow = true;
+    });
     return d;
   }
+  var migratedNow = false;
   function uid() { return Math.random().toString(36).slice(2, 10); }
   var editsAt = 0, lastSent = '';
   function save() {
@@ -154,7 +176,7 @@
   /* income from before the app, as a list (each with its own %), plus what was already put aside */
   function cuRec(yr) { var c = D.catchup[yr] = D.catchup[yr] || {}; if (!Array.isArray(c.items)) { c.items = []; if (num(c.earned)) c.items.push({ id: uid(), label: 'Earlier income', amount: c.earned, rate: c.rate || '' }); delete c.earned; delete c.rate; } return c; }
   function cuRate(it) { return String(it.rate || '').trim() !== '' ? num(it.rate) : num(D.taxRate); }
-  function catchupOf(yr) { var c = D.catchup[yr] || {}, items = Array.isArray(c.items) ? c.items : (num(c.earned) ? [{ amount: c.earned, rate: c.rate }] : []);
+  function catchupOf(yr) { var c = D.catchup[yr] || {}; if (c.migrated) return { earned: 0, should: 0, saved: num(c.leftover), items: [] }; var items = Array.isArray(c.items) ? c.items : (num(c.earned) ? [{ amount: c.earned, rate: c.rate }] : []);
     return { earned: items.reduce(function (a, it) { return a + num(it.amount); }, 0), should: items.reduce(function (a, it) { return a + num(it.amount) * cuRate(it) / 100; }, 0), saved: num(c.saved), items: items }; }
   function taxYear(yr) {
     var rows = D.side.filter(function (x) { return (x.date || '').slice(0, 4) === String(yr); }), cu = catchupOf(yr);
@@ -475,10 +497,20 @@
       return (a.date || '') < (b.date || '') ? -1 : (a.date || '') > (b.date || '') ? 1 : 0;
     });
   }
+  var hideMoved = false;
+  function yearPayouts() {
+    var yr = String(P(today()).getFullYear());
+    var all = D.side.filter(function (x) { return (x.date || '').slice(0, 4) === yr || fresh[x.id]; });
+    var shown = hideMoved ? all.filter(function (x) { return !x.moved || fresh[x.id]; }) : all;
+    var nMoved = all.filter(function (x) { return x.moved; }).length;
+    return '<div class="mny-row" style="justify-content:space-between;margin:2px 0 6px"><span class="mny-sm">' + all.length + ' payout' + (all.length === 1 ? '' : 's') + ' in ' + yr + (nMoved ? ' · ' + nMoved + ' moved to savings' : '') + '</span>' +
+      (nMoved ? '<label class="mny-chk"><input type="checkbox" data-hidemoved' + (hideMoved ? ' checked' : '') + '> Hide moved</label>' : '') + '</div>' +
+      payoutRows(byDateFresh(shown), { empty: hideMoved && all.length ? 'All moved to savings. 🎉' : 'No payouts logged yet this year.', addLabel: shown.length ? '+ Add another payout' : '+ Add a payout' });
+  }
   function payoutRows(list, opts) {
     return '<div class="mny-rows">' + (list.length ? list.map(function (x) {
       var part = num(x.amount) * rateOf(x) / 100;
-      return '<div class="mny-row payout">' + dsel('side.date', x.id, x.date || '', -2, 0) + '<span class="mny-from">' +
+      return '<div class="mny-row payout' + (x.moved ? ' moved' : '') + '">' + dsel('side.date', x.id, x.date || '', -2, 0) + '<span class="mny-from">' +
         (D.sources.length ? '<select data-k="side.src" data-id="' + x.id + '"' + RO() + '>' + D.sources.map(function (q) { return '<option value="' + q.id + '"' + (x.src === q.id ? ' selected' : '') + '>' + esc(q.name || 'Unnamed') + '</option>'; }).join('') + '<option value=""' + (!x.src ? ' selected' : '') + '>Other…</option></select>' : '') +
         ((!D.sources.length || !x.src) ? '<input data-k="side.from" data-id="' + x.id + '" placeholder="From, e.g. client name" value="' + esc(x.from || '') + '"' + RO() + '>' : '') + '</span>' +
         '<span class="mny-cur"><input data-k="side.amount" data-id="' + x.id + '" inputmode="decimal" placeholder="Amount" value="' + esc(x.amount || '') + '"' + RO() + '></span>' +
@@ -497,7 +529,7 @@
     var sideM = D.side.filter(function (x) { return x.date >= from && x.date <= to; }).reduce(function (a, x) { return a + num(x.amount); }, 0);
     var sideY = D.side.filter(function (x) { return x.date >= yFrom && x.date <= today(); }), T = taxYear(y);
     var bySrc = {}; sideY.forEach(function (x) { var k = srcName(x); bySrc[k] = (bySrc[k] || 0) + num(x.amount); });
-    var rows = D.side.slice().sort(function (a, b) { return (b.date || '') < (a.date || '') ? -1 : 1; }).slice(0, 40);
+    var older = byDateFresh(D.side.filter(function (x) { return (x.date || '').slice(0, 4) < String(y) && !fresh[x.id]; }));
     return '<div class="mny-card"><h3>' + esc(monthName(y, m)) + '</h3><div class="mny-stats">' +
         '<div><span>Paychecks</span><b>' + money(payM) + '</b></div><div><span>Side income</span><b>' + money(sideM) + '</b></div>' +
         '<div><span>Total in</span><b>' + money(payM + sideM) + '</b></div>' +
@@ -507,33 +539,21 @@
         '<div class="mny-lbl" style="margin:4px 0 6px">Where it comes from</div><div class="mny-chips">' +
         D.sources.map(function (q) { return '<span class="mny-chip"><input data-k="src.name" data-id="' + q.id + '" placeholder="Client name" value="' + esc(q.name || '') + '"' + RO() + '><label class="mny-ratein" title="Tax % for this client. Leave empty to use the usual %."><input data-k="src.rate" data-id="' + q.id + '" inputmode="decimal" placeholder="' + esc(String(num(D.taxRate))) + '" value="' + esc(q.rate || '') + '"' + RO() + '>%</label>' + (bySrc[q.name || 'Unnamed'] ? '<em>' + money(bySrc[q.name || 'Unnamed']) + ' this year</em>' : '') + (API.editable ? '<button type="button" class="mny-del" data-del="sources" data-id="' + q.id + '" aria-label="Remove">✕</button>' : '') + '</span>'; }).join('') +
         (API.editable ? '<button type="button" class="mny-add" data-addrow="sources">+ Add a source</button>' : '') + '</div>' +
-        '<div class="mny-lbl" style="margin:14px 0 6px">Payouts</div>' + payoutRows(rows) + '</div>';
+        '<div class="mny-lbl" style="margin:14px 0 6px">Payouts this year</div>' + yearPayouts() +
+        (older.length ? '<details class="mny-older"><summary>Earlier years (' + older.length + ')</summary>' + payoutRows(older.reverse(), { noAdd: true }) + '</details>' : '') +
+        '<p class="mny-sm" style="margin-top:8px">The same list is on the <a href="#" class="mny-link" data-tab="taxes">1099 Tax %</a> page.</p></div>';
   }
 
   /* --- Taxes (side / contract income) --- */
   function taxesView() {
     var yr = P(today()).getFullYear(), T = taxYear(yr), rate = num(D.taxRate);
-    var early = byDateFresh(D.side.filter(function (x) { return x.early && (x.date || '').slice(0, 4) === String(yr); }));
-    var rows = byDateFresh(D.side.filter(function (x) { return !x.moved && !(x.early && (x.date || '').slice(0, 4) === String(yr)); }));
     return '<div class="mny-card"><h3>Taxes on side income · ' + yr + '</h3>' +
       '<p class="mny-p">Taxes aren’t taken out of contract pay, so it helps to move a slice into savings (like your HYSA) each time you’re paid, then pay the IRS from there.</p>' +
       '<div class="mny-row"><span class="mny-lbl">Usually set aside</span><input class="mny-pct" data-k="taxRate" data-id="x" inputmode="decimal" value="' + esc(rate) + '"' + RO() + '><span>% of each payout</span>' + i('taxrate') + '</div>' +
       '<p class="mny-sm" style="margin:2px 0 10px">Need a different % for one client or one payout? Set it next to that client on the Income page, or next to the payout below.</p>' +
-      '<div class="mny-stats"><div><span>Earned</span><b>' + money(T.earned) + '</b></div><div><span>Should be set aside</span><b>' + money(T.should) + '</b></div><div><span>Moved to savings</span><b>' + money(T.moved) + '</b></div><div class="' + (T.should - T.moved > 0.5 ? 'todo' : 'ok') + '"><span>Still to move</span><b>' + money(Math.max(0, T.should - T.moved)) + '</b></div></div>' +
+      '<div class="mny-stats"><div><span>Earned</span><b>' + money(T.earned) + '</b></div><div><span>Should be set aside</span><b>' + money(T.should) + '</b></div><div><span>Moved to savings</span><b>' + money(T.moved) + '</b>' + (T.cu.saved > 0.5 ? '<small class="mny-sm" style="display:block;font-weight:400">incl. ' + money(T.cu.saved) + ' set aside earlier</small>' : '') + '</div><div class="' + (T.should - T.moved > 0.5 ? 'todo' : 'ok') + '"><span>Still to move</span><b>' + money(Math.max(0, T.should - T.moved)) + '</b></div></div>' +
       '</div>' +
-      '<div class="mny-card"><h3>Earlier this year, before you used the app</h3><p class="mny-p">Already got paid this year before you started here? Pick whichever is easier:</p>' +
-        '<div class="mny-two"><div><b>A. Totals</b><p class="mny-sm">Add a line for each client or stretch of time (or just one line for everything), then what you already put aside or paid.</p>' +
-          cuRec(yr).items.map(function (it) {
-            return '<div class="mny-row mny-curow"><input data-k="cui.label" data-id="' + yr + '|' + it.id + '" placeholder="e.g. Client A, or Jan–Mar" value="' + esc(it.label || '') + '"' + RO() + '>' +
-              '<span class="mny-cur"><input data-k="cui.amount" data-id="' + yr + '|' + it.id + '" inputmode="decimal" placeholder="Earned" value="' + esc(it.amount || '') + '"' + RO() + '></span>' +
-              '<label class="mny-sm mny-ratein">at <input data-k="cui.rate" data-id="' + yr + '|' + it.id + '" inputmode="decimal" placeholder="' + esc(rate) + '" value="' + esc(it.rate || '') + '"' + RO() + '>%</label>' +
-              (API.editable ? '<button type="button" class="mny-del" data-cudel="' + yr + '|' + it.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
-          }).join('') +
-          (API.editable ? '<button type="button" class="mny-add soft" data-cuadd="' + yr + '">+ Add ' + (cuRec(yr).items.length ? 'another' : 'earlier income') + '</button>' : '') +
-          '<div class="mny-row" style="margin-top:8px"><label class="mny-sm">Already set aside or paid in taxes <span class="mny-cur"><input data-k="cu.saved" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).saved || '') + '"' + RO() + '></span></label></div>' +
-          (T.cu.earned ? '<p class="mny-sm">Earned ' + money(T.cu.earned) + ' → should have set aside <b>' + money(T.cu.should) + '</b>' + (T.cu.should - T.cu.saved > 0.5 ? ', so <b>' + money(T.cu.should - T.cu.saved) + '</b> still to move' : ' ✓ all covered') + '</p>' : '') + '</div>' +
-        '<div class="mny-early"><b>B. One by one</b><p class="mny-sm">Log each earlier payout with its real date. Good if different clients need different %. Tick “Moved to savings” for any you already set aside.</p>' + payoutRows(early, { empty: '', past: true, addLabel: early.length ? '+ Log another earlier payout' : '+ Log an earlier payout' }) + '</div></div></div>' +
-      '<div class="mny-card"><h3>Still to move to savings</h3><p class="mny-p">Payouts whose tax slice hasn’t gone into savings yet. Tick each one once you’ve moved it. Add as many as you need here. They also show on the <a href="#" class="mny-link" data-tab="income">Income</a> page.</p>' + payoutRows(rows, { empty: 'All caught up. 🎉', addLabel: rows.length ? '+ Add another payout' : '+ Add a payout' }) + '</div>' +
+      '<div class="mny-card"><h3>Payouts this year</h3><p class="mny-p">Every contract or side payout, oldest first. Got paid earlier this year before you started here? Add those too, with their real dates. Tick <b>Moved to savings</b> once you’ve put the tax slice aside. This is the same list as on the <a href="#" class="mny-link" data-tab="income">Income</a> page.</p>' + yearPayouts() + '</div>' +
       '<div class="mny-card mny-info"><h3>Good to know</h3><ul>' +
         '<li>The IRS expects tax on side income to be paid <b>during</b> the year, usually in four quarterly payments. Paying it all at the end can mean a penalty. A tax professional can tell you if that applies to you.</li>' +
         '<li>Owe from last year? Add it on the <a href="#" class="mny-link" data-tab="debts">Debts</a> page (e.g. “IRS 2025”) with your payment plan amount.</li>' +
@@ -679,8 +699,8 @@
     /* redraw on change (not every keystroke) so numbers and plans update */
     /* date boxes: don't redraw while you're still typing the date (it would reset the year) - wait until you leave the box */
     if (el.type === 'date') { pendingDraw = true; return; }
-    if (wrap) { setTimeout(draw, 0); return; }
-    if (e.type === 'change' || el.tagName === 'SELECT' || el.type === 'checkbox') setTimeout(draw, 0);   /* after focus moves, so Tab still works */
+    if (wrap) { drawSoon(); return; }
+    if (e.type === 'change' || el.tagName === 'SELECT' || el.type === 'checkbox') drawSoon();   /* after focus moves, so Tab still works */
   }
   var pendingDraw = false;
   function onFocusOut(e) {
@@ -693,10 +713,15 @@
       var el = root.querySelector('.mny-row.payout [data-id="' + id + '"]'), row = el && el.closest('.mny-row.payout');
       return !row || !(t && row.contains(t));
     });
-    if (moved.length) { moved.forEach(function (id) { delete fresh[id]; }); setTimeout(draw, 0); }
+    if (moved.length) { moved.forEach(function (id) { delete fresh[id]; }); if (ptrDown) settlePending = true; else setTimeout(draw, 0); }
   }
+  /* while the mouse/finger is down, wait: redrawing now would swallow the click (e.g. on “+ Add another payout”) */
+  var ptrDown = false, settlePending = false;
+  function drawSoon() { if (ptrDown) settlePending = true; else setTimeout(draw, 0); }
+  document.addEventListener('pointerdown', function (e) { ptrDown = true; settleFresh(e); }, true);
   document.addEventListener('focusin', settleFresh, true);
-  document.addEventListener('pointerdown', settleFresh, true);
+  function ptrUp() { ptrDown = false; if (settlePending) { settlePending = false; setTimeout(draw, 0); } }
+  document.addEventListener('pointerup', ptrUp, true); document.addEventListener('pointercancel', ptrUp, true);
   function onClick(e) {
     var t;
     if ((t = e.target.closest('[data-dclr]')) && API.editable) {
@@ -757,6 +782,7 @@
     if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
     if ((t = e.target.closest('[data-unpay]'))) { var up = t.getAttribute('data-unpay').split('|'), upd = findIn('debts', up[0]); if (!upd) return; unpayDebt(upd, up[1]); save(); draw(); API.toast('Undid that payment'); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
+    if ((t = e.target.closest('[data-hidemoved]'))) { hideMoved = !!t.checked; draw(); return; }
     if ((t = e.target.closest('[data-cuadd]'))) { var cy = t.getAttribute('data-cuadd'), nci = { id: uid(), label: '', amount: '', rate: '' }; cuRec(cy).items.push(nci); save(); draw(); var cf = root.querySelector('[data-id="' + cy + '|' + nci.id + '"]'); if (cf) cf.focus(); return; }
     if ((t = e.target.closest('[data-cudel]'))) { var cd = t.getAttribute('data-cudel').split('|'), cr = cuRec(cd[0]); cr.items = cr.items.filter(function (x) { return x.id !== cd[1]; }); save(); draw(); return; }
     if ((t = e.target.closest('[data-payedit]'))) { var pk = t.getAttribute('data-payedit'); payEdit = payEdit === pk ? '' : pk; draw(); var pi = root.querySelector('#mny-payov'); if (pi) { pi.focus(); pi.select(); } return; }
@@ -808,6 +834,7 @@
     '.mny-row.inc>input:first-child,.mny-row.bill>input:first-child,.mny-row.debt>input:first-child{flex:1 1 180px}' +
     '.mny-notes{flex:1 1 200px}' +
     '.mny-rows:has(.payout){container-type:inline-size}' +
+    '.mny-row.payout.moved>:not(.mny-chk):not(.mny-del){opacity:.55}.mny-older{margin-top:10px}.mny-older summary{cursor:pointer;font-size:13px;color:var(--muted)}' +
     '.mny-row.payout{display:grid;grid-template-columns:auto minmax(140px,1fr) 118px auto auto 32px;grid-template-areas:"date from amt rate moved del" "aside aside aside aside aside aside";gap:6px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}' +
     '.mny-row.payout:last-of-type{border-bottom:0}' +
     '.mny-row.payout .mny-dsel{grid-area:date}.mny-row.payout .mny-from{grid-area:from;display:flex;gap:6px;min-width:0}.mny-row.payout .mny-from>*{flex:1 1 0;min-width:0}' +
@@ -900,6 +927,7 @@
       api.load().then(function (d) {
         D = norm(d); loaded = true;
         if (!d && (D.incomes.length || D.bills.length)) D.setupDone = true;
+        if (migratedNow && api.editable) { migratedNow = false; save(); }
         draw(); refreshToday();
       }, function () { D = norm(null); loaded = true; draw(); });
       api.watch(function (d) { if (!d || dirty || saveT || Date.now() - editsAt < 2000 || JSON.stringify(d) === lastSent) return; D = norm(d); loaded = true; if (!root || !root.contains(document.activeElement)) draw(); refreshToday(); });
