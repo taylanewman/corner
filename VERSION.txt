@@ -74,3 +74,4 @@ Corner (private version)
 2026-12-04  Earlier income lines
 2026-12-04  Bigger hanging holiday lights; readable card headings
 2026-12-04  Curly card headings, bigger (holiday)
+2026-12-04  Add a task button on project pages

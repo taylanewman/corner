@@ -434,6 +434,7 @@ svg{display:block;flex:none}
 .ss-eye:hover{background:var(--surface-2);color:var(--text)}
 .ss-add{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:0 16px;min-height:64px;border:1.5px dashed var(--line-2);border-radius:12px;color:var(--muted);font-weight:600;font-size:13px}
 .ss-add:hover{border-color:var(--accent);color:var(--accent)}
+.empty-strip{display:flex;gap:10px;flex-wrap:wrap}
 .empty-strip .ss-add{min-height:0;padding:7px 14px}
 .card.from-sub{border-left:3px solid var(--c)}
 .card.waiting,.row.waiting,.leg.waiting{opacity:.62}
@@ -1497,7 +1498,7 @@ function includedIds(p){
 }
 function subStrip(p){
   var kids=childrenOf(p.id);
-  if(!kids.length)return editable?'<div class="subs-strip empty-strip"><button class="ss-add" data-act="add-sub" data-id="'+p.id+'">'+ico.plus+'Add a sub-project</button></div>':'';
+  if(!kids.length)return editable?'<div class="subs-strip empty-strip"><button class="ss-add" data-act="new-task">'+ico.plus+'Add a task</button><button class="ss-add" data-act="add-sub" data-id="'+p.id+'">'+ico.plus+'Add a sub-project</button></div>':'';
   var merged=p.mergeSubs!==false,hidden=p.hideSubs||[];
   return '<div class="subs-strip"><div class="ss-h"><b>Sub-projects</b>'+
     '<label class="ss-toggle"><input type="checkbox" data-act="toggle-merge" data-id="'+p.id+'"'+(merged?' checked':'')+(editable?'':' disabled')+'>Show their tasks on this board</label></div>'+
@@ -1511,7 +1512,7 @@ function subStrip(p){
         '<span class="ss-m">'+(ts.length-dn)+' open'+(late?' · <span class="red">'+late+' late</span>':'')+(stuckTasks().some(function(t){return ids.indexOf(t.projectId)>=0;})?' · stuck':'')+'</span></button>'+
         (merged&&editable?'<button class="ss-eye" data-act="toggle-subvis" data-pid="'+p.id+'" data-id="'+c.id+'" title="'+(off?'Show':'Hide')+' its tasks on this board" aria-label="'+(off?'Show':'Hide')+' its tasks on this board">'+(off?ico.eyeOff:ico.eye)+'</button>':'')+'</div>';
     }).join('')+
-    (editable?'<button class="ss-add" data-act="add-sub" data-id="'+p.id+'">'+ico.plus+'Sub-project</button>':'')+'</div></div>';
+    (editable?'<button class="ss-add" data-act="new-task">'+ico.plus+'Task</button><button class="ss-add" data-act="add-sub" data-id="'+p.id+'">'+ico.plus+'Sub-project</button>':'')+'</div></div>';
 }
 function board(ts,homeId){
   return '<div class="board">'+STATUSES.map(function(s){
