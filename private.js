@@ -617,6 +617,22 @@
   }
   function confirmBox(m) { try { return window.confirm(m); } catch (e) { return true; } }
 
+  /* ---------------- new version check (pages can be kept in the browser's cache for a while) ---------------- */
+  var upd = null;
+  function checkUpdate() {
+    if (!window.CORNER_BUILD || upd || !window.fetch) return;
+    fetch('build.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.build || j.build <= window.CORNER_BUILD || upd) return;
+      ensureCss(); upd = document.createElement('div'); upd.className = 'cp-nudge'; upd.style.bottom = 'auto'; upd.style.top = '14px'; upd.setAttribute('role', 'status');
+      upd.innerHTML = '<b>✨ A new version of Corner is ready</b>Your data stays as it is.<div class="cp-row"><button class="cp-btn2" data-go>Refresh now</button><button class="cp-btn2" data-later>Later</button></div>';
+      document.body.appendChild(upd);
+      upd.querySelector('[data-go]').addEventListener('click', function () { location.replace(location.pathname + '?v=' + encodeURIComponent(j.build)); });
+      upd.querySelector('[data-later]').addEventListener('click', function () { upd.remove(); upd = null; window.CORNER_BUILD = j.build; });
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkUpdate(); });
+  setInterval(checkUpdate, 10 * 60 * 1000);
+
   /* ---------------- start-up: get to an unlocked space ---------------- */
   var ready = null;
   function start() {
@@ -639,7 +655,7 @@
           });
         });
       }).then(function (key) {
-        KEY = key; hide();
+        KEY = key; hide(); setTimeout(checkUpdate, 1500);
         readMeta().then(function (m) { hasRec = !!(m && m.rec); drawFab(); setTimeout(maybeNudge, 3000); }).catch(function () {});
         drawFab();
         if (backupDue() && LS.get('cp-seen:' + uid)) setTimeout(function () { if (fab) fab.animate && fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 700, iterations: 2 }); }, 2500);

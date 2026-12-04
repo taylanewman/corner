@@ -80,3 +80,5 @@ Corner (private version)
 2026-12-04  Money: add more payouts in Still to move to savings
 2026-12-04  Money: earlier payouts listed right in option B
 2026-12-04  Money: tabs stay put while scrolling
+2026-12-04  Corner notices new versions and offers a fresh refresh
+2026-12-04  Corner notices new versions and offers a fresh refresh

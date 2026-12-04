@@ -18,7 +18,11 @@ head_extra = re.search(r'<meta http-equiv="Content-Security-Policy".*?<link rel=
 html = re.sub(r'<title>.*?</title>', '<title>Corner</title>', html, count=1)
 html = html.replace('</title>\n', '</title>\n' + head_extra, 1)
 loader = '<script src="config.js"></script>\n<script src="vendor/supabase.js"></script>\n<script src="private.js"></script>\n'
+build_id = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')
+loader = "<script>window.CORNER_BUILD='" + build_id + "';</script>\n" + loader
 html = html.replace('<script type="application/json" id="pm-state">', loader + '<script type="application/json" id="pm-state">', 1)
+# build.json lets open copies notice a newer version (it is fetched fresh, never from cache)
+open(os.path.join(root, 'build.json'), 'w').write('{"build":"%s"}\n' % build_id)
 # cache-busting: tie add-on file links to their contents, so browsers always fetch the newest version
 import hashlib
 h = hashlib.md5()
