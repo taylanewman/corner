@@ -808,12 +808,12 @@
     '.mny-row.inc>input:first-child,.mny-row.bill>input:first-child,.mny-row.debt>input:first-child{flex:1 1 180px}' +
     '.mny-notes{flex:1 1 200px}' +
     '.mny-rows:has(.payout){container-type:inline-size}' +
-    '.mny-row.payout{display:grid;grid-template-columns:auto minmax(140px,1fr) 118px auto 128px auto 32px;grid-template-areas:"date from amt rate aside moved del";gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}' +
+    '.mny-row.payout{display:grid;grid-template-columns:auto minmax(140px,1fr) 118px auto auto 32px;grid-template-areas:"date from amt rate moved del" "aside aside aside aside aside aside";gap:6px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}' +
     '.mny-row.payout:last-of-type{border-bottom:0}' +
     '.mny-row.payout .mny-dsel{grid-area:date}.mny-row.payout .mny-from{grid-area:from;display:flex;gap:6px;min-width:0}.mny-row.payout .mny-from>*{flex:1 1 0;min-width:0}' +
-    '.mny-row.payout .mny-cur{grid-area:amt}.mny-row.payout .mny-cur input{width:100%}.mny-row.payout .mny-ratein{grid-area:rate}.mny-row.payout .mny-aside{grid-area:aside;white-space:nowrap}' +
+    '.mny-row.payout .mny-cur{grid-area:amt}.mny-row.payout .mny-cur input{width:100%}.mny-row.payout .mny-ratein{grid-area:rate}.mny-row.payout .mny-aside{grid-area:aside;white-space:nowrap;padding-left:2px}' +
     '.mny-row.payout .mny-chk{grid-area:moved;white-space:nowrap}.mny-row.payout .mny-del{grid-area:del}' +
-    '@container (max-width:820px){.mny-row.payout{grid-template-columns:auto auto 1fr;grid-template-areas:"date date del" "from from from" "amt rate aside" "moved moved moved"}.mny-row.payout .mny-del{justify-self:end}.mny-row.payout .mny-cur{width:118px}}' +
+    '@container (max-width:820px){.mny-row.payout{grid-template-columns:auto 1fr auto;grid-template-areas:"date date del" "from from from" "amt rate rate" "aside aside aside" "moved moved moved"}.mny-row.payout .mny-del{justify-self:end}.mny-row.payout .mny-cur{width:118px}}' +
     '.mny-cur{position:relative;display:inline-flex}.mny-cur::before{content:"$";position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}.mny-cur input{padding-left:20px!important;width:110px}' +
     '.mny-sm{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.mny-sm input{width:64px}.mny-sm input[type=date]{width:auto}' +
     '.mny-pct{width:64px}.mny-lbl{font-size:13px;font-weight:600;min-width:120px;display:inline-flex;align-items:center;gap:4px}' +
