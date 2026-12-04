@@ -20,7 +20,7 @@
     var b = blank(); d = d && typeof d === 'object' ? d : {};
     Object.keys(b).forEach(function (k) { if (d[k] === undefined || d[k] === null) d[k] = b[k]; });
     ['incomes', 'sources', 'side', 'goals', 'events', 'bills', 'debts', 'cars'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
-    d.debts.forEach(function (x) { if (!Array.isArray(x.promos)) x.promos = []; });
+    d.debts.forEach(function (x) { if (!Array.isArray(x.promos)) x.promos = []; if (!Array.isArray(x.payments)) x.payments = []; });
     if (!d.catchup || typeof d.catchup !== 'object') d.catchup = {};
     if (!d.payOver || typeof d.payOver !== 'object') d.payOver = {};
     if (typeof d.paid !== 'object') d.paid = {};
@@ -259,6 +259,12 @@
     }).join('') : '<div class="mny-empty">No bills yet.</div>') +
       (API.editable ? '<button type="button" class="mny-add" data-addrow="bills">+ Add a bill</button>' : '') + '</div>';
   }
+  function debtPayRow(x) {
+    var ps = (x.payments || []).slice(-4).reverse();
+    return '<div class="mny-row mny-paidrow">' + (num(x.balance) <= 0 && x.paidOff ? '<span class="mny-won">🎉 Paid off ' + short(x.paidOff) + '</span>' :
+      (API.editable ? '<span class="mny-cur"><input class="mny-payin" data-for="' + x.id + '" inputmode="decimal" placeholder="' + esc(String(num(x.min) || '')) + '"></span><button type="button" class="btn sm" data-debtpay="' + x.id + '">Paid</button>' : '')) +
+      (ps.length ? '<span class="mny-glog">' + ps.map(function (p) { return '<span class="mny-glogi pos">−' + money(num(p.a)) + ' <em>' + short(p.d) + '</em>' + (API.editable ? '<button type="button" data-unpay="' + x.id + '|' + p.id + '" title="Undo this payment" aria-label="Undo">✕</button>' : '') + '</span>'; }).join('') + '</span>' : '') + '</div>';
+  }
   function debtRows(detail) {
     return '<div class="mny-rows">' + (D.debts.length ? D.debts.map(function (x) {
       return '<div class="mny-debt" data-row="' + x.id + '"><div class="mny-row debt"><input data-k="debt.name" data-id="' + x.id + '" placeholder="e.g. Visa, Car loan, IRS 2025" value="' + esc(x.name || '') + '"' + RO() + '>' +
@@ -267,6 +273,7 @@
         '<label class="mny-sm">Minimum ' + i('min') + '<span class="mny-cur"><input data-k="debt.min" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.min || '') + '"' + RO() + '></span></label>' +
         '<label class="mny-sm">Due day <input data-k="debt.day" data-id="' + x.id + '" inputmode="numeric" placeholder="1–31" value="' + esc(x.day || '') + '"' + RO() + '></label>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="debts" data-id="' + x.id + '" aria-label="Remove">✕</button>' : '') + '</div>' +
+        (detail ? debtPayRow(x) : '') +
         (detail ? '<details class="mny-more"' + (x.promoEnd || x.fee || x.notes || (x.promos || []).length ? ' open' : '') + '><summary>Extras: 0% deals, yearly fee, notes</summary><div class="mny-row">' +
           '<label class="mny-sm">0% until ' + i('promo') + '' + dsel('debt.promoEnd', x.id, x.promoEnd || '', 0, 6) + '</label>' +
           '<label class="mny-sm">Yearly fee ' + i('fee') + '<span class="mny-cur"><input data-k="debt.fee" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.fee || '') + '"' + RO() + '></span> in <select data-k="debt.feeMonth" data-id="' + x.id + '"' + RO() + '><option value="">—</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (mm) { return '<option value="' + mm + '"' + ((+x.feeMonth) === mm ? ' selected' : '') + '>' + new Date(2000, mm - 1, 1).toLocaleDateString(undefined, { month: 'short' }) + '</option>'; }).join('') + '</select></label>' +
@@ -339,7 +346,8 @@
     var t = today(), late = o.date < t && !o.paid;
     return '<div class="mny-due' + (o.paid ? ' paid' : '') + (late ? ' late' : '') + '">' +
       (API.editable ? '<button type="button" class="mny-ck" data-paid="' + esc(o.key) + '" aria-label="' + (o.paid ? 'Mark not paid' : 'Mark paid') + '">' + (o.paid ? '✓' : '') + '</button>' : '<span class="mny-ck">' + (o.paid ? '✓' : '') + '</span>') +
-      '<span class="nm">' + (API.editable ? '<button type="button" class="mny-goedit" data-goedit="' + (o.kind === 'debt' ? 'debts:' + esc(String(o.id).slice(2)) : 'bills:' + esc(o.id)) + '" title="Edit">' : '') + (o.kind === 'debt' ? '💳 ' : '') + esc(o.name) + (API.editable ? '</button>' : '') + '</span><span class="dt">' + (o.date === t ? 'Today' : short(o.date)) + (late ? ' · late?' : '') + (o.autopay ? ' · autopay' : '') + '</span><b>' + m$(o.amount) + '</b></div>';
+      '<span class="nm">' + (API.editable ? '<button type="button" class="mny-goedit" data-goedit="' + (o.kind === 'debt' ? 'debts:' + esc(String(o.id).slice(2)) : 'bills:' + esc(o.id)) + '" title="Edit">' : '') + (o.kind === 'debt' ? '💳 ' : '') + esc(o.name) + (API.editable ? '</button>' : '') + '</span><span class="dt">' + (o.date === t ? 'Today' : short(o.date)) + (late ? ' · late?' : '') + (o.autopay ? ' · autopay' : '') + '</span><b>' + m$(o.amount) + '</b></div>' +
+      (lowerAsk && lowerAsk.key === o.key ? '<div class="mny-lower">Lower the balance by <span class="mny-cur"><input id="mny-lowamt" inputmode="decimal" value="' + esc(String(lowerAsk.amt)) + '"></span>? <button type="button" class="btn sm" data-lower="yes">Yes</button><button type="button" class="link-btn sm" data-lower="no">Just mark paid</button></div>' : '');
   }
 
   /* --- Bills & paydays (grouped by paycheck) --- */
@@ -422,7 +430,12 @@
         (tooLow.length ? '<p class="mny-warn">Heads up: the minimum on ' + tooLow.map(function (d) { return '<b>' + esc(d.name || 'a debt') + '</b>'; }).join(', ') + ' barely covers (or doesn’t cover) its interest, so the balance won’t shrink much without extra.</p>' : '') +
         '</div>';
     }
-    h += '<div class="mny-card" id="mny-debts"><h3>Your debts</h3><p class="mny-p">Change anything right in the boxes; ✕ removes a debt. Fill in what you know. Interest % is on your statement or card app (often called APR). Last year’s taxes owed? Add it here as “IRS”.</p>' + debtRows(true) + '</div>';
+    var stale = D.debts.filter(function (d) { return num(d.balance) > 0 && num(d.apr) > 0 && (d.balAt || d.added || '') && (P(today()) - P(d.balAt || d.added)) / 864e5 > 31; });
+    var won = D.debts.filter(function (d) { return num(d.balance) <= 0 && d.paidOff; }), paidTot = paidSoFar();
+    if (paidTot > 0 || won.length) h += '<div class="mny-card mny-wins"><h3>🏆 Progress</h3>' + (paidTot > 0 ? '<p class="mny-p">You’ve paid <b>' + money(paidTot) + '</b> off your debts since you started logging payments.</p>' : '') +
+      (won.length ? '<div class="mny-sm" style="margin-bottom:4px"><b>Paid off</b></div>' + won.map(function (d) { return '<div class="mny-wonrow">🎉 <b>' + esc(d.name || 'Debt') + '</b> <span class="mny-sm">· ' + short(d.paidOff) + ', ' + P(d.paidOff).getFullYear() + '</span></div>'; }).join('') : '') + '</div>';
+    if (stale.length) h += '<div class="mny-card mny-check"><b>🧾 Monthly check:</b> interest changes balances a little each month. Look at your latest statement and type the real balance for ' + stale.map(function (d) { return '<button type="button" class="mny-link" data-goedit="debts:' + d.id + '">' + esc(d.name || 'this debt') + '</button>'; }).join(', ') + '.</div>';
+    h += '<div class="mny-card" id="mny-debts"><h3>Your debts</h3><p class="mny-p">Change anything right in the boxes; ✕ removes a debt. Made a payment? Type it next to <b>Paid</b> and the balance goes down. Fill in what you know. Interest % is on your statement or card app (often called APR). Last year’s taxes owed? Add it here as “IRS”.</p>' + debtRows(true) + '</div>';
     return h;
   }
   function promoNotes(live, sim) {
@@ -588,6 +601,16 @@
     }
     return true;
   }
+  /* paying a debt: lowers the balance and keeps a little history you can undo */
+  var lowerAsk = null;
+  function payDebt(d, amt, key) {
+    amt = Math.min(Math.round(amt * 100) / 100, num(d.balance)); if (!(amt > 0)) return 0;
+    d.balance = String(Math.round((num(d.balance) - amt) * 100) / 100); d.payments = (d.payments || []).concat({ id: uid(), d: today(), a: amt, key: key || '' }).slice(-120);
+    if (num(d.balance) <= 0.005) { d.balance = '0'; d.paidOff = today(); API.toast('🎉 ' + (d.name || 'That debt') + ' is paid off!'); } else API.toast('Paid ' + money(amt) + ' on ' + (d.name || 'that debt') + ' · ' + money(num(d.balance)) + ' left');
+    return amt;
+  }
+  function unpayDebt(d, pid) { var p0 = (d.payments || []).filter(function (x) { return x.id === pid; })[0]; if (!p0) return; d.balance = String(Math.round((num(d.balance) + num(p0.a)) * 100) / 100); d.paidOff = ''; d.payments = d.payments.filter(function (x) { return x.id !== pid; }); }
+  function paidSoFar() { return D.debts.reduce(function (a, d) { return a + (d.payments || []).reduce(function (b, x) { return b + num(x.a); }, 0); }, 0); }
   function logOwner(gid) { if (gid === 'cushion') return D.cushion; if (gid.indexOf('ev:') === 0) return findIn('events', gid.slice(3)); return findIn('goals', gid); }
   function logHtml(gid, o) {
     var lg = (o && o.log) || []; if (!lg.length) return '';
@@ -595,7 +618,16 @@
     return '<div class="mny-glog"><span class="mny-sm">Recent:</span>' + rows.map(function (r) { return '<span class="mny-glogi ' + (r.x.a >= 0 ? 'pos' : 'neg') + '">' + (r.x.a >= 0 ? '+' : '−') + money(Math.abs(r.x.a)) + ' <em>' + short(r.x.d) + '</em>' + (API.editable ? '<button type="button" data-glogdel="' + gid + '#' + r.ix + '" title="Remove this entry (undo it)" aria-label="Remove">✕</button>' : '') + '</span>'; }).join('') + '</div>';
   }
   function flash(el) { el.classList.remove('mny-flash'); void el.offsetWidth; el.classList.add('mny-flash'); setTimeout(function () { el.classList.remove('mny-flash'); }, 1800); }
-  function togglePaid(key) { if (!API.editable) return; if (D.paid[key]) delete D.paid[key]; else D.paid[key] = today(); save(); draw(); }
+  function togglePaid(key, ask) {
+    if (!API.editable) return; var wasPaid = !!D.paid[key];
+    if (wasPaid) delete D.paid[key]; else D.paid[key] = today();
+    var dm = /^d-(.+?):(\d{4}-\d{2}-\d{2})$/.exec(key), dd = dm && findIn('debts', dm[1]);
+    if (dd) {
+      if (wasPaid) { var made = (dd.payments || []).filter(function (x) { return x.key === key; })[0]; if (made) { unpayDebt(dd, made.id); API.toast('Put ' + money(num(made.a)) + ' back on ' + (dd.name || 'that debt')); } if (lowerAsk && lowerAsk.key === key) lowerAsk = null; }
+      else if (ask) { var amt0 = 0; dues(dm[2], dm[2]).forEach(function (o) { if (o.key === key) amt0 = o.amount; }); lowerAsk = { key: key, id: dd.id, amt: amt0 || num(dd.min) }; }
+    }
+    save(); draw();
+  }
 
   /* ---------------- input handling ---------------- */
   function findIn(list, id) { return D[list].filter(function (x) { return x.id === id; })[0]; }
@@ -622,7 +654,7 @@
     else if (k === 'gasPrice') D.gasPrice = v;
     else if (k.indexOf('cu.') === 0) { D.catchup[id] = D.catchup[id] || {}; D.catchup[id][k.slice(3)] = v; }
     else if (k.indexOf('evi.') === 0) { var ids = id.split('|'), ev1 = findIn('events', ids[0]); if (!ev1) return; var it0 = (ev1.items || []).filter(function (x) { return x.id === ids[1]; })[0]; if (!it0) return; it0[k.slice(4)] = v; }
-    else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; item[parts[1]] = v; }
+    else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; item[parts[1]] = v; if (k === 'debt.balance') { item.balAt = today(); if (num(v) > 0) item.paidOff = ''; } }
     save();
     /* redraw on change (not every keystroke) so numbers and plans update */
     /* date boxes: don't redraw while you're still typing the date (it would reset the year) - wait until you leave the box */
@@ -686,7 +718,10 @@
       API.toast('Removed. Changed your mind? Add it again.');
       return;
     }
-    if ((t = e.target.closest('[data-paid]'))) { togglePaid(t.getAttribute('data-paid')); return; }
+    if ((t = e.target.closest('[data-paid]'))) { togglePaid(t.getAttribute('data-paid'), true); return; }
+    if ((t = e.target.closest('[data-lower]'))) { var la = lowerAsk; lowerAsk = null; if (la && t.getAttribute('data-lower') === 'yes') { var ld = findIn('debts', la.id), li2 = root.querySelector('#mny-lowamt'); if (ld) payDebt(ld, li2 ? num(li2.value) : la.amt, la.key); } save(); draw(); return; }
+    if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
+    if ((t = e.target.closest('[data-unpay]'))) { var up = t.getAttribute('data-unpay').split('|'), upd = findIn('debts', up[0]); if (!upd) return; unpayDebt(upd, up[1]); save(); draw(); API.toast('Undid that payment'); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
     if ((t = e.target.closest('[data-payedit]'))) { var pk = t.getAttribute('data-payedit'); payEdit = payEdit === pk ? '' : pk; draw(); var pi = root.querySelector('#mny-payov'); if (pi) { pi.focus(); pi.select(); } return; }
     if ((t = e.target.closest('[data-paycancel]'))) { payEdit = ''; draw(); return; }
@@ -774,6 +809,10 @@
     '.mny-order{margin-top:12px;display:flex;flex-direction:column;gap:6px}.mny-order>div{display:flex;align-items:center;gap:8px;font-size:14px}.mny-order .mny-ordh{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:11px}' +
     '.mny-order>div.now .n{background:#22c55e}.mny-order>div.now{color:var(--muted)}' +
     '.mny .mny-link{color:var(--text);font-weight:700;text-decoration:none;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);white-space:nowrap}.mny .mny-link:hover{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}' +
+    '.mny-paidrow{gap:6px}.mny-paidrow .btn.sm{padding:4px 12px}.mny-won{font-weight:700;color:#15803d}' +
+    '.mny-lower{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 6px 30px;padding:7px 10px;border-radius:9px;background:var(--surface-2);font-size:13px}' +
+    '.mny-wins .mny-wonrow{padding:3px 0;font-size:14px}.mny-check{background:color-mix(in srgb,#f59e0b 10%,var(--surface));font-size:13.5px;line-height:1.7}' +
+    '.mny .mny-link{font:inherit;cursor:pointer}' +
     '.mny-payamt{all:unset;cursor:pointer;border-bottom:1px dashed var(--line)}.mny-payamt:hover{color:var(--accent)}.mny-payamt.changed{color:var(--accent);font-weight:600}.mny-payamt em{font-style:normal;color:var(--muted);font-weight:400}' +
     '.mny-payedit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px;padding:8px 10px;border-radius:9px;background:var(--surface-2)}' +
     '.mny-glog{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.mny-glogi{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;padding:2px 4px 2px 9px;border-radius:999px;background:var(--surface-2)}.mny-glogi.pos{color:#15803d}.mny-glogi.neg{color:var(--red)}.mny-glogi em{font-style:normal;font-weight:500;color:var(--muted)}.mny-glogi button{border:0;background:none;color:var(--faint);cursor:pointer;font-size:11px;padding:0 4px}' +
