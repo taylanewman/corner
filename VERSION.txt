@@ -82,3 +82,4 @@ Corner (private version)
 2026-12-04  Money: tabs stay put while scrolling
 2026-12-04  Corner notices new versions and offers a fresh refresh
 2026-12-04  Corner notices new versions and offers a fresh refresh
+2026-12-04  Money: payouts in date order, new line at bottom until done

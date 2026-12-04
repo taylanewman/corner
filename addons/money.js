@@ -466,6 +466,15 @@
   }
 
   function srcName(x) { var s0 = D.sources.filter(function (q) { return q.id === x.src; })[0]; return s0 ? (s0.name || 'Unnamed') : (x.from || 'Side income'); }
+  /* oldest first; a just-added payout stays at the bottom until you leave its line, then it slots into place */
+  var fresh = {}, freshN = 0;
+  function byDateFresh(list) {
+    return list.slice().sort(function (a, b) {
+      var fa = fresh[a.id], fb = fresh[b.id];
+      if (fa || fb) return (fa || 0) - (fb || 0);
+      return (a.date || '') < (b.date || '') ? -1 : (a.date || '') > (b.date || '') ? 1 : 0;
+    });
+  }
   function payoutRows(list, opts) {
     return '<div class="mny-rows">' + (list.length ? list.map(function (x) {
       var part = num(x.amount) * rateOf(x) / 100;
@@ -504,8 +513,8 @@
   /* --- Taxes (side / contract income) --- */
   function taxesView() {
     var yr = P(today()).getFullYear(), T = taxYear(yr), rate = num(D.taxRate);
-    var early = D.side.filter(function (x) { return x.early && (x.date || '').slice(0, 4) === String(yr); }).sort(function (a, b) { return (a.date || '') < (b.date || '') ? -1 : 1; });
-    var rows = D.side.filter(function (x) { return !x.moved && !(x.early && (x.date || '').slice(0, 4) === String(yr)); }).sort(function (a, b) { return (b.date || '') < (a.date || '') ? -1 : 1; });
+    var early = byDateFresh(D.side.filter(function (x) { return x.early && (x.date || '').slice(0, 4) === String(yr); }));
+    var rows = byDateFresh(D.side.filter(function (x) { return !x.moved && !(x.early && (x.date || '').slice(0, 4) === String(yr)); }));
     return '<div class="mny-card"><h3>Taxes on side income · ' + yr + '</h3>' +
       '<p class="mny-p">Taxes aren’t taken out of contract pay, so it helps to move a slice into savings (like your HYSA) each time you’re paid, then pay the IRS from there.</p>' +
       '<div class="mny-row"><span class="mny-lbl">Usually set aside</span><input class="mny-pct" data-k="taxRate" data-id="x" inputmode="decimal" value="' + esc(rate) + '"' + RO() + '><span>% of each payout</span>' + i('taxrate') + '</div>' +
@@ -674,7 +683,20 @@
     if (e.type === 'change' || el.tagName === 'SELECT' || el.type === 'checkbox') setTimeout(draw, 0);   /* after focus moves, so Tab still works */
   }
   var pendingDraw = false;
-  function onFocusOut(e) { if (pendingDraw && e.target && e.target.type === 'date') { pendingDraw = false; setTimeout(draw, 0); } }
+  function onFocusOut(e) {
+    if (pendingDraw && e.target && e.target.type === 'date') { pendingDraw = false; setTimeout(draw, 0); }
+  }
+  /* moved on from a just-added payout line (clicked or tabbed somewhere else): let it slot into place by date */
+  function settleFresh(e) {
+    var ids = Object.keys(fresh); if (!ids.length || !root) return;
+    var t = e.target, moved = ids.filter(function (id) {
+      var el = root.querySelector('.mny-row.payout [data-id="' + id + '"]'), row = el && el.closest('.mny-row.payout');
+      return !row || !(t && row.contains(t));
+    });
+    if (moved.length) { moved.forEach(function (id) { delete fresh[id]; }); setTimeout(draw, 0); }
+  }
+  document.addEventListener('focusin', settleFresh, true);
+  document.addEventListener('pointerdown', settleFresh, true);
   function onClick(e) {
     var t;
     if ((t = e.target.closest('[data-dclr]')) && API.editable) {
@@ -708,6 +730,7 @@
       if (L === 'bills' || L === 'debts') row.added = today();
       if (L === 'debts') row.promos = [];
       if (L === 'cars') { row.name = ''; row.per = 'week'; }
+      if (L === 'side') fresh[row.id] = ++freshN;
       D[L].push(row); save(); draw();
       var f = root.querySelector('[data-id="' + row.id + '"]:not([type=date])'); if (f) f.focus(); return;
     }
