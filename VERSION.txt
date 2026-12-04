@@ -76,3 +76,4 @@ Corner (private version)
 2026-12-04  Curly card headings, bigger (holiday)
 2026-12-04  Add a task button on project pages
 2026-12-04  Purpose setting: Work/school or Personal (asked on first visit)
+2026-12-04  Weekly review: stuck check grouped by question

@@ -710,6 +710,12 @@ button.pchip:hover{border-color:var(--red)}
 .rv-intro{margin:0 0 12px;color:var(--muted)}
 .rv-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
 .rv-row:first-of-type{border-top:0}
+.rv-qg{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px;background:var(--surface)}
+.rv-qh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0 4px}
+.rv-qt{font-weight:700}
+.rv-qts{margin-left:22px}
+.rv-qts .rv-row{padding:7px 0}
+.rv-also{margin:-4px 0 6px;font-size:12px}
 .rv-main{flex:1;min-width:220px;cursor:pointer}
 .rv-main .meta{margin-top:4px}
 .date-btn{position:relative;overflow:hidden;height:28px;padding:0 10px;font-size:12px}
@@ -2645,10 +2651,20 @@ function reviewView(){
         (editable&&rvDecided[t.id]?'<div class="al-b rv-decided">'+rvResult(t)+(t.status==='done'?'<button class="btn" data-act="rv-move" data-how="undone" data-id="'+t.id+'">Undo</button>':rvBtns(t,true))+'</div>':'')+
         (editable&&!rvDecided[t.id]?'<div class="al-b">'+rvBtns(t)+'</div>':'')+'</div>';}).join('');
   }else if(step===2){
-    var st=stuckTasks().sort(function(a,b){return stuckDays(b)-stuckDays(a);});
-    body='<p class="rv-intro">'+(st.length?'These are waiting on someone else. A quick nudge before the weekend can save days.':'Nothing is stuck. Nice.')+'</p>'+
-      st.map(function(t){return '<div class="rv-row"><div class="rv-main" data-act="open-task" data-id="'+t.id+'"><b>'+esc(t.title)+'</b><div class="meta">'+ptag(t)+stuckChip(t)+(t.blocked.note?'<span class="hint">“'+esc(t.blocked.note)+'”</span>':'')+'</div></div>'+
-        '<div class="al-b"><button class="btn" data-act="rv-nudge" data-id="'+t.id+'">'+ico.copy+'Copy nudge</button>'+(editable?'<button class="btn" data-act="rv-followed" data-id="'+t.id+'">I followed up</button><button class="btn" data-act="rv-unstuck" data-id="'+t.id+'">Unstuck</button>':'')+'</div></div>';}).join('');
+    var st=stuckTasks().sort(function(a,b){return stuckDays(b)-stuckDays(a);}),stIds={};st.forEach(function(t){stIds[t.id]=1;});
+    var rvRow=function(t,btns){return '<div class="rv-row"><div class="rv-main" data-act="open-task" data-id="'+t.id+'"><b>'+esc(t.title)+'</b><div class="meta">'+ptag(t)+stuckChip(t)+(t.blocked.note?'<span class="hint">“'+esc(t.blocked.note)+'”</span>':'')+'</div></div>'+(btns?'<div class="al-b">'+btns+'</div>':'')+'</div>';};
+    var taskBtns=function(t,put){return (put&&editable?'<button class="btn ghost" data-act="q-put" data-id="'+t.id+'">+ Put under a question</button>':'')+'<button class="btn" data-act="rv-nudge" data-id="'+t.id+'">'+ico.copy+'Copy nudge</button>'+(editable?'<button class="btn" data-act="rv-followed" data-id="'+t.id+'">I followed up</button><button class="btn" data-act="rv-unstuck" data-id="'+t.id+'">Unstuck</button>':'');};
+    var qg=openQs().map(function(q){var ts=qTasks(q).filter(function(t){return stIds[t.id];}).sort(function(a,b){return stuckDays(b)-stuckDays(a);});return {q:q,ts:ts,old:ts.length?stuckDays(ts[0]):-1};})
+      .filter(function(g){return g.ts.length;}).sort(function(a,b){return b.old-a.old;});
+    var supLoose=st.filter(function(t){return t.blocked.by==='supervisor'&&!qsFor(t.id).length;}),teamT=st.filter(function(t){return t.blocked.by!=='supervisor';});
+    body='<p class="rv-intro">'+(st.length?(qg.length?'Grouped by the question that would get them moving. One answer can unblock several tasks.':'These are waiting on someone else. A quick nudge before the weekend can save days.'):'Nothing is stuck. Nice.')+'</p>'+
+      qg.map(function(g){
+        return '<section class="rv-qg"><div class="rv-qh"><span class="rv-qt">❓ '+esc(g.q.text)+'</span><span class="hint">· unblocks '+g.ts.length+' · oldest '+dayWord(g.old)+'</span><span class="grow"></span>'+
+          '<span class="al-b"><button class="btn" data-act="rv-qnudge" data-id="'+g.q.id+'">'+ico.copy+'Copy nudge</button>'+(editable?'<button class="btn sm-ans" data-act="q-answer" data-id="'+g.q.id+'">✓ Answered</button>':'')+'</span></div>'+
+          '<div class="rv-qts">'+g.ts.map(function(t){var also=qsFor(t.id).filter(function(x){return x.id!==g.q.id;});
+            return rvRow(t,'')+(also.length?'<div class="rv-also hint">also under: '+also.map(function(x){return '“'+esc(x.text)+'”';}).join(', ')+'</div>':'');}).join('')+'</div></section>';}).join('')+
+      (supLoose.length?'<section class="rv-qg plain"><div class="rv-qh"><span class="rv-qt">'+(qg.length?W('Waiting on supervisor, no question yet','Waiting for a check-in, no question yet'):W('Waiting on supervisor','Waiting for a check-in'))+'</span></div>'+supLoose.map(function(t){return rvRow(t,taskBtns(t,true));}).join('')+'</section>':'')+
+      (teamT.length?'<section class="rv-qg plain"><div class="rv-qh"><span class="rv-qt">'+W('Waiting on the team','Waiting on someone else')+'</span></div>'+teamT.map(function(t){return rvRow(t,taskBtns(t,false));}).join('')+'</section>':'');
   }else{
     var nws=addTo(ws,7),nwe=addTo(ws,13);
     var nxt=liveOpen().filter(function(t){return t.due&&t.due>=nws&&t.due<=nwe;}).sort(byDue);
@@ -3522,6 +3538,9 @@ root.addEventListener('click',function(e){
         else if(how==='done')setStatusOf(rt,'done');
         else if(how==='undone'){setStatusOf(rt,'todo');delete rvDecided[rt.id];commit();break;}
         rvDecided[rt.id]=origDue;commit();}break;
+    case 'rv-qnudge':var nq=S.questions.filter(function(x){return x.id===id;})[0];if(nq){var nts=qTasks(nq).filter(function(t){return t.blocked;}).map(function(t){return t.title;});
+      var qtxt=isPers()?'To talk about at our next check-in: “'+nq.text+'”'+(nts.length?'\nIt’s holding up:\n'+nts.map(function(x){return '• '+x;}).join('\n'):''):'Hi! Quick question: '+nq.text+(nts.length?'\n\nThis is holding up:\n'+nts.map(function(x){return '• '+x;}).join('\n'):'')+'\n\nThank you!';
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(qtxt).then(function(){toast('Nudge copied');},function(){toast('Couldn’t copy here');});}break;
     case 'rv-nudge':var nt=task(id);if(nt&&nt.blocked){var t2=nudgeText(nt);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t2).then(function(){toast('Nudge message copied');},function(){toast('Couldn’t copy here');});}break;
     case 'rv-followed':var ft=task(id);if(ft&&ft.blocked){ft.blocked.nudged=TODAY;logAct('Followed up on “'+ft.title+'”',ft);commit();toast('Noted. I’ll flag it again in 3 days if it’s still stuck');}break;
     case 'rv-unstuck':var ut=task(id);if(ut){ut.blocked=null;logAct('Unstuck “'+ut.title+'”',ut);commit();}break;
