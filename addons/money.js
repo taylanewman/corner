@@ -386,7 +386,11 @@
     var h = '';
     if (live.length) {
       var A = simulate('snowball'), B = simulate('avalanche'), mine = D.style === 'avalanche' ? B : A, other = D.style === 'avalanche' ? A : B;
-      var ord = order(D.style), focus = ord[0], diff = Math.round(Math.abs(A.interest - B.interest));
+      var ord0 = order(D.style), diff = Math.round(Math.abs(A.interest - B.interest)), nowYm = ymNow();
+      /* show debts in the order they'll actually be gone; anything the payment wipes out this month goes first */
+      var ord = ord0.map(function (d, ix) { return { d: d, ix: ix, when: mine.done[d.id] || '9999-99' }; }).sort(function (x, y) { return x.when < y.when ? -1 : x.when > y.when ? 1 : x.ix - y.ix; }).map(function (x) { return x.d; });
+      var focus = ord0.filter(function (d) { return mine.done[d.id] !== nowYm; })[0] || ord0[0];
+      var doneNow = ord.filter(function (d) { return mine.done[d.id] === nowYm; });
       var tooLow = live.filter(function (d) { return num(d.min) > 0 && num(d.min) <= (num(d.balance) - promoTotal(d)) * num(d.apr) / 1200 && !d.promoEnd && num(d.balance) - promoTotal(d) > 0.01; });
       h += '<div class="mny-card"><div class="mny-big"><span>You owe</span><b>' + money(owe) + '</b>' +
         (mine.stuck ? '<em>Payments don’t cover the interest yet: see below</em>' : '<em>All debts paid off by <b>' + ymNice(mine.end) + '</b> · ' + (mine.months <= 1 ? 'this month' : spanWords(mine.months) + ' to go') + '</em>') + '</div>' +
@@ -394,9 +398,16 @@
         (API.editable ? '<div class="mny-row"><button type="button" class="mny-jump" data-jump="mny-debts">✎ Edit your debts</button></div>' : '') +
         '<div class="mny-row"><span class="mny-lbl">Style</span><div class="mny-seg">' +
           '<button type="button" class="' + (D.style !== 'avalanche' ? 'on' : '') + '" data-style="snowball">Quick wins</button><button type="button" class="' + (D.style === 'avalanche' ? 'on' : '') + '" data-style="avalanche">Save most</button></div>' + i(D.style === 'avalanche' ? 'avalanche' : 'snowball') +
-          '<span class="mny-sm">' + (diff >= 1 ? (B.interest < A.interest ? (D.style === 'avalanche' ? 'Saves ' + money(diff) + ' vs quick wins' : 'Save most would save ' + money(diff) + ' more') : 'Both styles cost about the same here') : 'Both styles cost about the same here') + '</span></div>' +
+          '</div>' +
+        '<div class="mny-cmp">' + [['snowball', 'Quick wins', A], ['avalanche', 'Save most', B]].map(function (o) {
+          var on = (D.style === 'avalanche') === (o[0] === 'avalanche');
+          return '<button type="button" class="mny-cmpc' + (on ? ' on' : '') + '" data-style="' + o[0] + '"><b>' + o[1] + (on ? ' <span class="mny-sm">(your plan)</span>' : '') + '</b>' +
+            '<span>Interest you’ll pay: <b>' + (o[2].stuck ? 'keeps growing' : money(o[2].interest)) + '</b></span>' +
+            '<span>Debt-free: <b>' + (o[2].stuck ? 'not yet' : ymNice(o[2].end)) + '</b></span></button>';
+        }).join('') + '</div>' +
+        '<p class="mny-sm mny-cmpn">' + (diff >= 1 && !A.stuck && !B.stuck ? (B.interest < A.interest ? '“Save most” costs <b>' + money(diff) + ' less</b> in interest overall. “Quick wins” gets small debts gone sooner, which can feel more motivating.' : '“Quick wins” costs <b>' + money(diff) + ' less</b> here, so it’s the better deal too.') : 'Both ways cost about the same here, so pick whichever feels better.') + '</p>' +
         '<div class="mny-row"><span class="mny-lbl">Extra each month ' + i('extra') + '</span><span class="mny-cur"><input data-k="extra" data-id="x" inputmode="decimal" placeholder="0" value="' + esc(D.extra || '') + '"' + RO() + '></span></div>' +
-        '<div class="mny-order">' + ord.map(function (d, ix) { return '<div><span class="n">' + (ix + 1) + '</span>' + esc(d.name || 'Debt') + '<span class="grow"></span><span class="mny-sm">paid off ' + (mine.done[d.id] ? ymNice(mine.done[d.id]) : '—') + '</span></div>'; }).join('') + '</div>' +
+        '<div class="mny-order"><div class="mny-sm mny-ordh">In the order they’ll be paid off</div>' + ord.map(function (d, ix) { var now = mine.done[d.id] === nowYm; return '<div' + (now ? ' class="now"' : '') + '><span class="n">' + (now ? '✓' : ix + 1 - doneNow.length) + '</span>' + esc(d.name || 'Debt') + (now ? ' <span class="mny-sm">· this month’s payment finishes it</span>' : '') + '<span class="grow"></span><span class="mny-sm">paid off ' + (mine.done[d.id] ? ymNice(mine.done[d.id]) : '—') + '</span></div>'; }).join('') + '</div>' +
         timeline(ord, mine) +
         (tooLow.length ? '<p class="mny-warn">Heads up: the minimum on ' + tooLow.map(function (d) { return '<b>' + esc(d.name || 'a debt') + '</b>'; }).join(', ') + ' barely covers (or doesn’t cover) its interest, so the balance won’t shrink much without extra.</p>' : '') +
         '</div>';
@@ -728,7 +739,9 @@
     '.mny-focus{background:var(--accent-soft);border-radius:12px;padding:10px 12px;margin-bottom:12px}.mny-focus p{margin:4px 0 0;font-size:13px;color:var(--muted)}' +
     '.mny-seg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--surface-2)}.mny-seg button{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}.mny-seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}' +
     '.mny-card .mny-row+.mny-row{margin-top:8px}' +
-    '.mny-order{margin-top:12px;display:flex;flex-direction:column;gap:6px}.mny-order>div{display:flex;align-items:center;gap:8px;font-size:14px}' +
+    '.mny-order{margin-top:12px;display:flex;flex-direction:column;gap:6px}.mny-order>div{display:flex;align-items:center;gap:8px;font-size:14px}.mny-order .mny-ordh{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:11px}' +
+    '.mny-order>div.now .n{background:#22c55e}.mny-order>div.now{color:var(--muted)}' +
+    '.mny-cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.mny-cmpc{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font:inherit;font-size:13px;color:var(--text);cursor:pointer}.mny-cmpc.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}.mny-cmpc b{font-weight:700}.mny-cmpn{margin:6px 0 0}' +
     '.mny-order .n{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-text,#fff);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}' +
     '.mny-tl{display:flex;align-items:center;gap:8px;margin:3px 0}.mny-tl .nm{width:110px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.mny-tl .tr{flex:1;position:relative;height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden}' +
