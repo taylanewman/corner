@@ -478,7 +478,7 @@
         '<label class="mny-chk"><input type="checkbox" data-k="side.moved" data-id="' + x.id + '"' + (x.moved ? ' checked' : '') + RO() + '> Moved to savings</label>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="side" data-id="' + x.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
     }).join('') : '<div class="mny-empty">' + (opts && opts.empty || 'No payouts logged yet.') + '</div>') +
-      (API.editable && !(opts && opts.noAdd) ? '<button type="button" class="mny-add" data-addrow="side">+ Log a payout</button>' : '') + '</div>';
+      (API.editable && !(opts && opts.noAdd) ? '<button type="button" class="mny-add" data-addrow="side">' + ((opts && opts.addLabel) || '+ Log a payout') + '</button>' : '') + '</div>';
   }
 
   /* --- Income: paychecks + side income together --- */
@@ -523,7 +523,7 @@
           '<div class="mny-row" style="margin-top:8px"><label class="mny-sm">Already set aside or paid in taxes <span class="mny-cur"><input data-k="cu.saved" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).saved || '') + '"' + RO() + '></span></label></div>' +
           (T.cu.earned ? '<p class="mny-sm">Earned ' + money(T.cu.earned) + ' → should have set aside <b>' + money(T.cu.should) + '</b>' + (T.cu.should - T.cu.saved > 0.5 ? ', so <b>' + money(T.cu.should - T.cu.saved) + '</b> still to move' : ' ✓ all covered') + '</p>' : '') + '</div>' +
         '<div><b>B. One by one</b><p class="mny-sm">Log each earlier payout with its real date. Good if different clients need different %.</p>' + (API.editable ? '<button type="button" class="mny-add" data-addrow="side" data-past="1">+ Log an earlier payout</button>' : '') + '</div></div></div>' +
-      '<div class="mny-card"><h3>Still to move to savings</h3><p class="mny-p">Payouts whose tax slice hasn’t gone into savings yet. Tick each one once you’ve moved it. Log new payouts on the <a href="#" class="mny-link" data-tab="income">Income</a> page.</p>' + payoutRows(rows, { noAdd: true, empty: 'All caught up. 🎉' }) + '</div>' +
+      '<div class="mny-card"><h3>Still to move to savings</h3><p class="mny-p">Payouts whose tax slice hasn’t gone into savings yet. Tick each one once you’ve moved it. Add as many as you need here. They also show on the <a href="#" class="mny-link" data-tab="income">Income</a> page.</p>' + payoutRows(rows, { empty: 'All caught up. 🎉', addLabel: rows.length ? '+ Add another payout' : '+ Add a payout' }) + '</div>' +
       '<div class="mny-card mny-info"><h3>Good to know</h3><ul>' +
         '<li>The IRS expects tax on side income to be paid <b>during</b> the year, usually in four quarterly payments. Paying it all at the end can mean a penalty. A tax professional can tell you if that applies to you.</li>' +
         '<li>Owe from last year? Add it on the <a href="#" class="mny-link" data-tab="debts">Debts</a> page (e.g. “IRS 2025”) with your payment plan amount.</li>' +
