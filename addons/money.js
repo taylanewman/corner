@@ -14,7 +14,7 @@
 
   function blank() {
     return { v: 1, setupDone: false, incomes: [], sources: [], side: [], goals: [], events: [], taxRate: 25, bills: [], debts: [], paid: {},
-      style: 'snowball', extra: 0, cushion: { goal: 500, saved: 0 }, showOnToday: true, cars: [], gasPrice: '', catchup: {} };
+      style: 'snowball', extra: 0, cushion: { goal: 500, saved: 0 }, showOnToday: true, cars: [], gasPrice: '', catchup: {}, payOver: {} };
   }
   function norm(d) {
     var b = blank(); d = d && typeof d === 'object' ? d : {};
@@ -22,6 +22,7 @@
     ['incomes', 'sources', 'side', 'goals', 'events', 'bills', 'debts', 'cars'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
     d.debts.forEach(function (x) { if (!Array.isArray(x.promos)) x.promos = []; });
     if (!d.catchup || typeof d.catchup !== 'object') d.catchup = {};
+    if (!d.payOver || typeof d.payOver !== 'object') d.payOver = {};
     if (typeof d.paid !== 'object') d.paid = {};
     if (!d.cushion || typeof d.cushion !== 'object') d.cushion = b.cushion;
     return d;
@@ -51,6 +52,9 @@
   function m$(n) { return money(n, Math.round(n) !== n); }
 
   /* paydays for one income between from..to (inclusive) */
+  /* one paycheck can be different (overtime, short check) without changing the usual amount */
+  function payAmt(inc, s, amt) { var o = D.payOver[inc.id + '|' + s]; return { date: s, amount: o !== undefined && o !== '' ? num(o) : amt, usual: amt, changed: o !== undefined && o !== '', inc: inc }; }
+  var payEdit = '';
   function paydays(inc, from, to) {
     var out = [], amt = num(inc.amount);
     if (!amt) return out;
@@ -58,12 +62,12 @@
       if (!inc.anchor) return out;
       var stepD = inc.freq === 'weekly' ? 7 : 14, a = P(inc.anchor), f = P(from);
       var k = Math.floor((f - a) / 864e5 / stepD) - 1, d = new Date(a); d.setDate(a.getDate() + k * stepD);
-      for (var i = 0; i < 400; i++) { var s = S(d); if (s > to) break; if (s >= from) out.push({ date: s, amount: amt, inc: inc }); d.setDate(d.getDate() + stepD); }
+      for (var i = 0; i < 400; i++) { var s = S(d); if (s > to) break; if (s >= from) out.push(payAmt(inc, s, amt)); d.setDate(d.getDate() + stepD); }
     } else {
       var days = inc.freq === 'semimonthly' ? [inc.day1 || 1, inc.day2 || 15] : [inc.day1 || 1];
       var y = P(from).getFullYear(), m = P(from).getMonth();
       for (var j = 0; j < 30; j++) {
-        days.forEach(function (dd) { var s = S(new Date(y, m, Math.min(dd, dim(y, m)))); if (s >= from && s <= to) out.push({ date: s, amount: amt, inc: inc }); });
+        days.forEach(function (dd) { var s = S(new Date(y, m, Math.min(dd, dim(y, m)))); if (s >= from && s <= to) out.push(payAmt(inc, s, amt)); });
         m++; if (m > 11) { m = 0; y++; } if (S(new Date(y, m, 1)) > to) break;
       }
     }
@@ -352,9 +356,11 @@
       var p = pays[k], until = add(pays[k + 1].date, -1), list = dues(p.date, until), gasShare = gasM ? Math.round(gasM * ((P(until) - P(p.date)) / 864e5 + 1) / (365 / 12)) : 0, sum = list.reduce(function (a, o) { return a + o.amount; }, 0) + gasShare;
       var sides = D.side.filter(function (x) { return x.date >= p.date && x.date <= until && num(x.amount); }), sideNet = sides.reduce(function (a, x) { return a + num(x.amount) * (1 - rateOf(x) / 100); }, 0);
       h += '<div class="mny-pay"><div class="mny-pay-h"><b>' + (p.none ? 'Now' : '💵 ' + nice(p.date)) + '</b>' +
-        (p.none ? '' : '<span>' + p.items.map(function (x) { return esc(x.inc.who || 'Paycheck'); }).join(' + ') + ' · ' + money(p.amount) + '</span>') +
+        (p.none ? '' : '<span>' + p.items.map(function (x) { var key = x.inc.id + '|' + p.date; return (API.editable ? '<button type="button" class="mny-payamt' + (x.changed ? ' changed' : '') + '" data-payedit="' + key + '" title="Change this one paycheck">' : '') + esc(x.inc.who || 'Paycheck') + ' · ' + money(x.amount) + (x.changed ? ' <em>(usually ' + money(x.usual) + ')</em>' : '') + (API.editable ? ' ✎</button>' : ''); }).join(' + ') + '</span>') +
         '<span class="grow"></span><span class="mny-sm">covers until ' + short(until) + '</span></div>' +
-        sides.map(function (x) { return '<div class="mny-due incoming"><span class="mny-ck in">+</span><span class="nm">' + esc(srcName(x)) + '</span><span class="dt">' + short(x.date) + ' · after tax slice</span><b class="pos">+' + m$(Math.round(num(x.amount) * (1 - num(D.taxRate) / 100) * 100) / 100) + '</b></div>'; }).join('') +
+        (p.none ? '' : p.items.filter(function (x) { return payEdit === x.inc.id + '|' + p.date; }).map(function (x) { var key = x.inc.id + '|' + p.date;
+          return '<div class="mny-payedit"><span class="mny-sm">This paycheck only (' + nice(p.date) + '):</span><span class="mny-cur"><input id="mny-payov" inputmode="decimal" value="' + esc(String(x.amount)) + '"></span><button type="button" class="btn" data-paysave="' + key + '">Save</button>' + (x.changed ? '<button type="button" class="btn ghost" data-payreset="' + key + '">Back to usual (' + money(x.usual) + ')</button>' : '') + '<button type="button" class="link-btn sm" data-paycancel="1">Cancel</button></div>'; }).join('')) +
+        sides.map(function (x) { return '<div class="mny-due incoming"><span class="mny-ck in">+</span><span class="nm">' + esc(srcName(x)) + '</span><span class="dt">' + short(x.date) + ' · after tax slice</span><b class="pos">+' + m$(Math.round(num(x.amount) * (1 - rateOf(x) / 100) * 100) / 100) + '</b></div>'; }).join('') +
         (list.length ? list.map(dueRow).join('') : '<div class="mny-empty">Nothing due in this stretch.</div>') +
         (gasShare ? '<div class="mny-due gasrow"><span class="mny-ck in">⛽</span><span class="nm">Gas (estimate)</span><span class="dt">for these days</span><b>' + money(gasShare) + '</b></div>' : '') +
         (p.none && !sides.length ? '' : '<div class="mny-left">Left from this stretch: <b class="' + (p.amount + sideNet - sum < 0 ? 'neg' : 'pos') + '">' + money(p.amount + sideNet - sum) + '</b></div>') + '</div>';
@@ -519,7 +525,7 @@
       '<div class="mny-row"><label class="mny-sm">Goal <span class="mny-cur"><input data-k="' + k + '.target" data-id="' + id + '" inputmode="decimal" value="' + esc(target || '') + '"' + RO() + '></span></label>' +
         '<label class="mny-sm">Each month <span class="mny-cur"><input data-k="' + k + '.monthly" data-id="' + id + '" inputmode="decimal" placeholder="0" value="' + esc(monthly || '') + '"' + RO() + '></span></label></div>' +
       (API.editable ? '<div class="mny-row"><span class="mny-cur"><input class="mny-gadd" data-for="' + id + '" inputmode="decimal" placeholder="Amount"></span><button type="button" class="btn" data-gadd="' + id + '" data-dir="1">Add</button><button type="button" class="btn ghost" data-gadd="' + id + '" data-dir="-1">Took out</button></div>' : '') +
-      '</div>';
+      logHtml(id, isCushion ? D.cushion : g) + '</div>';
   }
   /* big events (e.g. a wedding): a date, a list of costs, and money set aside for it */
   function monthsUntil(date) { if (!date) return 0; var a = P(today()), b = P(date); return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth())); }
@@ -544,7 +550,7 @@
           (API.editable ? '<button type="button" class="mny-del" data-delitem="' + key + '" aria-label="Remove">✕</button>' : '') + '</div>';
       }).join('') : '<div class="mny-empty">Add what it’ll cost: venue, food, outfits, travel… Rough guesses are fine.</div>') +
       (API.editable ? '<button type="button" class="mny-add" data-additem="' + ev.id + '">+ Add a cost</button>' : '') + '</div>' +
-      (API.editable ? '<div class="mny-row" style="margin-top:12px"><span class="mny-sm">Money set aside for it:</span><span class="mny-cur"><input class="mny-gadd" data-for="ev:' + ev.id + '" inputmode="decimal" placeholder="Amount"></span><button type="button" class="btn" data-gadd="ev:' + ev.id + '" data-dir="1">Add</button><button type="button" class="btn ghost" data-gadd="ev:' + ev.id + '" data-dir="-1">Took out</button></div>' : '') +
+      (API.editable ? '<div class="mny-row" style="margin-top:12px"><span class="mny-sm">Money set aside for it:</span><span class="mny-cur"><input class="mny-gadd" data-for="ev:' + ev.id + '" inputmode="decimal" placeholder="Amount"></span><button type="button" class="btn" data-gadd="ev:' + ev.id + '" data-dir="1">Add</button><button type="button" class="btn ghost" data-gadd="ev:' + ev.id + '" data-dir="-1">Took out</button></div>' : '') + logHtml('ev:' + ev.id, ev) +
       '</div>';
   }
   function savingsView() {
@@ -581,6 +587,12 @@
       });
     }
     return true;
+  }
+  function logOwner(gid) { if (gid === 'cushion') return D.cushion; if (gid.indexOf('ev:') === 0) return findIn('events', gid.slice(3)); return findIn('goals', gid); }
+  function logHtml(gid, o) {
+    var lg = (o && o.log) || []; if (!lg.length) return '';
+    var rows = lg.map(function (x, ix) { return { x: x, ix: ix }; }).slice(-5).reverse();
+    return '<div class="mny-glog"><span class="mny-sm">Recent:</span>' + rows.map(function (r) { return '<span class="mny-glogi ' + (r.x.a >= 0 ? 'pos' : 'neg') + '">' + (r.x.a >= 0 ? '+' : '−') + money(Math.abs(r.x.a)) + ' <em>' + short(r.x.d) + '</em>' + (API.editable ? '<button type="button" data-glogdel="' + gid + '#' + r.ix + '" title="Remove this entry (undo it)" aria-label="Remove">✕</button>' : '') + '</span>'; }).join('') + '</div>';
   }
   function flash(el) { el.classList.remove('mny-flash'); void el.offsetWidth; el.classList.add('mny-flash'); setTimeout(function () { el.classList.remove('mny-flash'); }, 1800); }
   function togglePaid(key) { if (!API.editable) return; if (D.paid[key]) delete D.paid[key]; else D.paid[key] = today(); save(); draw(); }
@@ -676,12 +688,19 @@
     }
     if ((t = e.target.closest('[data-paid]'))) { togglePaid(t.getAttribute('data-paid')); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
+    if ((t = e.target.closest('[data-payedit]'))) { var pk = t.getAttribute('data-payedit'); payEdit = payEdit === pk ? '' : pk; draw(); var pi = root.querySelector('#mny-payov'); if (pi) { pi.focus(); pi.select(); } return; }
+    if ((t = e.target.closest('[data-paycancel]'))) { payEdit = ''; draw(); return; }
+    if ((t = e.target.closest('[data-paysave]'))) { var pv = root.querySelector('#mny-payov'), pk2 = t.getAttribute('data-paysave'); if (!pv || String(pv.value).trim() === '') return; D.payOver[pk2] = String(num(pv.value)); payEdit = ''; save(); draw(); API.toast('Changed just this paycheck'); return; }
+    if ((t = e.target.closest('[data-payreset]'))) { delete D.payOver[t.getAttribute('data-payreset')]; payEdit = ''; save(); draw(); return; }
+    if ((t = e.target.closest('[data-glogdel]'))) {
+      var lp = t.getAttribute('data-glogdel').split('#'), lo = logOwner(lp[0]); if (!lo) return; var lg = lo.log || [], li = +lp[1], le = lg[li]; if (!le) return;
+      lo.saved = Math.max(0, num(lo.saved) - num(le.a)); lg.splice(li, 1); save(); draw(); API.toast('Removed that entry'); return;
+    }
     if ((t = e.target.closest('[data-gadd]'))) {
       var gid = t.getAttribute('data-gadd'), gi = root.querySelector('.mny-gadd[data-for="' + gid + '"]'), ga = num(gi && gi.value) * (+t.getAttribute('data-dir'));
       if (!ga) { gi && gi.focus(); return; }
-      if (gid === 'cushion') D.cushion.saved = Math.max(0, num(D.cushion.saved) + ga);
-      else if (gid.indexOf('ev:') === 0) { var evg = findIn('events', gid.slice(3)); if (!evg) return; evg.saved = Math.max(0, num(evg.saved) + ga); }
-      else { var g = findIn('goals', gid); if (!g) return; g.saved = Math.max(0, num(g.saved) + ga); }
+      var go = logOwner(gid); if (!go) return; var before = num(go.saved); go.saved = Math.max(0, before + ga);
+      go.log = (go.log || []).concat({ d: today(), a: Math.round((go.saved - before) * 100) / 100 }).slice(-60);
       save(); draw(); API.toast(ga > 0 ? 'Added ' + money(ga) + ' 🎉' : 'Took out ' + money(-ga)); return;
     }
     if ((t = e.target.closest('[data-cushion]'))) {
@@ -755,6 +774,9 @@
     '.mny-order{margin-top:12px;display:flex;flex-direction:column;gap:6px}.mny-order>div{display:flex;align-items:center;gap:8px;font-size:14px}.mny-order .mny-ordh{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:11px}' +
     '.mny-order>div.now .n{background:#22c55e}.mny-order>div.now{color:var(--muted)}' +
     '.mny .mny-link{color:var(--text);font-weight:700;text-decoration:none;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);white-space:nowrap}.mny .mny-link:hover{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}' +
+    '.mny-payamt{all:unset;cursor:pointer;border-bottom:1px dashed var(--line)}.mny-payamt:hover{color:var(--accent)}.mny-payamt.changed{color:var(--accent);font-weight:600}.mny-payamt em{font-style:normal;color:var(--muted);font-weight:400}' +
+    '.mny-payedit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px;padding:8px 10px;border-radius:9px;background:var(--surface-2)}' +
+    '.mny-glog{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.mny-glogi{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;padding:2px 4px 2px 9px;border-radius:999px;background:var(--surface-2)}.mny-glogi.pos{color:#15803d}.mny-glogi.neg{color:var(--red)}.mny-glogi em{font-style:normal;font-weight:500;color:var(--muted)}.mny-glogi button{border:0;background:none;color:var(--faint);cursor:pointer;font-size:11px;padding:0 4px}' +
     '.mny-ratein{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.mny-ratein input{width:46px;text-align:right}' +
     '.mny-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mny-two>div{padding:10px 12px;border-radius:10px;background:var(--surface-2)}@media (max-width:640px){.mny-two{grid-template-columns:1fr}}' +
     '.mny-cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.mny-cmpc{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font:inherit;font-size:13px;color:var(--text);cursor:pointer}.mny-cmpc.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}.mny-cmpc b{font-weight:700}.mny-cmpn{margin:6px 0 0}' +
