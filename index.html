@@ -143,6 +143,31 @@
 :root[data-theme=holiday] .side::after{content:'';position:sticky;bottom:0;align-self:flex-end;flex:none;width:56px;height:46px;margin-top:auto;margin-right:-4px;opacity:.45;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='62' viewBox='0 0 76 62'%3E%3Cg fill='%238a5a36'%3E%3Cellipse cx='30' cy='37' rx='18' ry='9'/%3E%3Crect x='15' y='41' width='3.5' height='17' rx='1.6'/%3E%3Crect x='22' y='43' width='3.5' height='15' rx='1.6'/%3E%3Crect x='36' y='43' width='3.5' height='15' rx='1.6'/%3E%3Crect x='43' y='41' width='3.5' height='17' rx='1.6'/%3E%3Cpath d='M42 33 L50 18 L56 21 L49 36 Z'/%3E%3Cellipse cx='56' cy='18' rx='7.5' ry='5'/%3E%3Ccircle cx='12' cy='34' r='3'/%3E%3C/g%3E%3Cpath d='M53 13 L49 3 M51 8 L45 6 M58 13 L62 3 M61 8 L67 6' stroke='%238a5a36' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='59' cy='16.5' r='1' fill='%232a1a10'/%3E%3C/svg%3E") no-repeat center/contain;pointer-events:none}
 :root[data-theme=holiday] .top{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M7 1v12M1.8 4l10.4 6M1.8 10l10.4-6' stroke='%23cfe3f3' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 120px top 14px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M7 1v12M1.8 4l10.4 6M1.8 10l10.4-6' stroke='%23cfe3f3' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 220px top 40px;background-size:12px,9px}
 :root[data-theme=holiday] h1,:root[data-theme=holiday] .brand-title{letter-spacing:.2px}
+/* the script font reads small: give it more size and a little more weight */
+:root[data-theme=holiday] .top h1{font-size:31px}
+:root[data-theme=holiday] .hero-date{font-size:41px}
+:root[data-theme=holiday] .brand-title{font-size:1.18em}
+:root[data-theme=holiday] .hello h2,:root[data-theme=holiday] .dlg-h h2{font-size:1.25em}
+:root[data-theme=holiday] .side-card h3,:root[data-theme=holiday] .mp-card h3,:root[data-theme=holiday] .web-name,:root[data-theme=holiday] .rv-hero b,:root[data-theme=holiday] .empty b,:root[data-theme=holiday] .empty-map b{font-size:1.2em;font-weight:700}
+:root[data-theme=holiday] .cal-title .ct-main,:root[data-theme=holiday] .cal-title .ct-year{font-family:var(--font-head);font-size:42px}
+/* holiday motion: twinkling garland, snow, sparkles (pause any time) */
+:root[data-theme=holiday] .main{position:relative}
+.hx-lights{position:absolute;left:0;right:0;top:0;height:26px;pointer-events:none;overflow:hidden;z-index:1;display:none}
+:root[data-theme=holiday] .hx-lights{display:block}
+.hx-lights i{position:absolute;inset:0;background-repeat:repeat-x;background-size:120px 26px;opacity:0}
+.hx-lights i.a{background-image:radial-gradient(circle at 30px 17px,rgba(255,90,100,.95) 0 3px,rgba(255,90,100,.45) 4px,transparent 10px)}
+.hx-lights i.b{background-image:radial-gradient(circle at 60px 7px,rgba(255,215,110,.95) 0 2px,rgba(255,215,110,.5) 3px,transparent 9px)}
+.hx-lights i.c{background-image:radial-gradient(circle at 105px 3px,rgba(255,90,100,.95) 0 2.5px,rgba(255,90,100,.45) 3.5px,transparent 9px)}
+html.hx-on .hx-lights i{animation:hxTw 3.2s ease-in-out infinite}
+html.hx-on .hx-lights i.b{animation-delay:1.1s;animation-duration:2.7s}
+html.hx-on .hx-lights i.c{animation-delay:2s;animation-duration:3.6s}
+@keyframes hxTw{0%,100%{opacity:0}50%{opacity:1}}
+#hx-snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:40;display:none}
+html.hx-on #hx-snow{display:block}
+#hx-btn{position:fixed;top:8px;right:10px;z-index:45;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--accent);font-size:12px;line-height:28px;text-align:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.08);display:none;padding:0}
+:root[data-theme=holiday] #hx-btn{display:block}
+#hx-btn:hover{background:var(--surface)}
+@media print{#hx-snow,#hx-btn,.hx-lights{display:none!important}}
 .th-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:8px}
 .th-opt{display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:8px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;font-size:12.5px;font-weight:600}
 .th-opt:hover{border-color:var(--line-2)}
@@ -4099,6 +4124,48 @@ var justSaved=store.get('pm-justsaved');store.del('pm-justsaved');
     });
   });
 })();
+})();
+
+/* ---------- Holiday motion: snow, cursor sparkles, twinkling lights. Pause/play button top-right. ---------- */
+(function(){
+  var KEY='pm-hxpaused',cv,cx,flakes=[],sparks=[],raf=0,lastMove=0,W=0,H=0,dpr=1;
+  function paused(){try{var v=localStorage.getItem(KEY);if(v!==null)return v==='1';}catch(_){}return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);}
+  function setPaused(p){try{localStorage.setItem(KEY,p?'1':'0');}catch(_){}sync();}
+  function isHoliday(){return document.documentElement.getAttribute('data-theme')==='holiday';}
+  function ensure(){
+    if(!document.getElementById('hx-btn')){var b=document.createElement('button');b.id='hx-btn';b.type='button';b.addEventListener('click',function(){setPaused(!paused());});document.body.appendChild(b);}
+    if(!cv){cv=document.createElement('canvas');cv.id='hx-snow';cv.setAttribute('aria-hidden','true');document.body.appendChild(cv);cx=cv.getContext('2d');}
+    var m=document.querySelector('.main');if(m&&!m.querySelector(':scope > .hx-lights')){var l=document.createElement('div');l.className='hx-lights';l.setAttribute('aria-hidden','true');l.innerHTML='<i class="a"></i><i class="b"></i><i class="c"></i>';m.insertBefore(l,m.firstChild);}
+  }
+  function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var want=Math.round(Math.min(70,Math.max(25,W*H/26000)));while(flakes.length<want)flakes.push(newFlake(true));flakes.length=want;}
+  function newFlake(any){return {x:Math.random()*W,y:any?Math.random()*H:-6,r:.8+Math.random()*1.8,s:.25+Math.random()*.55,w:Math.random()*Math.PI*2,ws:.004+Math.random()*.01,o:.35+Math.random()*.45};}
+  function dark(){var m=document.documentElement.getAttribute('data-mode');return m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);}
+  function frame(){
+    raf=requestAnimationFrame(frame);cx.clearRect(0,0,W,H);var snowC=dark()?'255,255,255':'160,195,225';
+    for(var i=0;i<flakes.length;i++){var f=flakes[i];f.w+=f.ws;f.y+=f.s;f.x+=Math.sin(f.w)*.35;if(f.y>H+6||f.x<-10||f.x>W+10)flakes[i]=newFlake(false);
+      cx.beginPath();cx.fillStyle='rgba('+snowC+','+f.o+')';cx.arc(f.x,f.y,f.r,0,6.283);cx.fill();}
+    for(var j=sparks.length-1;j>=0;j--){var k=sparks[j];k.t-=1;if(k.t<=0){sparks.splice(j,1);continue;}var a=k.t/k.T;k.y+=k.vy;k.x+=k.vx;
+      cx.save();cx.translate(k.x,k.y);cx.rotate(k.rot);cx.fillStyle='rgba('+k.c+','+a+')';var s=k.r*(.6+.4*a);
+      cx.beginPath();for(var p=0;p<4;p++){cx.lineTo(0,-s);cx.rotate(Math.PI/4);cx.lineTo(0,-s*.35);cx.rotate(Math.PI/4);}cx.closePath();cx.fill();cx.restore();}
+  }
+  function onMove(e){if(!document.documentElement.classList.contains('hx-on'))return;var n=Date.now();if(n-lastMove<45)return;lastMove=n;
+    var C=['232,184,74','212,47,58','255,255,255','63,174,106'];if(sparks.length>24)return;
+    sparks.push({x:e.clientX+(Math.random()*10-5),y:e.clientY+(Math.random()*10-5),vx:(Math.random()-.5)*.4,vy:.25+Math.random()*.4,r:3+Math.random()*3,rot:Math.random()*3,c:C[(Math.random()*C.length)|0],t:38,T:38});}
+  function sync(){
+    ensure();var on=isHoliday()&&!paused()&&!document.hidden,b=document.getElementById('hx-btn');
+    document.documentElement.classList.toggle('hx-on',on);
+    if(b){b.textContent=paused()?'▶':'❚❚';b.title=paused()?'Play the holiday snow & lights':'Pause the holiday snow & lights';b.setAttribute('aria-label',b.title);}
+    if(on&&!raf){size();raf=requestAnimationFrame(frame);}
+    if(!on&&raf){cancelAnimationFrame(raf);raf=0;if(cx)cx.clearRect(0,0,W,H);sparks=[];}
+  }
+  addEventListener('resize',function(){if(raf)size();});
+  addEventListener('mousemove',onMove,{passive:true});
+  document.addEventListener('visibilitychange',sync);
+  new MutationObserver(function(){sync();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-mode']});
+  /* the main area is rebuilt on each render: put the lights back when that happens */
+  new MutationObserver(function(){var m=document.querySelector('.main');if(m&&isHoliday()&&!m.querySelector(':scope > .hx-lights'))ensure();}).observe(document.body,{childList:true,subtree:false});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync);else setTimeout(sync,0);
 })();
 </script>
 </body>
