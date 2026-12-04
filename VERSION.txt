@@ -79,3 +79,4 @@ Corner (private version)
 2026-12-04  Weekly review: stuck check grouped by question
 2026-12-04  Money: add more payouts in Still to move to savings
 2026-12-04  Money: earlier payouts listed right in option B
+2026-12-04  Money: tabs stay put while scrolling

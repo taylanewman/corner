@@ -775,6 +775,7 @@
     '.mny-p{margin:0 0 10px;color:var(--muted);font-size:13.5px;line-height:1.5}' +
     '.mny-step{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}' +
     '.mny-tabs{display:flex;gap:4px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:3px;align-self:flex-start;max-width:100%}' +
+    '.mny-tabs{position:sticky;top:-4px;z-index:6;box-shadow:0 0 0 6px var(--bg),0 6px 16px -6px rgba(0,0,0,.18)}' +
     '.mny-tabs button{padding:7px 13px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted)}' +
     '.mny-tabs button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}' +
     '.mny-rows{display:flex;flex-direction:column;gap:8px}' +
