@@ -71,3 +71,4 @@ Corner (private version)
 2026-12-04  Paycheck override + savings history
 2026-12-04  Debt payments
 2026-12-04  Holiday motion
+2026-12-04  Earlier income lines

@@ -151,12 +151,16 @@
   /* ---------------- taxes on side income ---------------- */
   /* each payout can have its own %, else its client's %, else the main % */
   function rateOf(x) { if (String(x.rate || '').trim() !== '') return num(x.rate); var s0 = D.sources.filter(function (q) { return q.id === x.src; })[0]; if (s0 && String(s0.rate || '').trim() !== '') return num(s0.rate); return num(D.taxRate); }
-  function catchupOf(yr) { var c = D.catchup[yr] || {}; return { earned: num(c.earned), saved: num(c.saved), rate: String(c.rate || '').trim() !== '' ? num(c.rate) : num(D.taxRate) }; }
+  /* income from before the app, as a list (each with its own %), plus what was already put aside */
+  function cuRec(yr) { var c = D.catchup[yr] = D.catchup[yr] || {}; if (!Array.isArray(c.items)) { c.items = []; if (num(c.earned)) c.items.push({ id: uid(), label: 'Earlier income', amount: c.earned, rate: c.rate || '' }); delete c.earned; delete c.rate; } return c; }
+  function cuRate(it) { return String(it.rate || '').trim() !== '' ? num(it.rate) : num(D.taxRate); }
+  function catchupOf(yr) { var c = D.catchup[yr] || {}, items = Array.isArray(c.items) ? c.items : (num(c.earned) ? [{ amount: c.earned, rate: c.rate }] : []);
+    return { earned: items.reduce(function (a, it) { return a + num(it.amount); }, 0), should: items.reduce(function (a, it) { return a + num(it.amount) * cuRate(it) / 100; }, 0), saved: num(c.saved), items: items }; }
   function taxYear(yr) {
     var rows = D.side.filter(function (x) { return (x.date || '').slice(0, 4) === String(yr); }), cu = catchupOf(yr);
     var earned = rows.reduce(function (a, x) { return a + num(x.amount); }, 0) + cu.earned;
-    var should = rows.reduce(function (a, x) { return a + num(x.amount) * rateOf(x) / 100; }, 0) + cu.earned * cu.rate / 100;
-    var moved = rows.reduce(function (a, x) { return a + (x.moved ? num(x.amount) * rateOf(x) / 100 : 0); }, 0) + Math.min(cu.saved, cu.earned * cu.rate / 100 || cu.saved);
+    var should = rows.reduce(function (a, x) { return a + num(x.amount) * rateOf(x) / 100; }, 0) + cu.should;
+    var moved = rows.reduce(function (a, x) { return a + (x.moved ? num(x.amount) * rateOf(x) / 100 : 0); }, 0) + Math.min(cu.saved, cu.should || cu.saved);
     return { rows: rows, earned: earned, should: should, moved: moved, cu: cu };
   }
 
@@ -508,11 +512,16 @@
       '<div class="mny-stats"><div><span>Earned</span><b>' + money(T.earned) + '</b></div><div><span>Should be set aside</span><b>' + money(T.should) + '</b></div><div><span>Moved to savings</span><b>' + money(T.moved) + '</b></div><div class="' + (T.should - T.moved > 0.5 ? 'todo' : 'ok') + '"><span>Still to move</span><b>' + money(Math.max(0, T.should - T.moved)) + '</b></div></div>' +
       '</div>' +
       '<div class="mny-card"><h3>Earlier this year, before you used the app</h3><p class="mny-p">Already got paid this year before you started here? Pick whichever is easier:</p>' +
-        '<div class="mny-two"><div><b>A. One total</b><p class="mny-sm">Add up what you earned before, and what you already put aside or paid in taxes.</p>' +
-          '<div class="mny-row"><label class="mny-sm">Earned before <span class="mny-cur"><input data-k="cu.earned" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).earned || '') + '"' + RO() + '></span></label></div>' +
-          '<div class="mny-row"><label class="mny-sm">Tax % on it <input class="mny-pct" data-k="cu.rate" data-id="' + yr + '" inputmode="decimal" placeholder="' + esc(rate) + '" value="' + esc((D.catchup[yr] || {}).rate || '') + '"' + RO() + '>%</label></div>' +
-          '<div class="mny-row"><label class="mny-sm">Already set aside or paid <span class="mny-cur"><input data-k="cu.saved" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).saved || '') + '"' + RO() + '></span></label></div>' +
-          (T.cu.earned ? '<p class="mny-sm">→ should have set aside <b>' + money(T.cu.earned * T.cu.rate / 100) + '</b>' + (T.cu.earned * T.cu.rate / 100 - T.cu.saved > 0.5 ? ', so <b>' + money(T.cu.earned * T.cu.rate / 100 - T.cu.saved) + '</b> still to move' : ' ✓ all covered') + '</p>' : '') + '</div>' +
+        '<div class="mny-two"><div><b>A. Totals</b><p class="mny-sm">Add a line for each client or stretch of time (or just one line for everything), then what you already put aside or paid.</p>' +
+          cuRec(yr).items.map(function (it) {
+            return '<div class="mny-row mny-curow"><input data-k="cui.label" data-id="' + yr + '|' + it.id + '" placeholder="e.g. Client A, or Jan–Mar" value="' + esc(it.label || '') + '"' + RO() + '>' +
+              '<span class="mny-cur"><input data-k="cui.amount" data-id="' + yr + '|' + it.id + '" inputmode="decimal" placeholder="Earned" value="' + esc(it.amount || '') + '"' + RO() + '></span>' +
+              '<label class="mny-sm mny-ratein">at <input data-k="cui.rate" data-id="' + yr + '|' + it.id + '" inputmode="decimal" placeholder="' + esc(rate) + '" value="' + esc(it.rate || '') + '"' + RO() + '>%</label>' +
+              (API.editable ? '<button type="button" class="mny-del" data-cudel="' + yr + '|' + it.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
+          }).join('') +
+          (API.editable ? '<button type="button" class="mny-add soft" data-cuadd="' + yr + '">+ Add ' + (cuRec(yr).items.length ? 'another' : 'earlier income') + '</button>' : '') +
+          '<div class="mny-row" style="margin-top:8px"><label class="mny-sm">Already set aside or paid in taxes <span class="mny-cur"><input data-k="cu.saved" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).saved || '') + '"' + RO() + '></span></label></div>' +
+          (T.cu.earned ? '<p class="mny-sm">Earned ' + money(T.cu.earned) + ' → should have set aside <b>' + money(T.cu.should) + '</b>' + (T.cu.should - T.cu.saved > 0.5 ? ', so <b>' + money(T.cu.should - T.cu.saved) + '</b> still to move' : ' ✓ all covered') + '</p>' : '') + '</div>' +
         '<div><b>B. One by one</b><p class="mny-sm">Log each earlier payout with its real date. Good if different clients need different %.</p>' + (API.editable ? '<button type="button" class="mny-add" data-addrow="side" data-past="1">+ Log an earlier payout</button>' : '') + '</div></div></div>' +
       '<div class="mny-card"><h3>Still to move to savings</h3><p class="mny-p">Payouts whose tax slice hasn’t gone into savings yet. Tick each one once you’ve moved it. Log new payouts on the <a href="#" class="mny-link" data-tab="income">Income</a> page.</p>' + payoutRows(rows, { noAdd: true, empty: 'All caught up. 🎉' }) + '</div>' +
       '<div class="mny-card mny-info"><h3>Good to know</h3><ul>' +
@@ -652,7 +661,8 @@
     else if (k.indexOf('ev.') === 0) { var ev0 = findIn('events', id); if (!ev0) return; ev0[k.slice(3)] = v; }
     else if (k.indexOf('dp.') === 0) { var dpi = id.split('|'), dd = findIn('debts', dpi[0]); if (!dd) return; var pq = (dd.promos || []).filter(function (x) { return x.id === dpi[1]; })[0]; if (!pq) return; pq[k.slice(3)] = v; }
     else if (k === 'gasPrice') D.gasPrice = v;
-    else if (k.indexOf('cu.') === 0) { D.catchup[id] = D.catchup[id] || {}; D.catchup[id][k.slice(3)] = v; }
+    else if (k.indexOf('cui.') === 0) { var cp = id.split('|'), ci = cuRec(cp[0]).items.filter(function (x) { return x.id === cp[1]; })[0]; if (!ci) return; ci[k.slice(4)] = v; }
+    else if (k.indexOf('cu.') === 0) { cuRec(id)[k.slice(3)] = v; }
     else if (k.indexOf('evi.') === 0) { var ids = id.split('|'), ev1 = findIn('events', ids[0]); if (!ev1) return; var it0 = (ev1.items || []).filter(function (x) { return x.id === ids[1]; })[0]; if (!it0) return; it0[k.slice(4)] = v; }
     else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; item[parts[1]] = v; if (k === 'debt.balance') { item.balAt = today(); if (num(v) > 0) item.paidOff = ''; } }
     save();
@@ -723,6 +733,8 @@
     if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
     if ((t = e.target.closest('[data-unpay]'))) { var up = t.getAttribute('data-unpay').split('|'), upd = findIn('debts', up[0]); if (!upd) return; unpayDebt(upd, up[1]); save(); draw(); API.toast('Undid that payment'); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
+    if ((t = e.target.closest('[data-cuadd]'))) { var cy = t.getAttribute('data-cuadd'), nci = { id: uid(), label: '', amount: '', rate: '' }; cuRec(cy).items.push(nci); save(); draw(); var cf = root.querySelector('[data-id="' + cy + '|' + nci.id + '"]'); if (cf) cf.focus(); return; }
+    if ((t = e.target.closest('[data-cudel]'))) { var cd = t.getAttribute('data-cudel').split('|'), cr = cuRec(cd[0]); cr.items = cr.items.filter(function (x) { return x.id !== cd[1]; }); save(); draw(); return; }
     if ((t = e.target.closest('[data-payedit]'))) { var pk = t.getAttribute('data-payedit'); payEdit = payEdit === pk ? '' : pk; draw(); var pi = root.querySelector('#mny-payov'); if (pi) { pi.focus(); pi.select(); } return; }
     if ((t = e.target.closest('[data-paycancel]'))) { payEdit = ''; draw(); return; }
     if ((t = e.target.closest('[data-paysave]'))) { var pv = root.querySelector('#mny-payov'), pk2 = t.getAttribute('data-paysave'); if (!pv || String(pv.value).trim() === '') return; D.payOver[pk2] = String(num(pv.value)); payEdit = ''; save(); draw(); API.toast('Changed just this paycheck'); return; }
@@ -813,6 +825,7 @@
     '.mny-lower{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 6px 30px;padding:7px 10px;border-radius:9px;background:var(--surface-2);font-size:13px}' +
     '.mny-wins .mny-wonrow{padding:3px 0;font-size:14px}.mny-check{background:color-mix(in srgb,#f59e0b 10%,var(--surface));font-size:13.5px;line-height:1.7}' +
     '.mny .mny-link{font:inherit;cursor:pointer}' +
+    '.mny-curow input:first-child{flex:1;min-width:120px}' +
     '.mny-payamt{all:unset;cursor:pointer;border-bottom:1px dashed var(--line)}.mny-payamt:hover{color:var(--accent)}.mny-payamt.changed{color:var(--accent);font-weight:600}.mny-payamt em{font-style:normal;color:var(--muted);font-weight:400}' +
     '.mny-payedit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px;padding:8px 10px;border-radius:9px;background:var(--surface-2)}' +
     '.mny-glog{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.mny-glogi{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;padding:2px 4px 2px 9px;border-radius:999px;background:var(--surface-2)}.mny-glogi.pos{color:#15803d}.mny-glogi.neg{color:var(--red)}.mny-glogi em{font-style:normal;font-weight:500;color:var(--muted)}.mny-glogi button{border:0;background:none;color:var(--faint);cursor:pointer;font-size:11px;padding:0 4px}' +
