@@ -14,13 +14,14 @@
 
   function blank() {
     return { v: 1, setupDone: false, incomes: [], sources: [], side: [], goals: [], events: [], taxRate: 25, bills: [], debts: [], paid: {},
-      style: 'snowball', extra: 0, cushion: { goal: 500, saved: 0 }, showOnToday: true, cars: [], gasPrice: '' };
+      style: 'snowball', extra: 0, cushion: { goal: 500, saved: 0 }, showOnToday: true, cars: [], gasPrice: '', catchup: {} };
   }
   function norm(d) {
     var b = blank(); d = d && typeof d === 'object' ? d : {};
     Object.keys(b).forEach(function (k) { if (d[k] === undefined || d[k] === null) d[k] = b[k]; });
     ['incomes', 'sources', 'side', 'goals', 'events', 'bills', 'debts', 'cars'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
     d.debts.forEach(function (x) { if (!Array.isArray(x.promos)) x.promos = []; });
+    if (!d.catchup || typeof d.catchup !== 'object') d.catchup = {};
     if (typeof d.paid !== 'object') d.paid = {};
     if (!d.cushion || typeof d.cushion !== 'object') d.cushion = b.cushion;
     return d;
@@ -144,12 +145,15 @@
   function spanWords(n) { var y = Math.floor(n / 12), m = n % 12; return (y ? y + ' yr' + (y > 1 ? 's' : '') : '') + (y && m ? ' ' : '') + (m ? m + ' mo' : '') || 'this month'; }
 
   /* ---------------- taxes on side income ---------------- */
+  /* each payout can have its own %, else its client's %, else the main % */
+  function rateOf(x) { if (String(x.rate || '').trim() !== '') return num(x.rate); var s0 = D.sources.filter(function (q) { return q.id === x.src; })[0]; if (s0 && String(s0.rate || '').trim() !== '') return num(s0.rate); return num(D.taxRate); }
+  function catchupOf(yr) { var c = D.catchup[yr] || {}; return { earned: num(c.earned), saved: num(c.saved), rate: String(c.rate || '').trim() !== '' ? num(c.rate) : num(D.taxRate) }; }
   function taxYear(yr) {
-    var rows = D.side.filter(function (x) { return (x.date || '').slice(0, 4) === String(yr); });
-    var earned = rows.reduce(function (a, x) { return a + num(x.amount); }, 0), rate = num(D.taxRate) / 100;
-    var should = rows.reduce(function (a, x) { return a + num(x.amount) * rate; }, 0);
-    var moved = rows.reduce(function (a, x) { return a + (x.moved ? num(x.amount) * rate : 0); }, 0);
-    return { rows: rows, earned: earned, should: should, moved: moved };
+    var rows = D.side.filter(function (x) { return (x.date || '').slice(0, 4) === String(yr); }), cu = catchupOf(yr);
+    var earned = rows.reduce(function (a, x) { return a + num(x.amount); }, 0) + cu.earned;
+    var should = rows.reduce(function (a, x) { return a + num(x.amount) * rateOf(x) / 100; }, 0) + cu.earned * cu.rate / 100;
+    var moved = rows.reduce(function (a, x) { return a + (x.moved ? num(x.amount) * rateOf(x) / 100 : 0); }, 0) + Math.min(cu.saved, cu.earned * cu.rate / 100 || cu.saved);
+    return { rows: rows, earned: earned, should: should, moved: moved, cu: cu };
   }
 
   /* ---------------- this month ---------------- */
@@ -299,7 +303,7 @@
     if (s.left > 0 && focus) ideas.push('Pay extra on <b>' + esc(focus.name || 'your focus debt') + '</b> (your focus debt)');
     var t = today(), nexts = dues(add(t, -5), add(t, 31)).filter(needsTick).slice(0, 4);
     return '<div class="mny-card"><h3>' + esc(monthName(s.y, s.m)) + '</h3>' +
-      (s.payIn + s.sideIn === 0 ? '<p class="mny-p">Add your paychecks in <a href="#" data-tab="bills">Bills &amp; paydays</a> to see your month.</p>' : '') +
+      (s.payIn + s.sideIn === 0 ? '<p class="mny-p">Add your paychecks in <a href="#" class="mny-link" data-tab="bills">Bills &amp; paydays</a> to see your month.</p>' : '') +
       '<div class="mny-sum">' +
         '<div><span>You’ll get</span><b>' + money(s.payIn + s.sideIn) + '</b></div>' +
         (s.sideIn ? '<div class="sub"><span>· incl. side income</span><b>' + money(s.sideIn) + '</b></div>' : '') +
@@ -346,7 +350,7 @@
     if (behind.length) h += '<div class="mny-pay late-box"><div class="mny-pay-h"><b>⏰ Not ticked off yet</b><span>from before this paycheck</span></div>' + behind.map(dueRow).join('') + '</div>';
     for (var k = 0; k < pays.length - 1; k++) {
       var p = pays[k], until = add(pays[k + 1].date, -1), list = dues(p.date, until), gasShare = gasM ? Math.round(gasM * ((P(until) - P(p.date)) / 864e5 + 1) / (365 / 12)) : 0, sum = list.reduce(function (a, o) { return a + o.amount; }, 0) + gasShare;
-      var sides = D.side.filter(function (x) { return x.date >= p.date && x.date <= until && num(x.amount); }), sideNet = sides.reduce(function (a, x) { return a + num(x.amount) * (1 - num(D.taxRate) / 100); }, 0);
+      var sides = D.side.filter(function (x) { return x.date >= p.date && x.date <= until && num(x.amount); }), sideNet = sides.reduce(function (a, x) { return a + num(x.amount) * (1 - rateOf(x) / 100); }, 0);
       h += '<div class="mny-pay"><div class="mny-pay-h"><b>' + (p.none ? 'Now' : '💵 ' + nice(p.date)) + '</b>' +
         (p.none ? '' : '<span>' + p.items.map(function (x) { return esc(x.inc.who || 'Paycheck'); }).join(' + ') + ' · ' + money(p.amount) + '</span>') +
         '<span class="grow"></span><span class="mny-sm">covers until ' + short(until) + '</span></div>' +
@@ -440,13 +444,13 @@
 
   function srcName(x) { var s0 = D.sources.filter(function (q) { return q.id === x.src; })[0]; return s0 ? (s0.name || 'Unnamed') : (x.from || 'Side income'); }
   function payoutRows(list, opts) {
-    var rate = num(D.taxRate);
     return '<div class="mny-rows">' + (list.length ? list.map(function (x) {
-      var part = num(x.amount) * rate / 100;
+      var part = num(x.amount) * rateOf(x) / 100;
       return '<div class="mny-row payout">' + dsel('side.date', x.id, x.date || '', -2, 0) + '' +
         (D.sources.length ? '<select data-k="side.src" data-id="' + x.id + '"' + RO() + '>' + D.sources.map(function (q) { return '<option value="' + q.id + '"' + (x.src === q.id ? ' selected' : '') + '>' + esc(q.name || 'Unnamed') + '</option>'; }).join('') + '<option value=""' + (!x.src ? ' selected' : '') + '>Other…</option></select>' : '') +
         ((!D.sources.length || !x.src) ? '<input data-k="side.from" data-id="' + x.id + '" placeholder="From, e.g. client name" value="' + esc(x.from || '') + '"' + RO() + '>' : '') +
         '<span class="mny-cur"><input data-k="side.amount" data-id="' + x.id + '" inputmode="decimal" placeholder="Amount" value="' + esc(x.amount || '') + '"' + RO() + '></span>' +
+        '<label class="mny-sm mny-ratein" title="Tax % for this payout. Leave empty to use the usual %.">at <input data-k="side.rate" data-id="' + x.id + '" inputmode="decimal" placeholder="' + esc(String(rateOf(Object.assign({}, x, { rate: '' })))) + '" value="' + esc(x.rate || '') + '"' + RO() + '>%</label>' +
         '<span class="mny-sm">→ set aside <b>' + m$(Math.round(part * 100) / 100) + '</b></span>' +
         '<label class="mny-chk"><input type="checkbox" data-k="side.moved" data-id="' + x.id + '"' + (x.moved ? ' checked' : '') + RO() + '> Moved to savings</label>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="side" data-id="' + x.id + '" aria-label="Remove">✕</button>' : '') + '</div>';
@@ -469,7 +473,7 @@
       '<div class="mny-card"><h3>💵 Paychecks</h3><p class="mny-p">Regular pay that arrives on a schedule. Use take-home (after tax).</p>' + incomeRows() + '</div>' +
       '<div class="mny-card"><h3>🧾 Side &amp; contract income</h3><p class="mny-p">Pay that arrives at random times and has <b>no tax taken out</b>. Log each payout when it lands, and the app shows the slice (' + esc(num(D.taxRate)) + '%) to move to savings for taxes. ' + i('taxrate') + '</p>' +
         '<div class="mny-lbl" style="margin:4px 0 6px">Where it comes from</div><div class="mny-chips">' +
-        D.sources.map(function (q) { return '<span class="mny-chip"><input data-k="src.name" data-id="' + q.id + '" placeholder="Client name" value="' + esc(q.name || '') + '"' + RO() + '>' + (bySrc[q.name || 'Unnamed'] ? '<em>' + money(bySrc[q.name || 'Unnamed']) + ' this year</em>' : '') + (API.editable ? '<button type="button" class="mny-del" data-del="sources" data-id="' + q.id + '" aria-label="Remove">✕</button>' : '') + '</span>'; }).join('') +
+        D.sources.map(function (q) { return '<span class="mny-chip"><input data-k="src.name" data-id="' + q.id + '" placeholder="Client name" value="' + esc(q.name || '') + '"' + RO() + '><label class="mny-ratein" title="Tax % for this client. Leave empty to use the usual %."><input data-k="src.rate" data-id="' + q.id + '" inputmode="decimal" placeholder="' + esc(String(num(D.taxRate))) + '" value="' + esc(q.rate || '') + '"' + RO() + '>%</label>' + (bySrc[q.name || 'Unnamed'] ? '<em>' + money(bySrc[q.name || 'Unnamed']) + ' this year</em>' : '') + (API.editable ? '<button type="button" class="mny-del" data-del="sources" data-id="' + q.id + '" aria-label="Remove">✕</button>' : '') + '</span>'; }).join('') +
         (API.editable ? '<button type="button" class="mny-add" data-addrow="sources">+ Add a source</button>' : '') + '</div>' +
         '<div class="mny-lbl" style="margin:14px 0 6px">Payouts</div>' + payoutRows(rows) + '</div>';
   }
@@ -480,13 +484,21 @@
     var rows = D.side.filter(function (x) { return !x.moved; }).sort(function (a, b) { return (b.date || '') < (a.date || '') ? -1 : 1; });
     return '<div class="mny-card"><h3>Taxes on side income · ' + yr + '</h3>' +
       '<p class="mny-p">Taxes aren’t taken out of contract pay, so it helps to move a slice into savings (like your HYSA) each time you’re paid, then pay the IRS from there.</p>' +
-      '<div class="mny-row"><span class="mny-lbl">Set aside</span><input class="mny-pct" data-k="taxRate" data-id="x" inputmode="decimal" value="' + esc(rate) + '"' + RO() + '><span>% of each payout</span>' + i('taxrate') + '</div>' +
+      '<div class="mny-row"><span class="mny-lbl">Usually set aside</span><input class="mny-pct" data-k="taxRate" data-id="x" inputmode="decimal" value="' + esc(rate) + '"' + RO() + '><span>% of each payout</span>' + i('taxrate') + '</div>' +
+      '<p class="mny-sm" style="margin:2px 0 10px">Need a different % for one client or one payout? Set it next to that client on the Income page, or next to the payout below.</p>' +
       '<div class="mny-stats"><div><span>Earned</span><b>' + money(T.earned) + '</b></div><div><span>Should be set aside</span><b>' + money(T.should) + '</b></div><div><span>Moved to savings</span><b>' + money(T.moved) + '</b></div><div class="' + (T.should - T.moved > 0.5 ? 'todo' : 'ok') + '"><span>Still to move</span><b>' + money(Math.max(0, T.should - T.moved)) + '</b></div></div>' +
       '</div>' +
-      '<div class="mny-card"><h3>Still to move to savings</h3><p class="mny-p">Payouts whose tax slice hasn’t gone into savings yet. Tick each one once you’ve moved it. Log new payouts on the <a href="#" data-tab="income">Income</a> page.</p>' + payoutRows(rows, { noAdd: true, empty: 'All caught up. 🎉' }) + '</div>' +
+      '<div class="mny-card"><h3>Earlier this year, before you used the app</h3><p class="mny-p">Already got paid this year before you started here? Pick whichever is easier:</p>' +
+        '<div class="mny-two"><div><b>A. One total</b><p class="mny-sm">Add up what you earned before, and what you already put aside or paid in taxes.</p>' +
+          '<div class="mny-row"><label class="mny-sm">Earned before <span class="mny-cur"><input data-k="cu.earned" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).earned || '') + '"' + RO() + '></span></label></div>' +
+          '<div class="mny-row"><label class="mny-sm">Tax % on it <input class="mny-pct" data-k="cu.rate" data-id="' + yr + '" inputmode="decimal" placeholder="' + esc(rate) + '" value="' + esc((D.catchup[yr] || {}).rate || '') + '"' + RO() + '>%</label></div>' +
+          '<div class="mny-row"><label class="mny-sm">Already set aside or paid <span class="mny-cur"><input data-k="cu.saved" data-id="' + yr + '" inputmode="decimal" placeholder="0" value="' + esc((D.catchup[yr] || {}).saved || '') + '"' + RO() + '></span></label></div>' +
+          (T.cu.earned ? '<p class="mny-sm">→ should have set aside <b>' + money(T.cu.earned * T.cu.rate / 100) + '</b>' + (T.cu.earned * T.cu.rate / 100 - T.cu.saved > 0.5 ? ', so <b>' + money(T.cu.earned * T.cu.rate / 100 - T.cu.saved) + '</b> still to move' : ' ✓ all covered') + '</p>' : '') + '</div>' +
+        '<div><b>B. One by one</b><p class="mny-sm">Log each earlier payout with its real date. Good if different clients need different %.</p>' + (API.editable ? '<button type="button" class="mny-add" data-addrow="side" data-past="1">+ Log an earlier payout</button>' : '') + '</div></div></div>' +
+      '<div class="mny-card"><h3>Still to move to savings</h3><p class="mny-p">Payouts whose tax slice hasn’t gone into savings yet. Tick each one once you’ve moved it. Log new payouts on the <a href="#" class="mny-link" data-tab="income">Income</a> page.</p>' + payoutRows(rows, { noAdd: true, empty: 'All caught up. 🎉' }) + '</div>' +
       '<div class="mny-card mny-info"><h3>Good to know</h3><ul>' +
         '<li>The IRS expects tax on side income to be paid <b>during</b> the year, usually in four quarterly payments. Paying it all at the end can mean a penalty. A tax professional can tell you if that applies to you.</li>' +
-        '<li>Owe from last year? Add it on the <a href="#" data-tab="debts">Debts</a> page (e.g. “IRS 2025”) with your payment plan amount.</li>' +
+        '<li>Owe from last year? Add it on the <a href="#" class="mny-link" data-tab="debts">Debts</a> page (e.g. “IRS 2025”) with your payment plan amount.</li>' +
       '</ul></div>';
   }
 
@@ -596,6 +608,7 @@
     else if (k.indexOf('ev.') === 0) { var ev0 = findIn('events', id); if (!ev0) return; ev0[k.slice(3)] = v; }
     else if (k.indexOf('dp.') === 0) { var dpi = id.split('|'), dd = findIn('debts', dpi[0]); if (!dd) return; var pq = (dd.promos || []).filter(function (x) { return x.id === dpi[1]; })[0]; if (!pq) return; pq[k.slice(3)] = v; }
     else if (k === 'gasPrice') D.gasPrice = v;
+    else if (k.indexOf('cu.') === 0) { D.catchup[id] = D.catchup[id] || {}; D.catchup[id][k.slice(3)] = v; }
     else if (k.indexOf('evi.') === 0) { var ids = id.split('|'), ev1 = findIn('events', ids[0]); if (!ev1) return; var it0 = (ev1.items || []).filter(function (x) { return x.id === ids[1]; })[0]; if (!it0) return; it0[k.slice(4)] = v; }
     else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; item[parts[1]] = v; }
     save();
@@ -633,7 +646,7 @@
       var L = t.getAttribute('data-addrow'), row = { id: uid() };
       if (L === 'incomes') { row.freq = 'biweekly'; row.who = D.incomes.length ? '' : 'My paycheck'; }
       if (L === 'bills') row.freq = 'monthly';
-      if (L === 'side') { row.date = today(); if (D.sources.length) row.src = D.sources[0].id; }
+      if (L === 'side') { row.date = t.getAttribute('data-past') ? today().slice(0, 4) + '-01-01' : today(); if (D.sources.length) row.src = D.sources[0].id; }
       if (L === 'sources') row.name = '';
       if (L === 'goals') { row.name = ''; row.saved = 0; }
       if (L === 'events') { row.name = ''; row.saved = 0; row.items = []; }
@@ -741,6 +754,9 @@
     '.mny-card .mny-row+.mny-row{margin-top:8px}' +
     '.mny-order{margin-top:12px;display:flex;flex-direction:column;gap:6px}.mny-order>div{display:flex;align-items:center;gap:8px;font-size:14px}.mny-order .mny-ordh{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:11px}' +
     '.mny-order>div.now .n{background:#22c55e}.mny-order>div.now{color:var(--muted)}' +
+    '.mny .mny-link{color:var(--text);font-weight:700;text-decoration:none;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);white-space:nowrap}.mny .mny-link:hover{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}' +
+    '.mny-ratein{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.mny-ratein input{width:46px;text-align:right}' +
+    '.mny-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mny-two>div{padding:10px 12px;border-radius:10px;background:var(--surface-2)}@media (max-width:640px){.mny-two{grid-template-columns:1fr}}' +
     '.mny-cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.mny-cmpc{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font:inherit;font-size:13px;color:var(--text);cursor:pointer}.mny-cmpc.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}.mny-cmpc b{font-weight:700}.mny-cmpn{margin:6px 0 0}' +
     '.mny-order .n{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-text,#fff);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}' +
     '.mny-tl{display:flex;align-items:center;gap:8px;margin:3px 0}.mny-tl .nm{width:110px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +

@@ -67,3 +67,4 @@ Corner (private version)
 2026-12-03  Saved order
 2026-12-03  Plan my day always visible
 2026-12-04  Money comparison
+2026-12-04  Tax page flexibility
