@@ -86,3 +86,4 @@ Corner (private version)
 2026-12-04  Money: payout lines line up at any window width
 2026-12-04  Money: set-aside always on its own line under each payout
 2026-12-04  Money: one shared payout list on Tax + Income
+2026-12-04  Money: IRS debt math (interest + late-payment penalty)

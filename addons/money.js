@@ -132,7 +132,16 @@
   function promoTotal(d, ym) { return livePromos(d, ym).reduce(function (a, q) { return a + num(q.amount); }, 0); }
   function promoNeed(d, ym) { ym = ym || ymNow(); return livePromos(d, ym).reduce(function (a, q) { return a + num(q.amount) / (ymGap(ym, ymOf(q.by)) + 1); }, 0); }
   function payThisMonth(d) { return Math.min(num(d.balance), Math.max(num(d.min), Math.ceil(promoNeed(d) * 100) / 100)); }
-  function effApr(d) { return num(d.balance) - promoTotal(d) <= 0.01 && promoTotal(d) > 0 ? 0 : num(d.apr); }
+  /* IRS debts: interest (set by the IRS every 3 months, compounded daily) + a monthly late-payment penalty that stops at 25% of the original tax */
+  var IRS_RATE = 8;   /* underpayment rate for Jan 1 – Mar 31, 2027 (IR-2026-144) */
+  function isIrs(d) { return d && d.kind === 'irs'; }
+  function irsRate(d) { return String(d.irsRate == null ? '' : d.irsRate).trim() !== '' ? num(d.irsRate) : IRS_RATE; }
+  function irsPen(d) { return d.irsPen ? num(d.irsPen) : 0.25; }
+  function irsPenLeft(d) { var base = num(d.irsBase) || num(d.balance); return Math.max(0, base * 0.25 - num(d.irsPenSoFar)); }
+  function aprOf(d) { return isIrs(d) ? irsRate(d) + (irsPenLeft(d) > 0.005 ? irsPen(d) * 12 : 0) : num(d.apr); }
+  function irsMonth(d) { var b = num(d.balance); return { int: b * irsRate(d) / 1200, pen: Math.min(b * irsPen(d) / 100, irsPenLeft(d)) }; }
+  function looksIrs(d) { return !d.kind && /\b(irs|tax(es)?)\b/i.test(d.name || ''); }
+  function effApr(d) { return num(d.balance) - promoTotal(d) <= 0.01 && promoTotal(d) > 0 ? 0 : aprOf(d); }
   /* gas: miles you drive ÷ miles per gallon × price per gallon */
   function carMonthlyMiles(c) { var m = num(c.miles); return c.per === 'day' ? m * 365 / 12 : c.per === 'month' ? m : m * 52 / 12; }
   function gasMonthly() { var pr = num(D.gasPrice); if (!pr) return 0; return D.cars.reduce(function (a, c) { var mpg = num(c.mpg); return a + (mpg ? carMonthlyMiles(c) / mpg * pr : 0); }, 0); }
@@ -143,7 +152,7 @@
     });
   }
   function simulate(style) {
-    var ds = order(style).map(function (d) { return { id: d.id, name: d.name, bal: num(d.balance), r: num(d.apr) / 1200, min: num(d.min), promo: d.promoEnd || '', fee: num(d.fee), feeMonth: d.feeMonth ? +d.feeMonth : 0,
+    var ds = order(style).map(function (d) { return { id: d.id, name: d.name, bal: num(d.balance), r: (isIrs(d) ? irsRate(d) : num(d.apr)) / 1200, pen: isIrs(d) ? irsPen(d) / 100 : 0, penLeft: isIrs(d) ? irsPenLeft(d) : 0, min: num(d.min), promo: d.promoEnd || '', fee: num(d.fee), feeMonth: d.feeMonth ? +d.feeMonth : 0,
       promos: (d.promos || []).filter(function (q) { return num(q.amount) > 0 && q.by; }).map(function (q) { return { amt: num(q.amount), by: ymOf(q.by) }; }) }; });
     if (!ds.length) return { months: 0, interest: 0, done: {}, stuck: false };
     var budget = ds.reduce(function (a, d) { return a + d.min; }, 0) + num(D.extra);
@@ -155,6 +164,7 @@
         d.promos.forEach(function (q) { if (q.amt > 0.005 && q.by < ym) { lost[d.id] = 1; q.amt = 0; } });   /* missed the date: it's ordinary balance now */
         var protectedAmt = d.promos.reduce(function (a, q) { return a + q.amt; }, 0);
         var rate = (d.promo && ym <= d.promo.slice(0, 7)) ? 0 : d.r, i = Math.max(0, d.bal - protectedAmt) * rate; if (n > 1) { d.bal += i; interest += i; }
+        if (d.pen && n > 1 && d.penLeft > 0.005) { var pn = Math.min(d.bal * d.pen, d.penLeft); d.bal += pn; d.penLeft -= pn; interest += pn; }
         if (d.fee && d.feeMonth === m + 1 && n > 1) d.bal += d.fee;
       });
       var need = ds.map(function (d) { if (d.bal <= 0.005) return 0; var req = d.promos.reduce(function (a, q) { return a + (q.amt > 0.005 ? q.amt / (ymGap(ym, q.by) + 1) : 0); }, 0); return Math.min(d.bal, Math.max(d.min, req)); });
@@ -203,6 +213,7 @@
   var RO = function () { return API && !API.editable ? ' disabled' : ''; };
   var TIPS = {
     apr: 'Interest % (also called APR) is what the card or loan charges you per year for the money you still owe. Higher % = it grows faster.',
+    irs: 'The IRS adds two things to unpaid tax: interest (set every 3 months; 8% a year for Jan–Mar 2027, compounded daily) and a late-payment penalty each month: 0.25% while you’re on a payment plan and filed on time, otherwise 0.5% (1% after a notice of intent to levy). The penalty stops once it reaches 25% of the unpaid tax; interest keeps going until it’s paid. These are estimates: your IRS notices and online account show the exact amounts.',
     min: 'The smallest payment the lender accepts each month. Paying only this keeps you in good standing, but the debt shrinks slowly.',
     snowball: 'Quick wins: pay off the smallest balance first. Each payoff frees up money for the next one, which keeps you motivated.',
     avalanche: 'Save most: pay off the highest interest % first. It costs less overall, but the first win can take longer.',
@@ -291,16 +302,30 @@
       (API.editable ? '<span class="mny-cur"><input class="mny-payin" data-for="' + x.id + '" inputmode="decimal" placeholder="' + esc(String(num(x.min) || '')) + '"></span><button type="button" class="btn sm" data-debtpay="' + x.id + '">Paid</button>' : '')) +
       (ps.length ? '<span class="mny-glog">' + ps.map(function (p) { return '<span class="mny-glogi pos">−' + money(num(p.a)) + ' <em>' + short(p.d) + '</em>' + (API.editable ? '<button type="button" data-unpay="' + x.id + '|' + p.id + '" title="Undo this payment" aria-label="Undo">✕</button>' : '') + '</span>'; }).join('') + '</span>' : '') + '</div>';
   }
+  function irsBox(x) {
+    var mo = irsMonth(x), capHit = irsPenLeft(x) <= 0.005;
+    return '<div class="mny-irs"><div class="mny-row">' +
+      '<label class="mny-sm">Late-payment penalty <select data-k="debt.irsPen" data-id="' + x.id + '"' + RO() + '>' +
+        [['0.25', '0.25% a month (payment plan)'], ['0.5', '0.5% a month (no plan)'], ['1', '1% a month (after a levy notice)']].map(function (o) { return '<option value="' + o[0] + '"' + (String(irsPen(x)) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="mny-sm">Original tax owed <span class="mny-cur"><input data-k="debt.irsBase" data-id="' + x.id + '" inputmode="decimal" placeholder="' + esc(String(num(x.balance) || '')) + '" value="' + esc(x.irsBase || '') + '"' + RO() + '></span></label>' +
+      '<label class="mny-sm">Penalty charged so far <span class="mny-cur"><input data-k="debt.irsPenSoFar" data-id="' + x.id + '" inputmode="decimal" placeholder="0" value="' + esc(x.irsPenSoFar || '') + '"' + RO() + '></span></label></div>' +
+      '<div class="mny-irsnote">≈ <b>' + m$(Math.round((mo.int + mo.pen) * 100) / 100) + '</b> added this month: ' + m$(Math.round(mo.int * 100) / 100) + ' interest' + (capHit ? ' (the late-payment penalty has hit its 25% limit, so only interest now)' : ' + ' + m$(Math.round(mo.pen * 100) / 100) + ' late penalty') +
+      ' · works out to about <b>' + (Math.round(aprOf(x) * 10) / 10) + '%</b> a year. ' + (capHit ? '' : 'The penalty stops at 25% of the original tax (' + m$(Math.round((num(x.irsBase) || num(x.balance)) * 25) / 100) + '). ') + 'Estimates: your IRS online account shows the exact amounts.</div></div>';
+  }
   function debtRows(detail) {
     return '<div class="mny-rows">' + (D.debts.length ? D.debts.map(function (x) {
       return '<div class="mny-debt" data-row="' + x.id + '"><div class="mny-row debt"><input data-k="debt.name" data-id="' + x.id + '" placeholder="e.g. Visa, Car loan, IRS 2025" value="' + esc(x.name || '') + '"' + RO() + '>' +
         '<label class="mny-sm">Owe <span class="mny-cur"><input data-k="debt.balance" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.balance || '') + '"' + RO() + '></span></label>' +
-        '<label class="mny-sm">Interest % ' + i('apr') + '<input data-k="debt.apr" data-id="' + x.id + '" inputmode="decimal" placeholder="e.g. 24.9" value="' + esc(x.apr || '') + '"' + RO() + '></label>' +
+        (isIrs(x) ? '<label class="mny-sm">IRS interest % ' + i('irs') + '<input data-k="debt.irsRate" data-id="' + x.id + '" inputmode="decimal" placeholder="' + IRS_RATE + '" value="' + esc(x.irsRate == null ? '' : x.irsRate) + '"' + RO() + '></label>'
+          : '<label class="mny-sm">Interest % ' + i('apr') + '<input data-k="debt.apr" data-id="' + x.id + '" inputmode="decimal" placeholder="e.g. 24.9" value="' + esc(x.apr || '') + '"' + RO() + '></label>') +
         '<label class="mny-sm">Minimum ' + i('min') + '<span class="mny-cur"><input data-k="debt.min" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.min || '') + '"' + RO() + '></span></label>' +
         '<label class="mny-sm">Due day <input data-k="debt.day" data-id="' + x.id + '" inputmode="numeric" placeholder="1–31" value="' + esc(x.day || '') + '"' + RO() + '></label>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="debts" data-id="' + x.id + '" aria-label="Remove">✕</button>' : '') + '</div>' +
+        (detail && looksIrs(x) && API.editable ? '<div class="mny-irsask">Looks like an IRS debt. Use IRS math (interest + late-payment penalty)? <button type="button" class="mny-add soft" data-irs="' + x.id + '">Yes, it’s IRS</button><button type="button" class="mny-link-btn" data-irsno="' + x.id + '">No</button></div>' : '') +
+        (detail && isIrs(x) ? irsBox(x) : '') +
         (detail ? debtPayRow(x) : '') +
-        (detail ? '<details class="mny-more"' + (x.promoEnd || x.fee || x.notes || (x.promos || []).length ? ' open' : '') + '><summary>Extras: 0% deals, yearly fee, notes</summary><div class="mny-row">' +
+        (detail ? '<details class="mny-more"' + (x.promoEnd || x.fee || x.notes || (x.promos || []).length ? ' open' : '') + '><summary>Extras: kind of debt, 0% deals, yearly fee, notes</summary><div class="mny-row">' +
+          '<label class="mny-sm">Kind <select data-k="debt.kind" data-id="' + x.id + '"' + RO() + '>' + [['', '—'], ['card', 'Credit card'], ['loan', 'Loan'], ['irs', 'IRS tax debt'], ['other', 'Other']].map(function (o) { return '<option value="' + o[0] + '"' + ((x.kind || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
           '<label class="mny-sm">0% until ' + i('promo') + '' + dsel('debt.promoEnd', x.id, x.promoEnd || '', 0, 6) + '</label>' +
           '<label class="mny-sm">Yearly fee ' + i('fee') + '<span class="mny-cur"><input data-k="debt.fee" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.fee || '') + '"' + RO() + '></span> in <select data-k="debt.feeMonth" data-id="' + x.id + '"' + RO() + '><option value="">—</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (mm) { return '<option value="' + mm + '"' + ((+x.feeMonth) === mm ? ' selected' : '') + '>' + new Date(2000, mm - 1, 1).toLocaleDateString(undefined, { month: 'short' }) + '</option>'; }).join('') + '</select></label>' +
           '</div><div class="mny-promos"><div class="mny-sm"><b>“No interest if paid in full by…” purchases</b> ' + i('promos') + '</div>' + (x.promos || []).map(function (q) {
@@ -435,7 +460,7 @@
       var ord = ord0.map(function (d, ix) { return { d: d, ix: ix, when: mine.done[d.id] || '9999-99' }; }).sort(function (x, y) { return x.when < y.when ? -1 : x.when > y.when ? 1 : x.ix - y.ix; }).map(function (x) { return x.d; });
       var focus = ord0.filter(function (d) { return mine.done[d.id] !== nowYm; })[0] || ord0[0];
       var doneNow = ord.filter(function (d) { return mine.done[d.id] === nowYm; });
-      var tooLow = live.filter(function (d) { return num(d.min) > 0 && num(d.min) <= (num(d.balance) - promoTotal(d)) * num(d.apr) / 1200 && !d.promoEnd && num(d.balance) - promoTotal(d) > 0.01; });
+      var tooLow = live.filter(function (d) { return num(d.min) > 0 && num(d.min) <= (num(d.balance) - promoTotal(d)) * aprOf(d) / 1200 && !d.promoEnd && num(d.balance) - promoTotal(d) > 0.01; });
       h += '<div class="mny-card"><div class="mny-big"><span>You owe</span><b>' + money(owe) + '</b>' +
         (mine.stuck ? '<em>Payments don’t cover the interest yet: see below</em>' : '<em>All debts paid off by <b>' + ymNice(mine.end) + '</b> · ' + (mine.months <= 1 ? 'this month' : spanWords(mine.months) + ' to go') + '</em>') + '</div>' +
         '<div class="mny-focus"><div>🎯 <b>Focus on: ' + esc(focus.name || 'this debt') + '</b> (' + money(num(focus.balance)) + ')' + (mine.done[focus.id] ? ' · paid off <b>' + ymNice(mine.done[focus.id]) + '</b>' : '') + '</div><p>Pay the minimum on everything else. Anything extra goes here.</p></div>' + promoNotes(live, mine) +
@@ -456,7 +481,7 @@
         (tooLow.length ? '<p class="mny-warn">Heads up: the minimum on ' + tooLow.map(function (d) { return '<b>' + esc(d.name || 'a debt') + '</b>'; }).join(', ') + ' barely covers (or doesn’t cover) its interest, so the balance won’t shrink much without extra.</p>' : '') +
         '</div>';
     }
-    var stale = D.debts.filter(function (d) { return num(d.balance) > 0 && num(d.apr) > 0 && (d.balAt || d.added || '') && (P(today()) - P(d.balAt || d.added)) / 864e5 > 31; });
+    var stale = D.debts.filter(function (d) { return num(d.balance) > 0 && aprOf(d) > 0 && (d.balAt || d.added || '') && (P(today()) - P(d.balAt || d.added)) / 864e5 > 31; });
     var won = D.debts.filter(function (d) { return num(d.balance) <= 0 && d.paidOff; }), paidTot = paidSoFar();
     if (paidTot > 0 || won.length) h += '<div class="mny-card mny-wins"><h3>🏆 Progress</h3>' + (paidTot > 0 ? '<p class="mny-p">You’ve paid <b>' + money(paidTot) + '</b> off your debts since you started logging payments.</p>' : '') +
       (won.length ? '<div class="mny-sm" style="margin-bottom:4px"><b>Paid off</b></div>' + won.map(function (d) { return '<div class="mny-wonrow">🎉 <b>' + esc(d.name || 'Debt') + '</b> <span class="mny-sm">· ' + short(d.paidOff) + ', ' + P(d.paidOff).getFullYear() + '</span></div>'; }).join('') : '') + '</div>';
@@ -782,6 +807,8 @@
     if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
     if ((t = e.target.closest('[data-unpay]'))) { var up = t.getAttribute('data-unpay').split('|'), upd = findIn('debts', up[0]); if (!upd) return; unpayDebt(upd, up[1]); save(); draw(); API.toast('Undid that payment'); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
+    if ((t = e.target.closest('[data-irs]'))) { var di = findIn('debts', t.getAttribute('data-irs')); if (di) { di.kind = 'irs'; if (!di.irsPen) di.irsPen = '0.25'; save(); draw(); } return; }
+    if ((t = e.target.closest('[data-irsno]'))) { var dn = findIn('debts', t.getAttribute('data-irsno')); if (dn) { dn.kind = 'other'; save(); draw(); } return; }
     if ((t = e.target.closest('[data-hidemoved]'))) { hideMoved = !!t.checked; draw(); return; }
     if ((t = e.target.closest('[data-cuadd]'))) { var cy = t.getAttribute('data-cuadd'), nci = { id: uid(), label: '', amount: '', rate: '' }; cuRec(cy).items.push(nci); save(); draw(); var cf = root.querySelector('[data-id="' + cy + '|' + nci.id + '"]'); if (cf) cf.focus(); return; }
     if ((t = e.target.closest('[data-cudel]'))) { var cd = t.getAttribute('data-cudel').split('|'), cr = cuRec(cd[0]); cr.items = cr.items.filter(function (x) { return x.id !== cd[1]; }); save(); draw(); return; }
@@ -834,6 +861,7 @@
     '.mny-row.inc>input:first-child,.mny-row.bill>input:first-child,.mny-row.debt>input:first-child{flex:1 1 180px}' +
     '.mny-notes{flex:1 1 200px}' +
     '.mny-rows:has(.payout){container-type:inline-size}' +
+    '.mny-irs{margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:var(--surface-2)}.mny-irsnote{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}.mny-irsnote b{color:var(--text)}.mny-irs .mny-cur input{width:110px}.mny-irsask{margin:6px 0;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mny-link-btn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}' +
     '.mny-row.payout.moved>:not(.mny-chk):not(.mny-del){opacity:.55}.mny-older{margin-top:10px}.mny-older summary{cursor:pointer;font-size:13px;color:var(--muted)}' +
     '.mny-row.payout{display:grid;grid-template-columns:auto minmax(140px,1fr) 118px auto auto 32px;grid-template-areas:"date from amt rate moved del" "aside aside aside aside aside aside";gap:6px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}' +
     '.mny-row.payout:last-of-type{border-bottom:0}' +
