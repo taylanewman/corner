@@ -713,7 +713,7 @@
       (w.perMonth >= 1 ? st('Interest it was costing', R(Math.round(w.perMonth), '≈ ', '/mo'), 'not anymore') : '') +
       (w.freed > 0 ? st('Freed up', R(Math.round(w.freed), '+', '/mo'), w.next && D.rollover !== false ? 'now rolling into ' + esc(w.next) : '') : '') + '</div>' +
       (w.next ? '<div class="mny-winnext">Next up: <b>' + esc(w.next) + '</b>' + (w.nextBy ? ', on track to be gone by <b>' + ymNice(w.nextBy) + '</b>' : '') + '.</div>' : '<div class="mny-winnext"><b>That was your last debt. You’re debt-free! 🥳</b></div>') +
-      (w.allPaid > 0 ? '<div class="mny-winbar"><span style="width:' + Math.min(100, w.pct) + '%"></span></div><div class="mny-sm">' + R(w.pct, '', '', 'pct') + ' of your debt paid off since you started logging payments · ' + money(w.allPaid) + ' total</div>' : '');
+      (w.allPaid > 0 ? '<div class="mny-winbar"><span style="width:' + Math.max(1.5, Math.min(100, w.pct)) + '%"></span></div><div class="mny-sm">' + (w.pct >= 1 ? R(w.pct, '', '', 'pct') : '<b>under 1%</b>') + ' of your debt paid off since you started logging payments · ' + money(w.allPaid) + ' total</div>' : '');
   }
   function winCards() {
     return D.debts.filter(function (d) { return num(d.balance) <= 0 && d.paidOff && !d.winHidden && (P(today()) - P(d.paidOff)) / 864e5 <= 14; }).map(function (d) {
@@ -728,20 +728,37 @@
       if (document.body.classList.contains('calm') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
       var c = document.createElement('canvas'), x = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight;
       c.setAttribute('aria-hidden', 'true'); c.className = 'mny-confetti'; c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999'; document.body.appendChild(c);
-      var cols = ['#ec4899', '#8b5cf6', '#3b82f6', '#22c55e', '#facc15', '#f97316', '#ef4444'], ps = [], N = Math.min(320, Math.round(W * H / 4500));
-      for (var i = 0; i < N; i++) ps.push({ x: Math.random() * W, y: -Math.random() * H * .9 - 10, vy: 2.2 + Math.random() * 3.2, sw: Math.random() * 6.28, sp: .03 + Math.random() * .05, amp: .6 + Math.random() * 1.6, s: 6 + Math.random() * 7, r: Math.random() * 6.28, vr: (Math.random() - .5) * .25, c: cols[i % cols.length] });
-      var t0 = performance.now(), DUR = 4200;
+      var cols = ['#ec4899', '#8b5cf6', '#3b82f6', '#22c55e', '#facc15', '#f97316', '#ef4444', '#14b8a6'], ps = [], N = Math.min(900, Math.round(W * H / 1500));
+      /* the first wave already fills the screen; a second wave keeps coming from the top */
+      for (var i = 0; i < N; i++) ps.push({ x: Math.random() * W, y: i < N * .55 ? Math.random() * H * 1.05 - H * .15 : -Math.random() * H * 1.4 - 10, vy: 2.4 + Math.random() * 3.6, sw: Math.random() * 6.28, sp: .03 + Math.random() * .06, amp: .6 + Math.random() * 2, s: 8 + Math.random() * 10, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, c: cols[i % cols.length], round: i % 5 === 0 });
+      var t0 = performance.now(), DUR = 6000;
       (function f(t) {
         var k = (t - t0) / DUR; x.clearRect(0, 0, W, H);
-        ps.forEach(function (p) { p.sw += p.sp; p.y += p.vy; p.x += Math.sin(p.sw) * p.amp; p.r += p.vr; if (p.y > H + 20) return; x.save(); x.globalAlpha = k > .8 ? Math.max(0, (1 - k) / .2) : 1; x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
+        ps.forEach(function (p) { p.sw += p.sp; p.y += p.vy; p.x += Math.sin(p.sw) * p.amp; p.r += p.vr; if (p.y > H + 20) return; x.save(); x.globalAlpha = k > .8 ? Math.max(0, (1 - k) / .2) : 1; x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; if (p.round) { x.beginPath(); x.arc(0, 0, p.s / 3, 0, 6.28); x.fill(); } else x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
         if (k < 1) requestAnimationFrame(f); else c.remove();
       })(t0);
+    } catch (e) {}
+  }
+  /* the moment a debt hits $0: a pop-up in the middle of the screen with its stats */
+  function winPopup(d) {
+    try {
+      ensureCss(); var old = document.querySelector('.mny-winpop'); if (old) old.remove();
+      var ov = document.createElement('div'); ov.className = 'mny-winpop'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', (d.name || 'A debt') + ' is paid off');
+      var w = d.win || winStats(d);
+      ov.innerHTML = '<div class="mny mny-winpopc" data-winid="pop-' + d.id + '-' + Date.now() + '"><div class="mny-winh"><span class="mny-winemo">🎉</span><div><b>' + esc(d.name || 'A debt') + ' is paid off!</b><div class="mny-sm">' + short(d.paidOff) + ', ' + P(d.paidOff).getFullYear() + ' · debt ' + w.nth + ' of ' + w.total + ' gone</div></div></div>' +
+        winBody(d) + '<button type="button" class="mny-winok">Yay! 🎉</button></div>';
+      document.body.appendChild(ov);
+      var close = function () { ov.remove(); document.removeEventListener('keydown', esck, true); };
+      var esck = function (e) { if (e.key === 'Escape') close(); };
+      ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('.mny-winok')) close(); });
+      document.addEventListener('keydown', esck, true);
+      setTimeout(function () { var b = ov.querySelector('.mny-winok'); if (b) b.focus(); rollIn(ov); }, 30);
     } catch (e) {}
   }
   /* numbers on a new win card count up once */
   var rolled = {};
   function rollIn(scope) {
-    if (!root) return;
+    if (!root && !scope) return;
     var calm = document.body.classList.contains('calm') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     [].forEach.call((scope || root).querySelectorAll('[data-winid]'), function (card) {
       var id = card.getAttribute('data-winid'); if (rolled[id]) return; rolled[id] = 1; if (calm) return;
@@ -753,7 +770,7 @@
       });
     });
   }
-  function markPaidOff(d) { d.balance = '0'; d.paidOff = today(); d.winHidden = false; d.win = winStats(d); setTimeout(confetti, 50); }
+  function markPaidOff(d) { d.balance = '0'; d.paidOff = today(); d.winHidden = false; d.win = winStats(d); setTimeout(function () { winPopup(d); confetti(); }, 60); }
   function paidSoFar() { return D.debts.reduce(function (a, d) { return a + (d.payments || []).reduce(function (b, x) { return b + num(x.a); }, 0); }, 0); }
   function logOwner(gid) { if (gid === 'cushion') return D.cushion; if (gid.indexOf('ev:') === 0) return findIn('events', gid.slice(3)); return findIn('goals', gid); }
   function logHtml(gid, o) {
@@ -888,7 +905,7 @@
     }
     if ((t = e.target.closest('[data-paid]'))) { togglePaid(t.getAttribute('data-paid'), true); return; }
     if ((t = e.target.closest('[data-lower]'))) { var la = lowerAsk; lowerAsk = null; if (la && t.getAttribute('data-lower') === 'yes') { var ld = findIn('debts', la.id), li2 = root.querySelector('#mny-lowamt'); if (ld) payDebt(ld, li2 ? num(li2.value) : la.amt, la.key); } save(); draw(); return; }
-    if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
+    if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2 && dpi2 && String(dpi2.value).trim() === '') dpa2 = num(dpd2.min); if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
     if ((t = e.target.closest('[data-unpay]'))) { var up = t.getAttribute('data-unpay').split('|'), upd = findIn('debts', up[0]); if (!upd) return; unpayDebt(upd, up[1]); save(); draw(); API.toast('Undid that payment'); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
     if ((t = e.target.closest('[data-winhide]'))) { var wd = findIn('debts', t.getAttribute('data-winhide')); if (wd) { wd.winHidden = true; save(); draw(); } return; }
@@ -947,7 +964,7 @@
     '.mny-notes{flex:1 1 200px}' +
     '.mny-rows:has(.payout){container-type:inline-size}' +
     '.mny-wincard{border-color:color-mix(in srgb,var(--green,#22c55e) 45%,var(--line))}.mny-winh{display:flex;align-items:center;gap:10px}.mny-winh b{font-size:16px}.mny-winh .mny-del{margin-left:auto}.mny-winemo{font-size:28px}.mny-winh .mny-sm{display:block;margin-top:2px}' +
-    '.mny-winsts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0 10px}.mny-winst{background:var(--surface-2);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:1px}.mny-winst span{font-size:12px;color:var(--muted)}.mny-winst b{font-size:18px}.mny-winst small{font-size:12px;color:var(--muted)}.mny-wintot{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}.mny-wintot>div{flex:1 1 220px;border:1px solid var(--line);border-radius:10px;padding:9px 12px}.mny-wintot span{font-size:12px;color:var(--muted)}.mny-wintot small{display:block;font-size:12px;color:var(--muted)}.mny-wintotn{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.mny-wintotn.sm{font-size:18px}.mny-wintotn s{color:var(--muted);font-weight:500;text-decoration-thickness:2px}.mny-winst.big{background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface-2))}.mny-winst.big b{font-size:24px;color:color-mix(in srgb,var(--green,#16a34a) 75%,var(--text))}.mny-winst b{font-variant-numeric:tabular-nums}' +
+    '.mny-winsts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0 10px}.mny-winst{background:var(--surface-2);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:1px}.mny-winst span{font-size:12px;color:var(--muted)}.mny-winst b{font-size:18px}.mny-winst small{font-size:12px;color:var(--muted)}.mny-winpop{position:fixed;inset:0;z-index:99990;background:rgba(20,12,30,.45);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}.mny-winpopc{background:var(--surface,#fff);color:var(--text);border-radius:18px;padding:20px 22px;width:min(720px,100%);box-shadow:0 30px 80px rgba(0,0,0,.35);max-height:calc(100vh - 36px);overflow:auto}.mny-winpopc .mny-winh b{font-size:20px}.mny-winok{display:block;margin:14px auto 0;border:0;border-radius:12px;padding:11px 28px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(90deg,#ec4899,#8b5cf6,#3b82f6);cursor:pointer}.mny-wintot{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}.mny-wintot>div{flex:1 1 220px;border:1px solid var(--line);border-radius:10px;padding:9px 12px}.mny-wintot span{font-size:12px;color:var(--muted)}.mny-wintot small{display:block;font-size:12px;color:var(--muted)}.mny-wintotn{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.mny-wintotn.sm{font-size:18px}.mny-wintotn s{color:var(--muted);font-weight:500;text-decoration-thickness:2px}.mny-winst.big{background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface-2))}.mny-winst.big b{font-size:24px;color:color-mix(in srgb,var(--green,#16a34a) 75%,var(--text))}.mny-winst b{font-variant-numeric:tabular-nums}' +
     '.mny-winnext{font-size:14px;margin-bottom:8px}.mny-winbar{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin-bottom:4px}.mny-winbar span{display:block;height:100%;background:var(--green,#22c55e);border-radius:5px}' +
     'details.mny-wonrow summary{cursor:pointer;list-style:none;padding:3px 0}details.mny-wonrow summary::-webkit-details-marker{display:none}details.mny-wonrow[open]{padding-bottom:8px}' +
     '.mny-irs{margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:var(--surface-2)}.mny-irsnote{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}.mny-irsnote b{color:var(--text)}.mny-irs .mny-cur input{width:110px}.mny-irsask{margin:6px 0;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mny-link-btn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}' +
