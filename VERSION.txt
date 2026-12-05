@@ -92,3 +92,4 @@ Corner (private version)
 2026-12-04  Money: full-page confetti, rolling numbers, typed-0 payoffs get stats
 2026-12-04  Money: total debt before → after on the paid-off card
 2026-12-04  Money: paid-off pop-up, whole-screen confetti, empty Paid box pays the minimum
+2026-12-04  Money: clearer payoff order list
