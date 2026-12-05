@@ -620,29 +620,52 @@
   /* big events (e.g. a wedding): a date, a list of costs, and money set aside for it */
   function monthsUntil(date) { if (!date) return 0; var a = P(today()), b = P(date); return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth())); }
   /* a cost can be paid in full (tick) or bit by bit (deposit / partial payments) */
-  function evPaid(x) { var c = num(x.cost); return x.paid ? c : Math.min(c || Infinity, num(x.paidAmt)); }
+  /* a cost is one line, or a group broken down into items (amount × price each, optionally per guest) */
+  function partQty(q, ev) { return num(q.qty) * (q.per === 'guest' ? num(ev && ev.guests) : 1); }
+  function partTotal(q, ev) { return partQty(q, ev) * num(q.each); }
+  function isGroup(x) { return Array.isArray(x.parts) && x.parts.length > 0; }
+  function itemCost(x, ev) { return isGroup(x) ? x.parts.reduce(function (a, q) { return a + partTotal(q, ev); }, 0) : num(x.cost); }
+  function evPaid(x, ev) { var c = itemCost(x, ev); return x.paid ? c : Math.min(c || Infinity, num(x.paidAmt)); }
+  var evOpen = {};
   function eventCard(ev) {
-    var items = ev.items || [], total = items.reduce(function (a, x) { return a + num(x.cost); }, 0);
-    var paid = items.reduce(function (a, x) { return a + evPaid(x); }, 0), pot = num(ev.saved);
+    var items = ev.items || [], total = items.reduce(function (a, x) { return a + itemCost(x, ev); }, 0);
+    var paid = items.reduce(function (a, x) { return a + evPaid(x, ev); }, 0), pot = num(ev.saved);
     var need = Math.max(0, total - paid - pot), mo = monthsUntil(ev.date), per = need > 0 ? (mo > 0 ? need / mo : need) : 0;
     var ready = total > 0 ? Math.min(1, (paid + pot) / total) : 0;
     return '<div class="mny-card mny-event"><div class="mny-goal-h">' + ring(paid + pot, total) +
       '<div class="mny-goal-t"><input class="mny-gname" data-k="ev.name" data-id="' + ev.id + '" placeholder="Event, e.g. Our wedding" value="' + esc(ev.name || '') + '"' + RO() + '>' +
-        '<label class="mny-sm">When ' + dsel('ev.date', ev.id, ev.date || '', 0, 6) + '' + (ev.date ? ' · ' + (mo > 0 ? spanWords(mo) + ' away' : 'this month') : '') + '</label></div>' +
+        '<div class="mny-row" style="gap:14px"><label class="mny-sm">When ' + dsel('ev.date', ev.id, ev.date || '', 0, 6) + '' + (ev.date ? ' · ' + (mo > 0 ? spanWords(mo) + ' away' : 'this month') : '') + '</label>' +
+        '<label class="mny-sm">Guests <input class="mny-guests" data-k="ev.guests" data-id="' + ev.id + '" inputmode="numeric" placeholder="e.g. 120" value="' + esc(ev.guests || '') + '"' + RO() + '></label></div></div>' +
         (API.editable ? '<button type="button" class="mny-del" data-del="events" data-id="' + ev.id + '" aria-label="Remove event">✕</button>' : '') + '</div>' +
       '<div class="mny-stats"><div><span>Total cost</span><b>' + money(total) + '</b></div><div><span>Already paid</span><b>' + money(paid) + '</b></div><div><span>Saved for it</span><b>' + money(pot) + '</b></div>' +
         '<div class="' + (need > 0 ? 'todo' : 'ok') + '"><span>Still need</span><b>' + money(need) + '</b></div></div>' +
       (need > 0 && ev.date ? '<p class="mny-plan">👉 Save about <b>' + money(Math.ceil(per)) + ' a month</b> to be ready by ' + esc(P(ev.date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) + '.</p>' : (total > 0 && need <= 0 ? '<p class="mny-plan">🎉 Fully covered!</p>' : '')) +
       '<div class="mny-lbl" style="margin:12px 0 6px">What it costs</div><div class="mny-rows">' +
       (items.length ? items.map(function (x) {
-        var key = ev.id + '|' + x.id;
-        var pd = evPaid(x), c = num(x.cost), full = x.paid || (c > 0 && pd >= c - 0.005), part = !full && pd > 0;
-        return '<div class="mny-row evitem' + (full ? ' done' : '') + '"><input data-k="evi.name" data-id="' + key + '" placeholder="e.g. Venue, Photographer, Dress" value="' + esc(x.name || '') + '"' + RO() + '>' +
-          '<span class="mny-cur"><input data-k="evi.cost" data-id="' + key + '" inputmode="decimal" placeholder="Cost" value="' + esc(x.cost || '') + '"' + RO() + '></span>' +
+        var key = ev.id + '|' + x.id, grp = isGroup(x), open = grp && evOpen[key] !== false;
+        var pd = evPaid(x, ev), c = itemCost(x, ev), full = x.paid || (c > 0 && pd >= c - 0.005), part = !full && pd > 0;
+        var row = '<div class="mny-row evitem' + (grp ? ' evgroup' : '') + (full ? ' done' : '') + '">' +
+          (grp ? '<button type="button" class="mny-evfold" data-evfold="' + key + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Fold' : 'Open') + '">' + (open ? '▾' : '▸') + '</button>' : '') +
+          '<input data-k="evi.name" data-id="' + key + '" placeholder="' + (grp ? 'Group, e.g. Food, Drinks' : 'e.g. Venue, Photographer, Dress') + '" value="' + esc(x.name || '') + '"' + RO() + '>' +
+          (grp ? '<span class="mny-evtot"><b>' + money(Math.round(c * 100) / 100) + '</b><small>' + x.parts.length + ' item' + (x.parts.length === 1 ? '' : 's') + '</small></span>'
+               : '<span class="mny-cur"><input data-k="evi.cost" data-id="' + key + '" inputmode="decimal" placeholder="Cost" value="' + esc(x.cost || '') + '"' + RO() + '></span>') +
           (x.paid ? '<span class="mny-evpaid"></span>' : '<label class="mny-sm mny-evpaid">Paid so far <span class="mny-cur"><input data-k="evi.paidAmt" data-id="' + key + '" inputmode="decimal" placeholder="0" value="' + esc(x.paidAmt || '') + '"' + RO() + '></span></label>') +
           '<label class="mny-chk"><input type="checkbox" data-k="evi.paid" data-id="' + key + '"' + (x.paid ? ' checked' : '') + RO() + '> Paid in full</label>' +
           '<span class="mny-sm mny-evleft">' + (part ? '<b>' + money(c - pd) + '</b> left' : full && !x.paid ? '✓ all paid' : '') + '</span>' +
           (API.editable ? '<button type="button" class="mny-del" data-delitem="' + key + '" aria-label="Remove">✕</button>' : '') + '</div>';
+        if (!grp) return row + (API.editable ? '<button type="button" class="mny-evbreak" data-evbreak="' + key + '">Break down</button>' : '');
+        if (!open) return '<div class="mny-evg">' + row + '</div>';
+        return '<div class="mny-evg">' + row + '<div class="mny-evparts"><div class="mny-evph"><span>Item</span><span>Amount</span><span></span><span>Each</span><span>Total</span><span></span></div>' +
+          x.parts.map(function (q) {
+            var pk = key + '|' + q.id, qq = partQty(q, ev);
+            return '<div class="mny-evpart"><input data-k="evp.name" data-id="' + pk + '" placeholder="e.g. Cauliflower wings" value="' + esc(q.name || '') + '"' + RO() + '>' +
+              '<span class="mny-evq"><input data-k="evp.qty" data-id="' + pk + '" placeholder="e.g. 6 trays" value="' + esc(q.qty || '') + '"' + RO() + '>' +
+              '<label class="mny-chk" title="Multiply by the guest count"><input type="checkbox" data-k="evp.per" data-id="' + pk + '"' + (q.per === 'guest' ? ' checked' : '') + RO() + '> per guest</label>' +
+              (q.per === 'guest' ? '<small>' + (num(ev.guests) ? '= ' + (Math.round(qq * 100) / 100) + ' for ' + num(ev.guests) + ' guests' : 'add a guest count above') + '</small>' : '') + '</span>' +
+              '<span class="mny-x">×</span><span class="mny-cur"><input data-k="evp.each" data-id="' + pk + '" inputmode="decimal" placeholder="Each" value="' + esc(q.each || '') + '"' + RO() + '></span>' +
+              '<b class="mny-evpt">' + money(Math.round(partTotal(q, ev) * 100) / 100, partTotal(q, ev) % 1 !== 0) + '</b>' +
+              (API.editable ? '<button type="button" class="mny-del" data-evpdel="' + pk + '" aria-label="Remove item">✕</button>' : '<span></span>') + '</div>';
+          }).join('') + (API.editable ? '<button type="button" class="mny-add soft" data-evpadd="' + key + '">+ Add an item</button>' : '') + '</div></div>';
       }).join('') : '<div class="mny-empty">Add what it’ll cost: venue, food, outfits, travel… Rough guesses are fine.</div>') +
       (API.editable ? '<button type="button" class="mny-add" data-additem="' + ev.id + '">+ Add a cost</button>' : '') + '</div>' +
       (API.editable ? '<div class="mny-row" style="margin-top:12px"><span class="mny-sm">Money set aside for it:</span><span class="mny-cur"><input class="mny-gadd" data-for="ev:' + ev.id + '" inputmode="decimal" placeholder="Amount"></span><button type="button" class="btn" data-gadd="ev:' + ev.id + '" data-dir="1">Add</button><button type="button" class="btn ghost" data-gadd="ev:' + ev.id + '" data-dir="-1">Took out</button></div>' : '') + logHtml('ev:' + ev.id, ev) +
@@ -838,6 +861,7 @@
     else if (k === 'gasPrice') D.gasPrice = v;
     else if (k.indexOf('cui.') === 0) { var cp = id.split('|'), ci = cuRec(cp[0]).items.filter(function (x) { return x.id === cp[1]; })[0]; if (!ci) return; ci[k.slice(4)] = v; }
     else if (k.indexOf('cu.') === 0) { cuRec(id)[k.slice(3)] = v; }
+    else if (k.indexOf('evp.') === 0) { var pp = id.split('|'), evq = findIn('events', pp[0]), itq = evq && (evq.items || []).filter(function (x) { return x.id === pp[1]; })[0], pq0 = itq && (itq.parts || []).filter(function (x) { return x.id === pp[2]; })[0]; if (!pq0) return; if (k === 'evp.per') pq0.per = v ? 'guest' : ''; else pq0[k.slice(4)] = v; }
     else if (k.indexOf('evi.') === 0) { var ids = id.split('|'), ev1 = findIn('events', ids[0]); if (!ev1) return; var it0 = (ev1.items || []).filter(function (x) { return x.id === ids[1]; })[0]; if (!it0) return; it0[k.slice(4)] = v; }
     else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; var before = item[parts[1]]; item[parts[1]] = v;
       /* typing 0 on a debt counts what was left as your final payment, so the paid-off stats add up */
@@ -913,6 +937,15 @@
       var eva = findIn('events', t.getAttribute('data-additem')); if (!eva) return; eva.items = eva.items || []; var ni = { id: uid(), name: '', cost: '', paid: false }; eva.items.push(ni); save(); draw();
       var nf = root.querySelector('[data-id="' + eva.id + '|' + ni.id + '"]'); if (nf) nf.focus(); return;
     }
+    if ((t = e.target.closest('[data-evbreak]'))) { var bk = t.getAttribute('data-evbreak'), bp = bk.split('|'), be = findIn('events', bp[0]), bi = be && (be.items || []).filter(function (x) { return x.id === bp[1]; })[0]; if (!bi) return;
+      bi.parts = [{ id: uid(), name: '', qty: '1', each: bi.cost || '', per: '' }]; evOpen[bk] = true; save(); draw(); var pf = root.querySelector('[data-k="evp.name"][data-id="' + bk + '|' + bi.parts[0].id + '"]'); if (pf) pf.focus(); return; }
+    if ((t = e.target.closest('[data-evfold]'))) { var fk = t.getAttribute('data-evfold'); evOpen[fk] = evOpen[fk] === false; draw(); return; }
+    if ((t = e.target.closest('[data-evpadd]'))) { var ak = t.getAttribute('data-evpadd'), ap = ak.split('|'), ae = findIn('events', ap[0]), ai = ae && (ae.items || []).filter(function (x) { return x.id === ap[1]; })[0]; if (!ai) return;
+      var nq = { id: uid(), name: '', qty: '', each: '', per: '' }; ai.parts = (ai.parts || []).concat(nq); save(); draw(); var qf = root.querySelector('[data-k="evp.name"][data-id="' + ak + '|' + nq.id + '"]'); if (qf) qf.focus(); return; }
+    if ((t = e.target.closest('[data-evpdel]'))) { var dk = t.getAttribute('data-evpdel').split('|'), de = findIn('events', dk[0]), di2 = de && (de.items || []).filter(function (x) { return x.id === dk[1]; })[0]; if (!di2) return;
+      var last = (di2.parts || []).length === 1 ? di2.parts[0] : null; di2.parts = (di2.parts || []).filter(function (x) { return x.id !== dk[2]; });
+      if (!di2.parts.length) { di2.cost = last ? String(Math.round(partTotal(last, de) * 100) / 100 || '') : di2.cost; delete di2.parts; }   /* back to one line, keeping its amount */
+      save(); draw(); return; }
     if ((t = e.target.closest('[data-delitem]'))) {
       var pr = t.getAttribute('data-delitem').split('|'), evd = findIn('events', pr[0]); if (!evd) return;
       evd.items = (evd.items || []).filter(function (x) { return x.id !== pr[1]; }); save(); draw(); return;
@@ -1067,8 +1100,14 @@
     '.mny-sec-h{font-family:var(--font-head);font-weight:800;font-size:22px;margin:16px 0 2px}' +
     ':root[data-theme=holiday] .mny-sec-h{font-size:30px}:root[data-theme=holiday] .mny-card h3{font-size:25px}:root[data-theme=holiday] .mny-gname{font-family:var(--font-head);font-size:24px}' +
     '.mny-event .mny-stats{margin-top:4px}.mny-plan{margin:10px 0 0;background:var(--accent-soft);border-radius:10px;padding:8px 11px;font-size:14px}' +
+    '.mny-evbreak{background:none;border:0;padding:0 0 4px 2px;margin-top:-4px;font-size:12px;color:var(--accent);cursor:pointer;justify-self:start;text-align:left}.mny-evbreak:hover{text-decoration:underline}' +
+    '.mny-guests{width:90px}.mny-evg{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.mny-row.evitem.evgroup{grid-template-columns:22px minmax(120px,1fr) 118px 190px auto 96px 32px}.mny-evfold{border:0;background:none;font-size:14px;color:var(--muted);cursor:pointer;padding:0}' +
+    '.mny-evtot{display:flex;flex-direction:column;line-height:1.15}.mny-evtot b{font-size:16px}.mny-evtot small{font-size:11px;color:var(--muted)}' +
+    '.mny-evparts{margin:8px 0 2px 30px;display:flex;flex-direction:column;gap:6px}.mny-evph,.mny-evpart{display:grid;grid-template-columns:minmax(120px,1fr) 190px 14px 100px 80px 32px;gap:8px;align-items:center}.mny-evph{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.mny-evph span:nth-child(5),.mny-evpt{text-align:right}' +
+    '.mny-evq{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.mny-evq>input{width:96px}.mny-evq .mny-chk{font-size:12px;gap:4px}.mny-evq small{flex-basis:100%;font-size:11px;color:var(--muted)}.mny-x{color:var(--muted);text-align:center}.mny-evpart .mny-cur input{width:100%}' +
+    '@container (max-width:700px){.mny-evph{display:none}.mny-evpart{grid-template-columns:1fr 1fr 32px}.mny-evpart>input:first-child{grid-column:1/3}.mny-evpart .mny-del{grid-column:3;grid-row:1}.mny-x{display:none}.mny-evparts{margin-left:6px}.mny-row.evitem.evgroup{grid-template-columns:22px 1fr 1fr 32px}.mny-row.evitem.evgroup>input{grid-column:2/4}.mny-row.evitem.evgroup .mny-del{grid-column:4;grid-row:1}}' +
     '.mny-rows:has(.evitem){container-type:inline-size}.mny-row.evitem{display:grid;grid-template-columns:minmax(140px,1fr) 118px 190px auto 96px 32px;gap:8px;align-items:center}.mny-row.evitem .mny-cur input{width:100%}.mny-evpaid{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.mny-evpaid .mny-cur{flex:1}.mny-evleft{white-space:nowrap}' +
-    '@container (max-width:700px){.mny-row.evitem{grid-template-columns:1fr 1fr 32px}.mny-row.evitem>input:first-child{grid-column:1/3}.mny-row.evitem .mny-del{grid-column:3;grid-row:1}.mny-row.evitem .mny-evleft{grid-column:1/-1}}' +
+    '@container (max-width:700px){.mny-row.evitem,.mny-row.evitem.evgroup{display:flex;flex-wrap:wrap;gap:8px}.mny-row.evitem>*{order:3}.mny-row.evitem .mny-evfold{order:0}.mny-rows .mny-row.evitem>input:first-of-type{order:1;flex:1 1 calc(100% - 80px)}.mny-row.evitem .mny-del{order:2}.mny-row.evitem>.mny-cur,.mny-row.evitem .mny-evtot{flex:0 1 120px}.mny-row.evitem .mny-evpaid{flex:1 1 170px}.mny-row.evitem .mny-evleft:empty,.mny-row.evitem .mny-evpaid:empty{display:none}}' +
     '.mny-row.evitem>input:first-child{flex:1 1 200px}.mny-row.evitem.done>input:first-child{text-decoration:line-through;opacity:.6}' +
     '.mny-add.soft{border-style:dotted;color:var(--muted)}' +
     '.mny-dsel{display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap}.mny-dsel select{padding:7px 6px!important}.mny-dsel select[data-part=d]{width:62px}.mny-dclr{color:var(--faint);font-size:12px;padding:4px}' +
