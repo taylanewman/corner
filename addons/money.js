@@ -367,7 +367,7 @@
     if (s.left > 0 && g0 && !need) ideas.push('Add to <b>' + esc(g0.name || 'your savings goal') + '</b> (' + money(num(g0.saved)) + ' of ' + money(num(g0.target)) + ')');
     if (s.left > 0 && focus) ideas.push('Pay extra on <b>' + esc(focus.name || 'your focus debt') + '</b> (your focus debt)');
     var t = today(), nexts = dues(add(t, -5), add(t, 31)).filter(needsTick).slice(0, 4);
-    return '<div class="mny-card"><h3>' + esc(monthName(s.y, s.m)) + '</h3>' +
+    return winCards() + '<div class="mny-card"><h3>' + esc(monthName(s.y, s.m)) + '</h3>' +
       (s.payIn + s.sideIn === 0 ? '<p class="mny-p">Add your paychecks in <a href="#" class="mny-link" data-tab="bills">Bills &amp; paydays</a> to see your month.</p>' : '') +
       '<div class="mny-sum">' +
         '<div><span>You’ll get</span><b>' + money(s.payIn + s.sideIn) + '</b></div>' +
@@ -455,7 +455,7 @@
   /* --- Debts --- */
   function debtsView() {
     var live = liveDebts(), owe = live.reduce(function (a, d) { return a + num(d.balance); }, 0);
-    var h = '';
+    var h = winCards();
     if (live.length) {
       var A = simulate('snowball'), B = simulate('avalanche'), mine = D.style === 'avalanche' ? B : A, other = D.style === 'avalanche' ? A : B;
       var ord0 = order(D.style), diff = Math.round(Math.abs(A.interest - B.interest)), nowYm = ymNow();
@@ -488,7 +488,7 @@
     var stale = D.debts.filter(function (d) { return num(d.balance) > 0 && aprOf(d) > 0 && (d.balAt || d.added || '') && (P(today()) - P(d.balAt || d.added)) / 864e5 > 31; });
     var won = D.debts.filter(function (d) { return num(d.balance) <= 0 && d.paidOff; }), paidTot = paidSoFar();
     if (paidTot > 0 || won.length) h += '<div class="mny-card mny-wins"><h3>🏆 Progress</h3>' + (paidTot > 0 ? '<p class="mny-p">You’ve paid <b>' + money(paidTot) + '</b> off your debts since you started logging payments.</p>' : '') +
-      (won.length ? '<div class="mny-sm" style="margin-bottom:4px"><b>Paid off</b></div>' + won.map(function (d) { return '<div class="mny-wonrow">🎉 <b>' + esc(d.name || 'Debt') + '</b> <span class="mny-sm">· ' + short(d.paidOff) + ', ' + P(d.paidOff).getFullYear() + '</span></div>'; }).join('') : '') + '</div>';
+      (won.length ? '<div class="mny-sm" style="margin-bottom:4px"><b>Paid off</b></div>' + won.map(function (d) { return '<details class="mny-wonrow"><summary>🎉 <b>' + esc(d.name || 'Debt') + '</b> <span class="mny-sm">· ' + short(d.paidOff) + ', ' + P(d.paidOff).getFullYear() + ' · See stats</span></summary>' + winBody(d) + '</details>'; }).join('') : '') + '</div>';
     if (stale.length) h += '<div class="mny-card mny-check"><b>🧾 Monthly check:</b> interest changes balances a little each month. Look at your latest statement and type the real balance for ' + stale.map(function (d) { return '<button type="button" class="mny-link" data-goedit="debts:' + d.id + '">' + esc(d.name || 'this debt') + '</button>'; }).join(', ') + '.</div>';
     h += '<div class="mny-card" id="mny-debts"><h3>Your debts</h3><p class="mny-p">Change anything right in the boxes; ✕ removes a debt. Made a payment? Type it next to <b>Paid</b> and the balance goes down. Fill in what you know. Interest % is on your statement or card app (often called APR). Last year’s taxes owed? Add it here as “IRS”.</p>' + debtRows(true) + '</div>';
     return h;
@@ -674,10 +674,63 @@
   function payDebt(d, amt, key) {
     amt = Math.min(Math.round(amt * 100) / 100, num(d.balance)); if (!(amt > 0)) return 0;
     d.balance = String(Math.round((num(d.balance) - amt) * 100) / 100); d.payments = (d.payments || []).concat({ id: uid(), d: today(), a: amt, key: key || '' }).slice(-120);
-    if (num(d.balance) <= 0.005) { d.balance = '0'; d.paidOff = today(); API.toast('🎉 ' + (d.name || 'That debt') + ' is paid off!'); } else API.toast('Paid ' + money(amt) + ' on ' + (d.name || 'that debt') + ' · ' + money(num(d.balance)) + ' left');
+    if (num(d.balance) <= 0.005) { markPaidOff(d); API.toast('🎉 ' + (d.name || 'That debt') + ' is paid off!'); } else API.toast('Paid ' + money(amt) + ' on ' + (d.name || 'that debt') + ' · ' + money(num(d.balance)) + ' left');
     return amt;
   }
-  function unpayDebt(d, pid) { var p0 = (d.payments || []).filter(function (x) { return x.id === pid; })[0]; if (!p0) return; d.balance = String(Math.round((num(d.balance) + num(p0.a)) * 100) / 100); d.paidOff = ''; d.payments = d.payments.filter(function (x) { return x.id !== pid; }); }
+  function unpayDebt(d, pid) { var p0 = (d.payments || []).filter(function (x) { return x.id === pid; })[0]; if (!p0) return; d.balance = String(Math.round((num(d.balance) + num(p0.a)) * 100) / 100); d.paidOff = ''; d.win = null; d.payments = d.payments.filter(function (x) { return x.id !== pid; }); }
+  /* ---- paid-off celebration: stats are saved the moment a debt hits $0 ---- */
+  function mBetween(a, b) { var x = P(a), y = P(b); return Math.max(1, (y.getFullYear() - x.getFullYear()) * 12 + y.getMonth() - x.getMonth() + (y.getDate() >= x.getDate() ? 0 : -1) + 1); }
+  function minOnly(bal, apr, mn) { var r = apr / 1200, n = 0, it = 0; if (!(mn > 0)) return null; while (bal > 0.005 && n < 600) { var i = bal * r; if (mn <= i + 0.005) return null; bal += i; it += i; bal -= Math.min(mn, bal); n++; } return n >= 600 ? null : { months: n, interest: it }; }
+  function winStats(d) {
+    var pays = (d.payments || []).slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }), paid = pays.reduce(function (a, x) { return a + num(x.a); }, 0);
+    var end = d.paidOff || today(), first = pays.length ? pays[0].d : (d.added || end), months = mBetween(first, end), apr = aprOf(d);
+    /* balance when you started paying: the amount that your logged payments, with interest, brought to $0 */
+    var startOf = function (B) { var b = B, mi = 0, ym0 = first.slice(0, 7); pays.forEach(function (x) { var k = ymGap(ym0, x.d.slice(0, 7)); while (mi < k) { b += b * apr / 1200; mi++; } b -= num(x.a); }); return b; };
+    var lo = 0, hi = Math.max(paid, 1), start = paid;
+    if (pays.length && apr > 0) { for (var it = 0; it < 50; it++) { var mid = (lo + hi) / 2; if (startOf(mid) > 0) hi = mid; else lo = mid; } start = Math.round(lo * 100) / 100; }
+    var mo = minOnly(start, apr, num(d.min)), actualInt = Math.max(0, paid - start);
+    var live = liveDebts().filter(function (x) { return x.id !== d.id; }), ord = order(D.style).filter(function (x) { return x.id !== d.id; }), sim = simulate(D.style), next = ord[0];
+    var owe = live.reduce(function (a, x) { return a + num(x.balance); }, 0), all = paidSoFar();
+    return { at: end, paid: Math.round(paid * 100) / 100, months: months, start: start, apr: apr, perMonth: Math.round(start * apr / 1200 * 100) / 100,
+      sooner: mo ? Math.max(0, mo.months - months) : null, never: !mo && num(d.min) > 0 && apr > 0, saved: mo ? Math.max(0, Math.round(mo.interest - actualInt)) : null,
+      freed: num(d.min), next: next ? next.name || 'your next debt' : '', nextBy: next && sim.done[next.id] ? sim.done[next.id] : '',
+      nth: D.debts.filter(function (x) { return num(x.balance) <= 0 && x.paidOff; }).length, total: D.debts.length, allPaid: Math.round(all), pct: all + owe > 0 ? Math.round(all / (all + owe) * 100) : 100 };
+  }
+  function moYr(n) { var y = Math.floor(n / 12), m = n % 12; return (y ? y + ' yr' + (y > 1 ? 's' : '') : '') + (y && m ? ' ' : '') + (m || !y ? m + ' mo' : ''); }
+  function winBody(d) {
+    var w = d.win || winStats(d), st = function (l, v, sub) { return '<div class="mny-winst"><span>' + l + '</span><b>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+    return '<div class="mny-winsts">' +
+      (w.paid > 0 ? st('You paid', money(w.paid), 'over ' + moYr(w.months)) : st('Paid off in', moYr(w.months), '')) +
+      (w.sooner ? st('Sooner than minimums only', moYr(w.sooner), w.saved ? 'and ≈ ' + money(w.saved) + ' less interest' : '') : w.never ? st('Minimums only', 'never', 'it would never have been paid off') : '') +
+      (w.perMonth >= 1 ? st('Interest it was costing', '≈ ' + money(w.perMonth) + '/mo', 'not anymore') : '') +
+      (w.freed > 0 ? st('Freed up', '+' + money(w.freed) + '/mo', w.next && D.rollover !== false ? 'now rolling into ' + esc(w.next) : '') : '') + '</div>' +
+      (w.next ? '<div class="mny-winnext">Next up: <b>' + esc(w.next) + '</b>' + (w.nextBy ? ', on track to be gone by <b>' + ymNice(w.nextBy) + '</b>' : '') + '.</div>' : '<div class="mny-winnext"><b>That was your last debt. You’re debt-free! 🥳</b></div>') +
+      '<div class="mny-winbar"><span style="width:' + Math.min(100, w.pct) + '%"></span></div><div class="mny-sm">' + w.pct + '% of your debt paid off since you started · ' + money(w.allPaid) + ' total</div>';
+  }
+  function winCards() {
+    return D.debts.filter(function (d) { return num(d.balance) <= 0 && d.paidOff && !d.winHidden && (P(today()) - P(d.paidOff)) / 864e5 <= 14; }).map(function (d) {
+      var w = d.win || winStats(d);
+      return '<div class="mny-card mny-wincard"><div class="mny-winh"><span class="mny-winemo">🎉</span><div><b>' + esc(d.name || 'A debt') + ' is paid off!</b><div class="mny-sm">' + short(d.paidOff) + ', ' + P(d.paidOff).getFullYear() + ' · debt ' + w.nth + ' of ' + w.total + ' gone</div></div>' +
+        (API.editable ? '<button type="button" class="mny-del" data-winhide="' + d.id + '" aria-label="Close">✕</button>' : '') + '</div>' + winBody(d) + '</div>';
+    }).join('');
+  }
+  /* one short burst of confetti (skipped in calm mode or when the device asks for less motion) */
+  function confetti() {
+    try {
+      if (document.body.classList.contains('calm') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+      var c = document.createElement('canvas'), x = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight;
+      c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999'; document.body.appendChild(c);
+      var cols = ['#ec4899', '#8b5cf6', '#3b82f6', '#22c55e', '#facc15', '#f97316'], ps = [];
+      for (var i = 0; i < 160; i++) ps.push({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[i % cols.length] });
+      var t0 = performance.now();
+      (function f(t) {
+        var k = (t - t0) / 2600; x.clearRect(0, 0, W, H);
+        ps.forEach(function (p) { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.globalAlpha = Math.max(0, 1 - Math.max(0, k - .6) / .4); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
+        if (k < 1) requestAnimationFrame(f); else c.remove();
+      })(t0);
+    } catch (e) {}
+  }
+  function markPaidOff(d) { d.balance = '0'; d.paidOff = today(); d.winHidden = false; d.win = winStats(d); setTimeout(confetti, 50); }
   function paidSoFar() { return D.debts.reduce(function (a, d) { return a + (d.payments || []).reduce(function (b, x) { return b + num(x.a); }, 0); }, 0); }
   function logOwner(gid) { if (gid === 'cushion') return D.cushion; if (gid.indexOf('ev:') === 0) return findIn('events', gid.slice(3)); return findIn('goals', gid); }
   function logHtml(gid, o) {
@@ -724,7 +777,7 @@
     else if (k.indexOf('cui.') === 0) { var cp = id.split('|'), ci = cuRec(cp[0]).items.filter(function (x) { return x.id === cp[1]; })[0]; if (!ci) return; ci[k.slice(4)] = v; }
     else if (k.indexOf('cu.') === 0) { cuRec(id)[k.slice(3)] = v; }
     else if (k.indexOf('evi.') === 0) { var ids = id.split('|'), ev1 = findIn('events', ids[0]); if (!ev1) return; var it0 = (ev1.items || []).filter(function (x) { return x.id === ids[1]; })[0]; if (!it0) return; it0[k.slice(4)] = v; }
-    else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; item[parts[1]] = v; if (k === 'debt.balance') { item.balAt = today(); if (num(v) > 0) item.paidOff = ''; } }
+    else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; item[parts[1]] = v; if (k === 'debt.balance') { item.balAt = today(); if (num(v) > 0) { item.paidOff = ''; item.win = null; } else if (String(v).trim() !== '' && !item.paidOff) { markPaidOff(item); API.toast('🎉 ' + (item.name || 'That debt') + ' is paid off!'); } } }
     save();
     /* redraw on change (not every keystroke) so numbers and plans update */
     /* date boxes: don't redraw while you're still typing the date (it would reset the year) - wait until you leave the box */
@@ -812,6 +865,7 @@
     if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
     if ((t = e.target.closest('[data-unpay]'))) { var up = t.getAttribute('data-unpay').split('|'), upd = findIn('debts', up[0]); if (!upd) return; unpayDebt(upd, up[1]); save(); draw(); API.toast('Undid that payment'); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
+    if ((t = e.target.closest('[data-winhide]'))) { var wd = findIn('debts', t.getAttribute('data-winhide')); if (wd) { wd.winHidden = true; save(); draw(); } return; }
     if ((t = e.target.closest('[data-irs]'))) { var di = findIn('debts', t.getAttribute('data-irs')); if (di) { di.kind = 'irs'; if (!di.irsPen) di.irsPen = '0.25'; save(); draw(); } return; }
     if ((t = e.target.closest('[data-irsno]'))) { var dn = findIn('debts', t.getAttribute('data-irsno')); if (dn) { dn.kind = 'other'; save(); draw(); } return; }
     if ((t = e.target.closest('[data-hidemoved]'))) { hideMoved = !!t.checked; draw(); return; }
@@ -866,6 +920,10 @@
     '.mny-row.inc>input:first-child,.mny-row.bill>input:first-child,.mny-row.debt>input:first-child{flex:1 1 180px}' +
     '.mny-notes{flex:1 1 200px}' +
     '.mny-rows:has(.payout){container-type:inline-size}' +
+    '.mny-wincard{border-color:color-mix(in srgb,var(--green,#22c55e) 45%,var(--line))}.mny-winh{display:flex;align-items:center;gap:10px}.mny-winh b{font-size:16px}.mny-winh .mny-del{margin-left:auto}.mny-winemo{font-size:28px}.mny-winh .mny-sm{display:block;margin-top:2px}' +
+    '.mny-winsts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0 10px}.mny-winst{background:var(--surface-2);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:1px}.mny-winst span{font-size:12px;color:var(--muted)}.mny-winst b{font-size:18px}.mny-winst small{font-size:12px;color:var(--muted)}' +
+    '.mny-winnext{font-size:14px;margin-bottom:8px}.mny-winbar{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin-bottom:4px}.mny-winbar span{display:block;height:100%;background:var(--green,#22c55e);border-radius:5px}' +
+    'details.mny-wonrow summary{cursor:pointer;list-style:none;padding:3px 0}details.mny-wonrow summary::-webkit-details-marker{display:none}details.mny-wonrow[open]{padding-bottom:8px}' +
     '.mny-irs{margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:var(--surface-2)}.mny-irsnote{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}.mny-irsnote b{color:var(--text)}.mny-irs .mny-cur input{width:110px}.mny-irsask{margin:6px 0;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mny-link-btn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}' +
     '.mny-row.payout.moved>:not(.mny-chk):not(.mny-del){opacity:.55}.mny-older{margin-top:10px}.mny-older summary{cursor:pointer;font-size:13px;color:var(--muted)}' +
     '.mny-row.payout{display:grid;grid-template-columns:auto minmax(140px,1fr) 118px auto auto 32px;grid-template-areas:"date from amt rate moved del" "aside aside aside aside aside aside";gap:6px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}' +
@@ -961,6 +1019,7 @@
         D = norm(d); loaded = true;
         if (!d && (D.incomes.length || D.bills.length)) D.setupDone = true;
         if (migratedNow && api.editable) { migratedNow = false; save(); }
+        if (api.editable) { var bf = D.debts.filter(function (x) { return num(x.balance) <= 0 && x.paidOff && !x.win; }); if (bf.length) { bf.forEach(function (x) { x.win = winStats(x); }); save(); draw(); } }
         draw(); refreshToday();
       }, function () { D = norm(null); loaded = true; draw(); });
       api.watch(function (d) { if (!d || dirty || saveT || Date.now() - editsAt < 2000 || JSON.stringify(d) === lastSent) return; D = norm(d); loaded = true; if (!root || !root.contains(document.activeElement)) draw(); refreshToday(); });
