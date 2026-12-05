@@ -96,3 +96,4 @@ Corner (private version)
 2026-12-04  Money: tick-to-pay fix, clickable payoff list, debts in payoff order
 2026-12-04  Money: centre-burst confetti, slower total roll with drop badge
 2026-12-04  Money: regular confetti splash
+2026-12-04  Money: partial payments on big-event costs

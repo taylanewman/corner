@@ -619,9 +619,11 @@
   }
   /* big events (e.g. a wedding): a date, a list of costs, and money set aside for it */
   function monthsUntil(date) { if (!date) return 0; var a = P(today()), b = P(date); return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth())); }
+  /* a cost can be paid in full (tick) or bit by bit (deposit / partial payments) */
+  function evPaid(x) { var c = num(x.cost); return x.paid ? c : Math.min(c || Infinity, num(x.paidAmt)); }
   function eventCard(ev) {
     var items = ev.items || [], total = items.reduce(function (a, x) { return a + num(x.cost); }, 0);
-    var paid = items.filter(function (x) { return x.paid; }).reduce(function (a, x) { return a + num(x.cost); }, 0), pot = num(ev.saved);
+    var paid = items.reduce(function (a, x) { return a + evPaid(x); }, 0), pot = num(ev.saved);
     var need = Math.max(0, total - paid - pot), mo = monthsUntil(ev.date), per = need > 0 ? (mo > 0 ? need / mo : need) : 0;
     var ready = total > 0 ? Math.min(1, (paid + pot) / total) : 0;
     return '<div class="mny-card mny-event"><div class="mny-goal-h">' + ring(paid + pot, total) +
@@ -634,9 +636,12 @@
       '<div class="mny-lbl" style="margin:12px 0 6px">What it costs</div><div class="mny-rows">' +
       (items.length ? items.map(function (x) {
         var key = ev.id + '|' + x.id;
-        return '<div class="mny-row evitem' + (x.paid ? ' done' : '') + '"><input data-k="evi.name" data-id="' + key + '" placeholder="e.g. Venue, Photographer, Dress" value="' + esc(x.name || '') + '"' + RO() + '>' +
+        var pd = evPaid(x), c = num(x.cost), full = x.paid || (c > 0 && pd >= c - 0.005), part = !full && pd > 0;
+        return '<div class="mny-row evitem' + (full ? ' done' : '') + '"><input data-k="evi.name" data-id="' + key + '" placeholder="e.g. Venue, Photographer, Dress" value="' + esc(x.name || '') + '"' + RO() + '>' +
           '<span class="mny-cur"><input data-k="evi.cost" data-id="' + key + '" inputmode="decimal" placeholder="Cost" value="' + esc(x.cost || '') + '"' + RO() + '></span>' +
-          '<label class="mny-chk"><input type="checkbox" data-k="evi.paid" data-id="' + key + '"' + (x.paid ? ' checked' : '') + RO() + '> Paid</label>' +
+          (x.paid ? '<span class="mny-evpaid"></span>' : '<label class="mny-sm mny-evpaid">Paid so far <span class="mny-cur"><input data-k="evi.paidAmt" data-id="' + key + '" inputmode="decimal" placeholder="0" value="' + esc(x.paidAmt || '') + '"' + RO() + '></span></label>') +
+          '<label class="mny-chk"><input type="checkbox" data-k="evi.paid" data-id="' + key + '"' + (x.paid ? ' checked' : '') + RO() + '> Paid in full</label>' +
+          '<span class="mny-sm mny-evleft">' + (part ? '<b>' + money(c - pd) + '</b> left' : full && !x.paid ? '✓ all paid' : '') + '</span>' +
           (API.editable ? '<button type="button" class="mny-del" data-delitem="' + key + '" aria-label="Remove">✕</button>' : '') + '</div>';
       }).join('') : '<div class="mny-empty">Add what it’ll cost: venue, food, outfits, travel… Rough guesses are fine.</div>') +
       (API.editable ? '<button type="button" class="mny-add" data-additem="' + ev.id + '">+ Add a cost</button>' : '') + '</div>' +
@@ -1061,6 +1066,8 @@
     '.mny-gname{font-weight:700;font-size:15px!important;width:100%}.mny-goal .mny-row+.mny-row{margin-top:8px}' +
     '.mny-sec-h{font-family:var(--font-head);font-weight:700;font-size:16px;margin:10px 0 0}' +
     '.mny-event .mny-stats{margin-top:4px}.mny-plan{margin:10px 0 0;background:var(--accent-soft);border-radius:10px;padding:8px 11px;font-size:14px}' +
+    '.mny-rows:has(.evitem){container-type:inline-size}.mny-row.evitem{display:grid;grid-template-columns:minmax(140px,1fr) 118px 190px auto 96px 32px;gap:8px;align-items:center}.mny-row.evitem .mny-cur input{width:100%}.mny-evpaid{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.mny-evpaid .mny-cur{flex:1}.mny-evleft{white-space:nowrap}' +
+    '@container (max-width:700px){.mny-row.evitem{grid-template-columns:1fr 1fr 32px}.mny-row.evitem>input:first-child{grid-column:1/3}.mny-row.evitem .mny-del{grid-column:3;grid-row:1}.mny-row.evitem .mny-evleft{grid-column:1/-1}}' +
     '.mny-row.evitem>input:first-child{flex:1 1 200px}.mny-row.evitem.done>input:first-child{text-decoration:line-through;opacity:.6}' +
     '.mny-add.soft{border-style:dotted;color:var(--muted)}' +
     '.mny-dsel{display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap}.mny-dsel select{padding:7px 6px!important}.mny-dsel select[data-part=d]{width:62px}.mny-dclr{color:var(--faint);font-size:12px;padding:4px}' +
