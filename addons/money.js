@@ -746,11 +746,12 @@
       c.setAttribute('aria-hidden', 'true'); c.className = 'mny-confetti'; c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999'; document.body.appendChild(c);
       var cols = ['#ec4899', '#8b5cf6', '#3b82f6', '#22c55e', '#facc15', '#f97316', '#ef4444', '#14b8a6'], ps = [], N = Math.min(800, Math.round(W * H / 1700)), R = Math.hypot(W, H) / 2;
       /* one big burst from the middle that reaches every corner, then drifts down */
-      for (var i = 0; i < N; i++) { var a = Math.random() * 6.283, sp = (.35 + Math.random() * .75) * R / 34; ps.push({ x: W / 2, y: H / 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, s: 8 + Math.random() * 10, r: Math.random() * 6.28, vr: (Math.random() - .5) * .35, c: cols[i % cols.length], round: i % 5 === 0 }); }
+      /* a classic splash: shoots up and out from the middle at mixed speeds, then rains down */
+      for (var i = 0; i < N; i++) { var a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.25, sp = Math.sqrt(H) * (.25 + .95 * Math.pow(Math.random(), .8)) * 1.05; ps.push({ x: W / 2 + (Math.random() - .5) * 40, y: H * .55 + (Math.random() - .5) * 30, vx: Math.cos(a) * sp * (W / H > 1.2 ? 1.5 : 1), vy: Math.sin(a) * sp, s: 8 + Math.random() * 10, r: Math.random() * 6.28, vr: (Math.random() - .5) * .35, c: cols[i % cols.length], round: i % 5 === 0, dl: Math.random() * 6 }); }
       var t0 = performance.now(), DUR = 4000;
       (function f(t) {
         var k = (t - t0) / DUR; x.clearRect(0, 0, W, H);
-        ps.forEach(function (p) { p.vx *= .965; p.vy = p.vy * .965 + .16; p.x += p.vx; p.y += p.vy; p.r += p.vr; if (p.y > H + 20) return; x.save(); x.globalAlpha = k > .75 ? Math.max(0, (1 - k) / .25) : 1; x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; if (p.round) { x.beginPath(); x.arc(0, 0, p.s / 3, 0, 6.28); x.fill(); } else x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
+        ps.forEach(function (p) { if (p.dl > 0) { p.dl--; return; } p.vx *= .975; p.vy = p.vy * .975 + .32; if (p.vy > 4.5) p.vy = 4.5 + (p.vy - 4.5) * .5; p.x += p.vx + Math.sin((t - t0) / 260 + p.r) * .6; p.y += p.vy; p.r += p.vr; if (p.y > H + 20) return; x.save(); x.globalAlpha = k > .75 ? Math.max(0, (1 - k) / .25) : 1; x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; if (p.round) { x.beginPath(); x.arc(0, 0, p.s / 3, 0, 6.28); x.fill(); } else x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
         if (k < 1) requestAnimationFrame(f); else c.remove();
       })(t0);
     } catch (e) {}
