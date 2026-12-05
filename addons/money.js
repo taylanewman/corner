@@ -691,16 +691,23 @@
     var mo = minOnly(start, apr, num(d.min)), actualInt = Math.max(0, paid - start);
     var live = liveDebts().filter(function (x) { return x.id !== d.id; }), ord = order(D.style).filter(function (x) { return x.id !== d.id; }), sim = simulate(D.style), next = ord[0];
     var owe = live.reduce(function (a, x) { return a + num(x.balance); }, 0), all = paidSoFar();
+    var startOfDebt = function (x) { return x.startBal != null ? num(x.startBal) : num(x.balance) + (x.payments || []).reduce(function (a, q) { return a + num(q.a); }, 0); };
+    var totalStart = D.debts.reduce(function (a, x) { return a + startOfDebt(x); }, 0);
     return { at: end, paid: Math.round(paid * 100) / 100, months: months, start: start, apr: apr, perMonth: Math.round(start * apr / 1200 * 100) / 100,
       sooner: mo ? Math.max(0, mo.months - months) : null, never: !mo && num(d.min) > 0 && apr > 0, saved: mo ? Math.max(0, Math.round(mo.interest - actualInt)) : null,
       freed: num(d.min), next: next ? next.name || 'your next debt' : '', nextBy: next && sim.done[next.id] ? sim.done[next.id] : '',
+      thisStart: Math.round(startOfDebt(d)), totalStart: Math.round(totalStart), totalNow: Math.round(owe),
       nth: D.debts.filter(function (x) { return num(x.balance) <= 0 && x.paidOff; }).length, total: D.debts.length, allPaid: Math.round(all), pct: all + owe > 0 ? Math.round(all / (all + owe) * 100) : 100 };
   }
   function moYr(n) { var y = Math.floor(n / 12), m = n % 12; return (y ? y + ' yr' + (y > 1 ? 's' : '') : '') + (y && m ? ' ' : '') + (m || !y ? m + ' mo' : ''); }
   function winBody(d) {
     var w = d.win || winStats(d), R = function (v, pre, suf, fmt) { return '<b data-roll="' + v + '"' + (pre ? ' data-pre="' + pre + '"' : '') + (suf ? ' data-suf="' + suf + '"' : '') + (fmt ? ' data-fmt="' + fmt + '"' : '') + '>' + (pre || '') + (fmt === 'pct' ? v + '%' : money(v)) + (suf || '') + '</b>'; };
     var st = function (l, v, sub, cls) { return '<div class="mny-winst' + (cls ? ' ' + cls : '') + '"><span>' + l + '</span>' + v + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
-    return '<div class="mny-winsts">' +
+    if (w.totalStart == null) { var w2 = winStats(d); w = Object.assign({}, w2, w); w.totalStart = w2.totalStart; w.totalNow = w2.totalNow; w.thisStart = w2.thisStart; }
+    var RD = function (from, to) { return '<b data-roll="' + to + '" data-from="' + from + '">' + money(to) + '</b>'; };
+    return (w.totalStart > 0 ? '<div class="mny-wintot"><div><span>All your debt</span><div class="mny-wintotn"><s>' + money(w.totalStart) + '</s> → ' + RD(w.totalStart, w.totalNow) + '</div><small>' + (w.totalNow > 0 ? money(w.totalStart - w.totalNow) + ' gone since you started' : 'all of it, gone 🥳') + '</small></div>' +
+        (w.thisStart > 0 ? '<div><span>' + esc(d.name || 'This debt') + '</span><div class="mny-wintotn sm"><s>' + money(w.thisStart) + '</s> → ' + RD(w.thisStart, 0) + '</div><small>when you added it → now</small></div>' : '') + '</div>' : '') +
+      '<div class="mny-winsts">' +
       (w.saved ? st('Interest you saved', R(w.saved, '≈ '), 'paid off ' + moYr(w.sooner) + ' sooner than minimums only', 'big') : w.sooner ? st('Sooner than minimums only', '<b>' + moYr(w.sooner) + '</b>', '', 'big') : w.never ? st('Minimums only', '<b>never</b>', 'it would never have been paid off', 'big') : '') +
       (w.paid > 0 ? st('You paid', R(Math.round(w.paid)), 'over ' + moYr(w.months)) : st('Paid off', '<b>✓ $0 left</b>', '')) +
       (w.perMonth >= 1 ? st('Interest it was costing', R(Math.round(w.perMonth), '≈ ', '/mo'), 'not anymore') : '') +
@@ -739,10 +746,10 @@
     [].forEach.call((scope || root).querySelectorAll('[data-winid]'), function (card) {
       var id = card.getAttribute('data-winid'); if (rolled[id]) return; rolled[id] = 1; if (calm) return;
       [].forEach.call(card.querySelectorAll('[data-roll]'), function (el, ix) {
-        var to = +el.getAttribute('data-roll'), fmt = el.getAttribute('data-fmt'), pre = el.getAttribute('data-pre') || '', suf = el.getAttribute('data-suf') || '', t0 = performance.now() + ix * 120, D = 1300;
+        var to = +el.getAttribute('data-roll'), from = +(el.getAttribute('data-from') || 0), fmt = el.getAttribute('data-fmt'), pre = el.getAttribute('data-pre') || '', suf = el.getAttribute('data-suf') || '', t0 = performance.now() + ix * 120, D = 1300;
         var show = function (v) { el.textContent = pre + (fmt === 'pct' ? Math.round(v) + '%' : money(Math.round(v))) + suf; };
-        show(0);
-        (function f(t) { if (!el.isConnected) return; var k = Math.min(1, Math.max(0, (t - t0) / D)), e = 1 - Math.pow(1 - k, 3); show(to * e); if (k < 1) requestAnimationFrame(f); })(performance.now());
+        show(from);
+        (function f(t) { if (!el.isConnected) return; var k = Math.min(1, Math.max(0, (t - t0) / D)), e = 1 - Math.pow(1 - k, 3); show(from + (to - from) * e); if (k < 1) requestAnimationFrame(f); })(performance.now());
       });
     });
   }
@@ -795,6 +802,7 @@
     else if (k.indexOf('evi.') === 0) { var ids = id.split('|'), ev1 = findIn('events', ids[0]); if (!ev1) return; var it0 = (ev1.items || []).filter(function (x) { return x.id === ids[1]; })[0]; if (!it0) return; it0[k.slice(4)] = v; }
     else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; var before = item[parts[1]]; item[parts[1]] = v;
       /* typing 0 on a debt counts what was left as your final payment, so the paid-off stats add up */
+      if (k === 'debt.balance' && num(v) > 0 && !(item.payments || []).length && !item.paidOff) item.startBal = num(v);   /* still setting it up: this is where it starts */
       if (k === 'debt.balance' && String(v).trim() !== '' && num(v) <= 0 && num(before) > 0 && !item.paidOff) item.payments = (item.payments || []).concat({ id: uid(), d: today(), a: Math.round(num(before) * 100) / 100, key: 'typed0' }).slice(-120); if (k === 'debt.balance') { item.balAt = today(); if (num(v) > 0) { item.paidOff = ''; item.win = null; } else if (String(v).trim() !== '' && !item.paidOff) { markPaidOff(item); API.toast('🎉 ' + (item.name || 'That debt') + ' is paid off!'); } } }
     save();
     /* redraw on change (not every keystroke) so numbers and plans update */
@@ -939,7 +947,7 @@
     '.mny-notes{flex:1 1 200px}' +
     '.mny-rows:has(.payout){container-type:inline-size}' +
     '.mny-wincard{border-color:color-mix(in srgb,var(--green,#22c55e) 45%,var(--line))}.mny-winh{display:flex;align-items:center;gap:10px}.mny-winh b{font-size:16px}.mny-winh .mny-del{margin-left:auto}.mny-winemo{font-size:28px}.mny-winh .mny-sm{display:block;margin-top:2px}' +
-    '.mny-winsts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0 10px}.mny-winst{background:var(--surface-2);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:1px}.mny-winst span{font-size:12px;color:var(--muted)}.mny-winst b{font-size:18px}.mny-winst small{font-size:12px;color:var(--muted)}.mny-winst.big{background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface-2))}.mny-winst.big b{font-size:24px;color:color-mix(in srgb,var(--green,#16a34a) 75%,var(--text))}.mny-winst b{font-variant-numeric:tabular-nums}' +
+    '.mny-winsts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0 10px}.mny-winst{background:var(--surface-2);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:1px}.mny-winst span{font-size:12px;color:var(--muted)}.mny-winst b{font-size:18px}.mny-winst small{font-size:12px;color:var(--muted)}.mny-wintot{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}.mny-wintot>div{flex:1 1 220px;border:1px solid var(--line);border-radius:10px;padding:9px 12px}.mny-wintot span{font-size:12px;color:var(--muted)}.mny-wintot small{display:block;font-size:12px;color:var(--muted)}.mny-wintotn{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.mny-wintotn.sm{font-size:18px}.mny-wintotn s{color:var(--muted);font-weight:500;text-decoration-thickness:2px}.mny-winst.big{background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface-2))}.mny-winst.big b{font-size:24px;color:color-mix(in srgb,var(--green,#16a34a) 75%,var(--text))}.mny-winst b{font-variant-numeric:tabular-nums}' +
     '.mny-winnext{font-size:14px;margin-bottom:8px}.mny-winbar{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin-bottom:4px}.mny-winbar span{display:block;height:100%;background:var(--green,#22c55e);border-radius:5px}' +
     'details.mny-wonrow summary{cursor:pointer;list-style:none;padding:3px 0}details.mny-wonrow summary::-webkit-details-marker{display:none}details.mny-wonrow[open]{padding-bottom:8px}' +
     '.mny-irs{margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:var(--surface-2)}.mny-irsnote{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}.mny-irsnote b{color:var(--text)}.mny-irs .mny-cur input{width:110px}.mny-irsask{margin:6px 0;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mny-link-btn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}' +
@@ -1038,6 +1046,8 @@
         if (!d && (D.incomes.length || D.bills.length)) D.setupDone = true;
         if (migratedNow && api.editable) { migratedNow = false; save(); }
         if (api.editable) {
+          var sb = false; D.debts.forEach(function (x) { if (x.startBal == null && (num(x.balance) > 0 || (x.payments || []).length)) { x.startBal = Math.round((num(x.balance) + (x.payments || []).reduce(function (a, q) { return a + num(q.a); }, 0)) * 100) / 100; sb = true; } });
+          if (sb) save();
           D.debts.forEach(function (x) { if (!x.paidOff && String(x.balance == null ? '' : x.balance).trim() !== '' && num(x.balance) <= 0 && ((x.payments || []).length || x.balAt)) { var lp = (x.payments || []).map(function (q) { return q.d; }).sort().pop(); x.paidOff = lp || x.balAt || today(); x.winHidden = false; } });
           var bf = D.debts.filter(function (x) { return num(x.balance) <= 0 && x.paidOff && !x.win; }); if (bf.length) { bf.forEach(function (x) { x.win = winStats(x); }); save(); draw(); } }
         draw(); refreshToday();
