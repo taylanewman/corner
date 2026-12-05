@@ -120,7 +120,8 @@
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
   /* past due dates from before you added a bill aren't shown as unpaid/late */
-  function needsTick(o) { return !o.paid && !o.autopay && !(o.before && o.date < today()); }
+  /* a just-ticked debt payment stays on screen while it asks "lower the balance?" */
+  function needsTick(o) { return (lowerAsk && lowerAsk.key === o.key) || (!o.paid && !o.autopay && !(o.before && o.date < today())); }
   function occ(b, date) { var key = b.id + ':' + date; return { key: key, id: b.id, name: b.name, amount: b.amount, date: date, autopay: b.autopay, kind: b.kind, paid: !!D.paid[key] }; }
 
   /* ---------------- debt plan: plain sorting + month-by-month math ---------------- */
@@ -153,6 +154,11 @@
     return liveDebts().slice().sort(function (a, b) {
       return style === 'avalanche' ? (effApr(b) - effApr(a)) || (num(a.balance) - num(b.balance)) : (num(a.balance) - num(b.balance)) || (effApr(b) - effApr(a));
     });
+  }
+  /* the order debts will actually be gone (by payoff date), same list everywhere */
+  function payoffOrder(style, sim) {
+    sim = sim || simulate(style);
+    return order(style).map(function (d, ix) { return { d: d, ix: ix, when: sim.done[d.id] || '9999-99' }; }).sort(function (x, y) { return x.when < y.when ? -1 : x.when > y.when ? 1 : x.ix - y.ix; }).map(function (x) { return x.d; });
   }
   function simulate(style) {
     var ds = order(style).map(function (d) { return { id: d.id, name: d.name, bal: num(d.balance), r: (isIrs(d) ? irsRate(d) : num(d.apr)) / 1200, pen: isIrs(d) ? irsPen(d) / 100 : 0, penLeft: isIrs(d) ? irsPenLeft(d) : 0, min: num(d.min), promo: d.promoEnd || '', fee: num(d.fee), feeMonth: d.feeMonth ? +d.feeMonth : 0,
@@ -316,7 +322,10 @@
       ' · works out to about <b>' + (Math.round(aprOf(x) * 10) / 10) + '%</b> a year. ' + (capHit ? '' : 'The penalty stops at 25% of the original tax (' + m$(Math.round((num(x.irsBase) || num(x.balance)) * 25) / 100) + '). ') + 'Estimates: your IRS online account shows the exact amounts.</div></div>';
   }
   function debtRows(detail) {
-    return '<div class="mny-rows">' + (D.debts.length ? D.debts.map(function (x) {
+    var pos = {}; payoffOrder(D.style).forEach(function (d, ix) { pos[d.id] = ix; });
+    var rank = function (x) { return fresh[x.id] ? 200000 + fresh[x.id] : pos[x.id] != null ? pos[x.id] : (num(x.balance) <= 0 && x.paidOff ? 100000 : 50000); };
+    var sorted = D.debts.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return (rank(a.x) - rank(b.x)) || (a.i - b.i); }).map(function (o) { return o.x; });
+    return '<div class="mny-rows">' + (D.debts.length ? sorted.map(function (x) {
       return '<div class="mny-debt" data-row="' + x.id + '"><div class="mny-row debt"><input data-k="debt.name" data-id="' + x.id + '" placeholder="e.g. Visa, Car loan, IRS 2025" value="' + esc(x.name || '') + '"' + RO() + '>' +
         '<label class="mny-sm">Owe <span class="mny-cur"><input data-k="debt.balance" data-id="' + x.id + '" inputmode="decimal" value="' + esc(x.balance || '') + '"' + RO() + '></span></label>' +
         (isIrs(x) ? '<label class="mny-sm">IRS interest % ' + i('irs') + '<input data-k="debt.irsRate" data-id="' + x.id + '" inputmode="decimal" placeholder="' + IRS_RATE + '" value="' + esc(x.irsRate == null ? '' : x.irsRate) + '"' + RO() + '></label>'
@@ -460,7 +469,7 @@
       var A = simulate('snowball'), B = simulate('avalanche'), mine = D.style === 'avalanche' ? B : A, other = D.style === 'avalanche' ? A : B;
       var ord0 = order(D.style), diff = Math.round(Math.abs(A.interest - B.interest)), nowYm = ymNow();
       /* show debts in the order they'll actually be gone; anything the payment wipes out this month goes first */
-      var ord = ord0.map(function (d, ix) { return { d: d, ix: ix, when: mine.done[d.id] || '9999-99' }; }).sort(function (x, y) { return x.when < y.when ? -1 : x.when > y.when ? 1 : x.ix - y.ix; }).map(function (x) { return x.d; });
+      var ord = payoffOrder(D.style, mine);
       var focus = ord0.filter(function (d) { return mine.done[d.id] !== nowYm; })[0] || ord0[0];
       var doneNow = ord.filter(function (d) { return mine.done[d.id] === nowYm; });
       var tooLow = live.filter(function (d) { return num(d.min) > 0 && num(d.min) <= (num(d.balance) - promoTotal(d)) * aprOf(d) / 1200 && !d.promoEnd && num(d.balance) - promoTotal(d) > 0.01; });
@@ -480,7 +489,7 @@
         '<p class="mny-sm mny-cmpn">' + (diff >= 1 && !A.stuck && !B.stuck ? (B.interest < A.interest ? '“Save most” costs <b>' + money(diff) + ' less</b> in interest overall. “Quick wins” gets small debts gone sooner, which can feel more motivating.' : '“Quick wins” costs <b>' + money(diff) + ' less</b> here, so it’s the better deal too.') : 'Both ways cost about the same here, so pick whichever feels better.') + '</p>' +
         '<div class="mny-row"><span class="mny-lbl">Extra each month ' + i('extra') + '</span><span class="mny-cur"><input data-k="extra" data-id="x" inputmode="decimal" placeholder="0" value="' + esc(D.extra || '') + '"' + RO() + '></span></div>' +
         (freedDebts().length ? '<label class="mny-chk" style="margin:-2px 0 8px"><input type="checkbox" data-k="rollover" data-id="x"' + (D.rollover !== false ? ' checked' : '') + RO() + '> Keep paying what used to go to ' + freedDebts().map(function (d) { return '<b>' + esc(d.name || 'a paid-off debt') + '</b>'; }).join(', ') + ' (+' + money(freedDebts().reduce(function (a, d) { return a + num(d.min); }, 0)) + '/month) toward the next debt</label>' : '') +
-        '<div class="mny-order"><div class="mny-sm mny-ordh">In the order they’ll be paid off</div>' + ord.map(function (d, ix) { var now = mine.done[d.id] === nowYm; return '<div' + (now ? ' class="now"' : '') + '><span class="n">' + (ix + 1) + '</span>' + esc(d.name || 'Debt') + (now ? ' <span class="mny-fin">🏁 last payment this month</span>' : '') + '<span class="grow"></span><span class="mny-sm">paid off ' + (mine.done[d.id] ? ymNice(mine.done[d.id]) : '—') + '</span></div>'; }).join('') + '</div>' +
+        '<div class="mny-order"><div class="mny-sm mny-ordh">In the order they’ll be paid off</div>' + ord.map(function (d, ix) { var now = mine.done[d.id] === nowYm; return '<div class="mny-ordrow' + (now ? ' now' : '') + '" data-goedit="debts:' + esc(d.id) + '" role="button" tabindex="0" title="Show this debt below"><span class="n">' + (ix + 1) + '</span>' + esc(d.name || 'Debt') + (now ? ' <span class="mny-fin">🏁 last payment this month</span>' : '') + '<span class="grow"></span><span class="mny-sm">paid off ' + (mine.done[d.id] ? ymNice(mine.done[d.id]) : '—') + '</span></div>'; }).join('') + '</div>' +
         timeline(ord, mine) +
         (tooLow.length ? '<p class="mny-warn">Heads up: the minimum on ' + tooLow.map(function (d) { return '<b>' + esc(d.name || 'a debt') + '</b>'; }).join(', ') + ' barely covers (or doesn’t cover) its interest, so the balance won’t shrink much without extra.</p>' : '') +
         '</div>';
@@ -663,11 +672,17 @@
     if (!el._mny) {
       el._mny = true;
       el.addEventListener('click', function (e) {
-        var p = e.target.closest('[data-paid]'); if (p) { e.stopPropagation(); togglePaid(p.getAttribute('data-paid')); refreshToday(); return; }
+        var p = e.target.closest('[data-paid]'); if (p) { e.stopPropagation(); togglePaid(p.getAttribute('data-paid'), true); refreshToday(); return; }
+        var lw = e.target.closest('[data-lower]'); if (lw) { e.stopPropagation(); answerLower(lw); return; }
         if (e.target.closest('[data-mny-open]')) { e.stopPropagation(); tab = 'bills'; API.openView(); }
       });
     }
     return true;
+  }
+  function answerLower(t) {
+    var la = lowerAsk; lowerAsk = null;
+    if (la && t.getAttribute('data-lower') === 'yes') { var box = t.closest('.mny-lower'), li2 = box && box.querySelector('#mny-lowamt'), ld = findIn('debts', la.id); if (ld) payDebt(ld, li2 ? num(li2.value) : la.amt, la.key); }
+    save(); draw(); refreshToday();
   }
   /* paying a debt: lowers the balance and keeps a little history you can undo */
   var lowerAsk = null;
@@ -820,7 +835,7 @@
     else { var parts = k.split('.'), item = findIn(LIST[parts[0]], id); if (!item) return; var before = item[parts[1]]; item[parts[1]] = v;
       /* typing 0 on a debt counts what was left as your final payment, so the paid-off stats add up */
       if (k === 'debt.balance' && num(v) > 0 && !(item.payments || []).length && !item.paidOff) item.startBal = num(v);   /* still setting it up: this is where it starts */
-      if (k === 'debt.balance' && String(v).trim() !== '' && num(v) <= 0 && num(before) > 0 && !item.paidOff) item.payments = (item.payments || []).concat({ id: uid(), d: today(), a: Math.round(num(before) * 100) / 100, key: 'typed0' }).slice(-120); if (k === 'debt.balance') { item.balAt = today(); if (num(v) > 0) { item.paidOff = ''; item.win = null; } else if (String(v).trim() !== '' && !item.paidOff) { markPaidOff(item); API.toast('🎉 ' + (item.name || 'That debt') + ' is paid off!'); } } }
+      if (k === 'debt.balance' && String(v).trim() !== '' && num(v) <= 0 && num(before) > 0 && !item.paidOff) item.payments = (item.payments || []).concat({ id: uid(), d: today(), a: Math.round(num(before) * 100) / 100, key: 'typed0' }).slice(-120); if (k === 'debt.balance') { item.balAt = today(); if (num(v) > 0) { item.paidOff = ''; item.win = null; } else if (String(v).trim() !== '' && !item.paidOff && num(before) > 0) { markPaidOff(item); API.toast('🎉 ' + (item.name || 'That debt') + ' is paid off!'); } } }
     save();
     /* redraw on change (not every keystroke) so numbers and plans update */
     /* date boxes: don't redraw while you're still typing the date (it would reset the year) - wait until you leave the box */
@@ -836,7 +851,7 @@
   function settleFresh(e) {
     var ids = Object.keys(fresh); if (!ids.length || !root) return;
     var t = e.target, moved = ids.filter(function (id) {
-      var el = root.querySelector('.mny-row.payout [data-id="' + id + '"]'), row = el && el.closest('.mny-row.payout');
+      var el = root.querySelector('.mny-row.payout [data-id="' + id + '"], .mny-debt[data-row="' + id + '"]'), row = el && (el.closest('.mny-debt') || el.closest('.mny-row.payout'));
       return !row || !(t && row.contains(t));
     });
     if (moved.length) { moved.forEach(function (id) { delete fresh[id]; }); if (ptrDown) settlePending = true; else setTimeout(draw, 0); }
@@ -859,7 +874,7 @@
     if ((t = e.target.closest('[data-tab]'))) { e.preventDefault(); tab = t.getAttribute('data-tab'); tip = null; draw(); return; }
     if ((t = e.target.closest('[data-jump]'))) { var je = root.querySelector('#' + t.getAttribute('data-jump')); if (je) { je.scrollIntoView({ behavior: 'smooth', block: 'start' }); flash(je); } return; }
     if ((t = e.target.closest('[data-goedit]'))) {
-      var ge = t.getAttribute('data-goedit').split(':'); if (tab !== ge[0]) { tab = ge[0]; draw(); }
+      var ge = t.getAttribute('data-goedit').split(':'); if (tab !== ge[0] || settlePending) { settlePending = false; tab = ge[0]; draw(); }
       var row = root.querySelector('[data-row="' + ge[1] + '"]'); if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); flash(row); var f0 = row.querySelector('input'); if (f0) setTimeout(function () { f0.focus({ preventScroll: true }); }, 350); }
       return;
     }
@@ -881,7 +896,7 @@
       if (L === 'bills' || L === 'debts') row.added = today();
       if (L === 'debts') row.promos = [];
       if (L === 'cars') { row.name = ''; row.per = 'week'; }
-      if (L === 'side') fresh[row.id] = ++freshN;
+      if (L === 'side' || L === 'debts') fresh[row.id] = ++freshN;
       D[L].push(row); save(); draw();
       var f = root.querySelector('[data-id="' + row.id + '"]:not([type=date])'); if (f) f.focus(); return;
     }
@@ -904,7 +919,7 @@
       return;
     }
     if ((t = e.target.closest('[data-paid]'))) { togglePaid(t.getAttribute('data-paid'), true); return; }
-    if ((t = e.target.closest('[data-lower]'))) { var la = lowerAsk; lowerAsk = null; if (la && t.getAttribute('data-lower') === 'yes') { var ld = findIn('debts', la.id), li2 = root.querySelector('#mny-lowamt'); if (ld) payDebt(ld, li2 ? num(li2.value) : la.amt, la.key); } save(); draw(); return; }
+    if ((t = e.target.closest('[data-lower]'))) { answerLower(t); return; }
     if ((t = e.target.closest('[data-debtpay]'))) { var dpid = t.getAttribute('data-debtpay'), dpd2 = findIn('debts', dpid), dpi2 = root.querySelector('.mny-payin[data-for="' + dpid + '"]'), dpa2 = num(dpi2 && dpi2.value); if (!dpd2) return; if (!dpa2 && dpi2 && String(dpi2.value).trim() === '') dpa2 = num(dpd2.min); if (!dpa2) { dpi2 && dpi2.focus(); return; } payDebt(dpd2, dpa2, ''); save(); draw(); return; }
     if ((t = e.target.closest('[data-unpay]'))) { var up = t.getAttribute('data-unpay').split('|'), upd = findIn('debts', up[0]); if (!upd) return; unpayDebt(upd, up[1]); save(); draw(); API.toast('Undid that payment'); return; }
     if ((t = e.target.closest('[data-style]'))) { D.style = t.getAttribute('data-style'); save(); draw(); return; }
@@ -1012,7 +1027,7 @@
     '.mny-seg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--surface-2)}.mny-seg button{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}.mny-seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}' +
     '.mny-card .mny-row+.mny-row{margin-top:8px}' +
     '.mny-order{margin-top:12px;display:flex;flex-direction:column;gap:6px}.mny-order>div{display:flex;align-items:center;gap:8px;font-size:14px}.mny-order .mny-ordh{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:11px}' +
-    '.mny-order>div.now .n{border-color:color-mix(in srgb,var(--green,#22c55e) 60%,var(--line-2));background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface))}.mny-fin{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface-2));color:color-mix(in srgb,var(--green,#16a34a) 80%,var(--text))}' +
+    '.mny-ordrow{cursor:pointer;border-radius:8px;padding:2px 4px;margin:0 -4px}.mny-ordrow:hover,.mny-ordrow:focus-visible{background:var(--surface-2);outline:none}.mny-order>div.now .n{border-color:color-mix(in srgb,var(--green,#22c55e) 60%,var(--line-2));background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface))}.mny-fin{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--green,#22c55e) 14%,var(--surface-2));color:color-mix(in srgb,var(--green,#16a34a) 80%,var(--text))}' +
     '.mny .mny-link{color:var(--text);font-weight:700;text-decoration:none;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);white-space:nowrap}.mny .mny-link:hover{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}' +
     '.mny-paidrow{gap:6px}.mny-paidrow .btn.sm{padding:4px 12px}.mny-won{font-weight:700;color:#15803d}' +
     '.mny-lower{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 6px 30px;padding:7px 10px;border-radius:9px;background:var(--surface-2);font-size:13px}' +
@@ -1074,6 +1089,7 @@
     mount: function (el, api) {
       API = API || api; ensureCss(); root = el;
       el.addEventListener('toggle', function (e) { var dt = e.target; if (dt && dt.open && dt.classList && dt.classList.contains('mny-wonrow')) { delete rolled[dt.getAttribute('data-winid')]; rollIn(dt.parentNode); } }, true);
+      el.addEventListener('keydown', function (e) { var r = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.mny-ordrow'); if (r) { e.preventDefault(); r.click(); } });
       el.addEventListener('input', onInput); el.addEventListener('change', onInput); el.addEventListener('click', onClick); el.addEventListener('focusout', onFocusOut);
       draw();
     },
