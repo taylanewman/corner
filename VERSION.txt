@@ -94,3 +94,4 @@ Corner (private version)
 2026-12-04  Money: paid-off pop-up, whole-screen confetti, empty Paid box pays the minimum
 2026-12-04  Money: clearer payoff order list
 2026-12-04  Money: tick-to-pay fix, clickable payoff list, debts in payoff order
+2026-12-04  Money: centre-burst confetti, slower total roll with drop badge
