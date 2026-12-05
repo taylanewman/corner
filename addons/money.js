@@ -145,6 +145,9 @@
   /* gas: miles you drive ÷ miles per gallon × price per gallon */
   function carMonthlyMiles(c) { var m = num(c.miles); return c.per === 'day' ? m * 365 / 12 : c.per === 'month' ? m : m * 52 / 12; }
   function gasMonthly() { var pr = num(D.gasPrice); if (!pr) return 0; return D.cars.reduce(function (a, c) { var mpg = num(c.mpg); return a + (mpg ? carMonthlyMiles(c) / mpg * pr : 0); }, 0); }
+  /* minimums of debts you've paid off: by default they keep going toward the next debt (the snowball) */
+  function freedDebts() { return D.debts.filter(function (d) { return num(d.balance) <= 0 && d.paidOff && num(d.min) > 0; }); }
+  function freedAmt() { return D.rollover === false ? 0 : freedDebts().reduce(function (a, d) { return a + num(d.min); }, 0); }
   function liveDebts() { return D.debts.filter(function (d) { return num(d.balance) > 0; }); }
   function order(style) {
     return liveDebts().slice().sort(function (a, b) {
@@ -155,7 +158,7 @@
     var ds = order(style).map(function (d) { return { id: d.id, name: d.name, bal: num(d.balance), r: (isIrs(d) ? irsRate(d) : num(d.apr)) / 1200, pen: isIrs(d) ? irsPen(d) / 100 : 0, penLeft: isIrs(d) ? irsPenLeft(d) : 0, min: num(d.min), promo: d.promoEnd || '', fee: num(d.fee), feeMonth: d.feeMonth ? +d.feeMonth : 0,
       promos: (d.promos || []).filter(function (q) { return num(q.amount) > 0 && q.by; }).map(function (q) { return { amt: num(q.amount), by: ymOf(q.by) }; }) }; });
     if (!ds.length) return { months: 0, interest: 0, done: {}, stuck: false };
-    var budget = ds.reduce(function (a, d) { return a + d.min; }, 0) + num(D.extra);
+    var budget = ds.reduce(function (a, d) { return a + d.min; }, 0) + num(D.extra) + freedAmt();
     var t = P(today()), y = t.getFullYear(), m = t.getMonth(), interest = 0, done = {}, n = 0, lost = {}, lastYm = '';
     while (n < 600 && ds.some(function (d) { return d.bal > 0.005; })) {
       var ym = y + '-' + ('0' + (m + 1)).slice(-2); lastYm = ym; n++;
@@ -476,6 +479,7 @@
         }).join('') + '</div>' +
         '<p class="mny-sm mny-cmpn">' + (diff >= 1 && !A.stuck && !B.stuck ? (B.interest < A.interest ? '“Save most” costs <b>' + money(diff) + ' less</b> in interest overall. “Quick wins” gets small debts gone sooner, which can feel more motivating.' : '“Quick wins” costs <b>' + money(diff) + ' less</b> here, so it’s the better deal too.') : 'Both ways cost about the same here, so pick whichever feels better.') + '</p>' +
         '<div class="mny-row"><span class="mny-lbl">Extra each month ' + i('extra') + '</span><span class="mny-cur"><input data-k="extra" data-id="x" inputmode="decimal" placeholder="0" value="' + esc(D.extra || '') + '"' + RO() + '></span></div>' +
+        (freedDebts().length ? '<label class="mny-chk" style="margin:-2px 0 8px"><input type="checkbox" data-k="rollover" data-id="x"' + (D.rollover !== false ? ' checked' : '') + RO() + '> Keep paying what used to go to ' + freedDebts().map(function (d) { return '<b>' + esc(d.name || 'a paid-off debt') + '</b>'; }).join(', ') + ' (+' + money(freedDebts().reduce(function (a, d) { return a + num(d.min); }, 0)) + '/month) toward the next debt</label>' : '') +
         '<div class="mny-order"><div class="mny-sm mny-ordh">In the order they’ll be paid off</div>' + ord.map(function (d, ix) { var now = mine.done[d.id] === nowYm; return '<div' + (now ? ' class="now"' : '') + '><span class="n">' + (now ? '✓' : ix + 1 - doneNow.length) + '</span>' + esc(d.name || 'Debt') + (now ? ' <span class="mny-sm">· this month’s payment finishes it</span>' : '') + '<span class="grow"></span><span class="mny-sm">paid off ' + (mine.done[d.id] ? ymNice(mine.done[d.id]) : '—') + '</span></div>'; }).join('') + '</div>' +
         timeline(ord, mine) +
         (tooLow.length ? '<p class="mny-warn">Heads up: the minimum on ' + tooLow.map(function (d) { return '<b>' + esc(d.name || 'a debt') + '</b>'; }).join(', ') + ' barely covers (or doesn’t cover) its interest, so the balance won’t shrink much without extra.</p>' : '') +
@@ -709,6 +713,7 @@
     }
     if (k === 'car.mpg' && el.tagName === 'SELECT' && !v) return;
     if (k === 'extra') D.extra = num(v);
+    else if (k === 'rollover') D.rollover = !!v;
     else if (k === 'taxRate') D.taxRate = Math.max(0, Math.min(60, num(v)));
     else if (k === 'showOnToday') D.showOnToday = !!v;
     else if (k === 'cgoal' || k === 'cush.target') D.cushion.goal = num(v);
