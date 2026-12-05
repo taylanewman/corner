@@ -971,7 +971,7 @@
     '.mny-hero{border-radius:18px;padding:20px 22px;background:var(--grad-soft);border:1px solid var(--line)}' +
     '.mny-hero b{display:block;font-family:var(--font-head);font-size:21px;margin-bottom:4px}.mny-hero p{margin:0;color:var(--muted)}' +
     '.mny-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}' +
-    '.mny-card h3{margin:0 0 8px;font-family:var(--font-head);font-size:16px;display:flex;align-items:center;gap:6px}' +
+    '.mny-card h3{margin:0 0 8px;font-family:var(--font-head);font-size:19px;display:flex;align-items:center;gap:6px}' +
     '.mny-p{margin:0 0 10px;color:var(--muted);font-size:13.5px;line-height:1.5}' +
     '.mny-step{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}' +
     '.mny-tabs{display:flex;gap:4px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:3px;align-self:flex-start;max-width:100%}' +
@@ -1064,7 +1064,8 @@
     '.mny-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}' +
     '.mny-goal-h{display:flex;align-items:center;gap:14px;margin-bottom:10px}.mny-goal-h .mny-ring{margin:0;flex:none}.mny-goal-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.mny-goal-t h3{margin:0}' +
     '.mny-gname{font-weight:700;font-size:15px!important;width:100%}.mny-goal .mny-row+.mny-row{margin-top:8px}' +
-    '.mny-sec-h{font-family:var(--font-head);font-weight:700;font-size:16px;margin:10px 0 0}' +
+    '.mny-sec-h{font-family:var(--font-head);font-weight:800;font-size:22px;margin:16px 0 2px}' +
+    ':root[data-theme=holiday] .mny-sec-h{font-size:30px}:root[data-theme=holiday] .mny-card h3{font-size:25px}:root[data-theme=holiday] .mny-gname{font-family:var(--font-head);font-size:24px}' +
     '.mny-event .mny-stats{margin-top:4px}.mny-plan{margin:10px 0 0;background:var(--accent-soft);border-radius:10px;padding:8px 11px;font-size:14px}' +
     '.mny-rows:has(.evitem){container-type:inline-size}.mny-row.evitem{display:grid;grid-template-columns:minmax(140px,1fr) 118px 190px auto 96px 32px;gap:8px;align-items:center}.mny-row.evitem .mny-cur input{width:100%}.mny-evpaid{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.mny-evpaid .mny-cur{flex:1}.mny-evleft{white-space:nowrap}' +
     '@container (max-width:700px){.mny-row.evitem{grid-template-columns:1fr 1fr 32px}.mny-row.evitem>input:first-child{grid-column:1/3}.mny-row.evitem .mny-del{grid-column:3;grid-row:1}.mny-row.evitem .mny-evleft{grid-column:1/-1}}' +
