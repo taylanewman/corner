@@ -104,3 +104,4 @@ Corner (private version)
 2026-12-07  Plan tomorrow: move a task to today
 2026-12-07  Task pop-up: duplicate button
 2026-12-07  + Multiple: later dates aren't pinned to today
+2026-12-07  All tasks: No date filter

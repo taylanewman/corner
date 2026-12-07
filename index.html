@@ -1047,7 +1047,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261207215011';</script>
+<script>window.CORNER_BUILD='20261207215253';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1549,11 +1549,12 @@ function listView(ts,showProject,homeId){
     return '<section class="lgroup"><h3><span class="st st-'+s[0]+'"></span>'+s[1]+'<span class="count">'+arr.length+'</span></h3><div class="rows">'+arr.map(function(t){return row(t,showProject&&(!homeId||t.projectId!==homeId));}).join('')+'</div></section>';
   }).join('');
 }
-var FILTERS=[['open','Open'],['soon','Due this week'],['overdue','Overdue'],['stuck','Stuck'],['backburner','Backburner'],['done','Done'],['all','All']];
+var FILTERS=[['open','Open'],['soon','Due this week'],['overdue','Overdue'],['nodate','No date'],['stuck','Stuck'],['backburner','Backburner'],['done','Done'],['all','All']];
 function filterTask(t,f){
   if(f==='open')return t.status!=='done';
   if(f==='soon')return t.status!=='done'&&t.due&&daysUntil(t.due)>=0&&daysUntil(t.due)<=7;
   if(f==='overdue')return isOverdue(t);
+  if(f==='nodate')return t.status!=='done'&&!t.due;
   if(f==='done')return t.status==='done';
   if(f==='stuck')return stuckDays(t)>=0;
   if(f==='backburner')return t.backburner&&t.status!=='done';
