@@ -632,6 +632,11 @@ button.pchip:hover{border-color:var(--red)}
 .prompt.soft .p-ic{background:var(--surface-2);color:var(--purple)}
 .today-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:0}
 .side-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.side-card h3 .link-btn+.link-btn{margin-left:12px}
+.sl-prog{height:5px;border-radius:4px;background:var(--surface-2);overflow:hidden}.sl-prog span{display:block;height:100%;background:var(--accent);border-radius:4px}
+.sl-task{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.sl-task>b{font-size:16px}.sl-task .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sl-notes{font-size:13px;color:var(--muted);margin:6px 0 0;white-space:pre-wrap}
+.sl-qs{display:flex;flex-direction:column;gap:6px}.sl-q{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}.sl-q:hover,.sl-q:focus-visible{border-color:var(--accent);background:var(--accent-soft)}.sl-q b{flex:1;font-weight:600}.sl-q small{color:var(--muted);font-size:12px}
+.q-sortbtn{margin:0 6px 0 4px}
 .side-card h3{margin:0 0 10px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center}
 .mini{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);cursor:pointer;font-size:13px}
 .side-card .mini:first-of-type,.pk .mini:first-child,.tpl-l .mini:first-child{border-top:0}
@@ -1042,7 +1047,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261205022743';</script>
+<script>window.CORNER_BUILD='20261207155851';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2169,11 +2174,11 @@ function todayView(){
     (doneToday.length?'<section class="t-sec"><div class="done-today">'+ico.check+'<div><b>'+doneToday.length+' done today.</b> '+doneToday.map(function(t){return '<span class="dt-item" data-act="open-task" data-id="'+t.id+'" title="Open to edit or un-check">'+esc(t.title)+'</span>';}).join('')+'</div></div></section>':'')+
     '<section class="t-sec">'+prompts+'</section>';
   var side='<div class="side-card"><h3>Your week</h3>'+loadMeter(weekStart(),'This week')+loadMeter(addTo(weekStart(),7),'Next week')+'</div>'+
+    '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>'+
     '<div class="side-card"><h3>Waiting on others'+(stuck.length?'<span class="grow"></span><button class="link-btn sm" data-act="copy-stuck" data-id="all" title="Copy this list to paste anywhere">'+ico.copy+'Copy</button><button class="link-btn sm" data-act="open-alerts">Review</button>':'')+'</h3>'+
       (stuck.length>1?'<div class="wsort" role="group" aria-label="Sort waiting list">'+[['priority','Priority'],['longest','Longest'],['newest','Newest']].map(function(o){return '<button class="'+(ws===o[0]?'on':'')+'" data-act="wait-sort" data-id="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div>':'')+
       (stuck.length?stuck.slice(0,ui.waitAll?999:5).map(function(t){var a=stuckAlert(t);return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+esc(t.title)+'</span><span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(t.blocked.by==='supervisor'?W('Supervisor','Check-in'):W('Team','Someone else'))+' · '+stuckDays(t)+'d</span></div>';}).join('')+(stuck.length>5?'<button class="link-btn sm wmore" data-act="wait-all">'+(ui.waitAll?'Show fewer':'Show all '+stuck.length)+'</button>':''):'<div class="hint">Nobody is holding you up.</div>')+
-      (waitingDeps.length?'<div class="hint" style="margin-top:8px">'+ico.lock+' '+waitingDeps.length+' task'+(waitingDeps.length===1?'':'s')+' waiting on other tasks</div>':'')+'</div>'+
-    '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>';
+      (waitingDeps.length?'<div class="hint" style="margin-top:8px">'+ico.lock+' '+waitingDeps.length+' task'+(waitingDeps.length===1?'':'s')+' waiting on other tasks</div>':'')+'</div>';
   var adSlots=ADDONS.filter(function(a){return addonOn(a.id);}).map(function(a){return '<div class="side-card addon-today" data-addon-today="'+a.id+'" hidden></div>';}).join('');
   var nowM=new Date().getHours()*60+new Date().getMinutes();
   var sched=evsOn(TODAY).map(function(e){return {k:e.allDay?-1:evMins(e.start),e:e};}).concat(lt.filter(function(t){return t.due===TODAY&&t.time;}).map(function(t){return {k:evMins(t.time),t:t};})).sort(function(a,b){return a.k-b.k;});
@@ -2475,6 +2480,42 @@ function openPutUnder(tid){
   d.querySelector('#pu-new').addEventListener('submit',function(e){e.preventDefault();apply();});
   d.addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(!b)return;if(b.getAttribute('data-m')==='close')closeModal();else apply();});
 }
+/* go through stuck tasks that aren't under a question yet, one at a time */
+function openSortLoose(){
+  if(!editable)return;
+  var linked={};openQs().forEach(function(q){(q.taskIds||[]).forEach(function(id){linked[id]=1;});});
+  var list=stuckTasks().filter(function(t){return t.blocked.by==='supervisor'&&!linked[t.id];}).sort(function(a,b){return stuckDays(b)-stuckDays(a);}).map(function(t){return t.id;});
+  if(!list.length){toast('Everything is under a question 🎉');return;}
+  var i=0,done=0,d;
+  function step(){
+    if(i>=list.length){closeModal();commit();toast(done?'Sorted '+done+' task'+(done===1?'':'s')+' ✓':'Nothing changed');return;}
+    var t=task(list[i]);if(!t){i++;return step();}
+    var p=proj(t.projectId),qs=openQs();
+    var html='<div class="dlg-h"><h2>Which question is this waiting on?</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+      '<div class="sl-prog"><span style="width:'+Math.round(i/list.length*100)+'%"></span></div><p class="hint" style="margin:4px 0 10px">'+(i+1)+' of '+list.length+'</p>'+
+      '<div class="sl-task"><b>'+esc(t.title)+'</b><div class="meta">'+(p?'<span class="ptag" style="--c:'+esc(p.color)+'">'+esc(fullName(p))+'</span>':'')+stuckChip(t)+'</div>'+
+        (t.blocked.note?'<p class="hint" style="margin:6px 0 0">“'+esc(t.blocked.note)+'”</p>':'')+(t.notes?'<p class="sl-notes">'+esc(String(t.notes).slice(0,240))+(String(t.notes).length>240?'…':'')+'</p>':'')+
+        '<button class="link-btn sm" data-m="open">Open the full task ↗</button></div>'+
+      (qs.length?'<div class="sl-qs">'+qs.map(function(q){return '<button class="sl-q" data-q="'+q.id+'"><span>❓</span><b>'+esc(q.text)+'</b><small>'+((q.taskIds||[]).length?(q.taskIds||[]).length+' task'+((q.taskIds||[]).length===1?'':'s'):'')+'</small></button>';}).join('')+'</div>':'<p class="hint">No open questions yet. Write one below.</p>')+
+      '<form id="sl-new" class="today-add" style="margin-top:10px"><input name="q" placeholder="+ New question for this one" autocomplete="off"></form>'+
+      '<div class="dlg-f">'+(i>0?'<button class="btn ghost" data-m="back">← Back</button>':'')+'<span class="grow"></span><button class="btn ghost" data-m="skip">Skip</button><button class="btn ghost" data-m="close">Done for now</button></div>';
+    if(!d){d=openModal(html,'sm');wire();}else d.innerHTML=html;
+    var f=d.querySelector('.sl-q')||d.querySelector('#sl-new input');if(f)f.focus();
+  }
+  function put(qid){var q=S.questions.filter(function(x){return x.id===qid;})[0];if(!q)return;q.taskIds=(q.taskIds||[]);if(q.taskIds.indexOf(list[i])<0)q.taskIds.push(list[i]);done++;i++;step();}
+  function wire(){
+    d.addEventListener('submit',function(e){if(e.target.id!=='sl-new')return;e.preventDefault();var v=e.target.q.value.trim();if(!v)return;var nq={id:uid(),text:v,taskIds:[]};S.questions.push(nq);put(nq.id);});
+    d.addEventListener('click',function(e){
+      var qb=e.target.closest('[data-q]');if(qb){put(qb.getAttribute('data-q'));return;}
+      var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
+      if(m==='skip'){i++;step();}
+      else if(m==='back'){i=Math.max(0,i-1);step();}
+      else if(m==='open'){var tid=list[i];closeModal();commit();openTask(tid);}
+      else {closeModal();commit();if(done)toast('Sorted '+done+' task'+(done===1?'':'s')+' ✓');}
+    });
+  }
+  step();
+}
 function openAnswer(qid){
   var q=S.questions.filter(function(x){return x.id===qid;})[0];if(!q||!editable)return;
   var ts=qTasks(q).filter(function(t){return t.status!=='done'&&stuckDays(t)>=0;});
@@ -2508,7 +2549,7 @@ function meetingView(){
         (ts.length?'<div class="q-tasks">'+ts.map(function(t){return qChip(q,t);}).join('')+'</div>':'')+'</li>';}).join('')+'</ol>':'<div class="hint">No questions yet.</div>')+
       (editable?'<form id="mp-qadd" class="today-add no-present"><input name="q" placeholder="+ Add a question" autocomplete="off" aria-label="New question"></form>':'')+
       (function(){var linked={};openQs().forEach(function(q){(q.taskIds||[]).forEach(function(id){linked[id]=1;});});var loose=D.waiting.filter(function(t){return !linked[t.id];});
-        return editable&&loose.length?'<div class="q-loose no-present"><span class="hint">Not under a question yet:</span>'+loose.map(function(t){return '<button class="dep-chip link" data-act="q-put" data-id="'+t.id+'" title="Put under a question">'+esc(t.title)+'</button>';}).join('')+'</div>':'';})()+
+        return editable&&loose.length?'<div class="q-loose no-present"><span class="hint">Not under a question yet:</span>'+(loose.length>1||openQs().length?'<button class="btn sm primary q-sortbtn" data-act="q-sort" title="Go through them one at a time and pick a question for each">Sort '+(loose.length>1?'these '+loose.length:'it')+' one by one</button>':'')+loose.map(function(t){return '<button class="dep-chip link" data-act="q-put" data-id="'+t.id+'" title="Put under a question">'+esc(t.title)+'</button>';}).join('')+'</div>':'';})()+
       (function(){var ans=S.questions.filter(function(q){return q.answered;});return ans.length?'<details class="q-ans"><summary>Answered ('+ans.length+')</summary>'+ans.map(function(q){return '<div class="q-ansi"><b>✓ '+esc(q.text)+'</b>'+(q.answered.note?'<p>'+esc(q.answered.note)+'</p>':'')+'<small>'+fmtDue(q.answered.at)+(qTasks(q).length?' · '+qTasks(q).map(function(t){return esc(t.title);}).join(', '):'')+'</small>'+(editable?'<button class="link-btn sm no-present" data-act="q-reopen" data-id="'+q.id+'">Reopen</button>':'')+'</div>';}).join('')+'</details>':'';})()+
       (editable&&sugg.length?'<div class="mp-sugg no-present"><span class="hint">Suggestions:</span>'+sugg.map(function(q,i){return '<button class="dep-chip link" data-act="mp-qsug" data-i="'+i+'">+ '+esc(q)+'</button>';}).join('')+'</div>':'')+'</section>'+
     '<section class="mp-card good"><h3>'+ico.check+'Done since then <span class="count">'+D.done.length+'</span></h3>'+mpList(D.done,mpTask(function(t){return 'finished '+relDay(t.completedAt);}),'Nothing finished yet in this stretch.')+'</section>'+
@@ -3526,6 +3567,7 @@ root.addEventListener('click',function(e){
     case 'mp-qdel':S.questions=S.questions.filter(function(q){return q.id!==id;});commit();break;
     case 'mp-qsug':var D=prepData(),sgs=D.waiting.map(function(t){return {t:t,q:'Could you take a look at “'+t.title+'”?'};}).filter(function(o){return !S.questions.some(function(x){return x.text===o.q;});}),sg=sgs[+el.getAttribute('data-i')];if(sg){S.questions.push({id:uid(),text:sg.q,taskIds:[sg.t.id]});commit();}break;
     case 'q-link':openQPicker(id);break;
+    case 'q-sort':openSortLoose();break;
     case 'q-put':openPutUnder(id);break;
     case 'q-answer':openAnswer(id);break;
     case 'q-unlink':var qu=S.questions.filter(function(x){return x.id===id;})[0];if(qu){qu.taskIds=(qu.taskIds||[]).filter(function(x){return x!==el.getAttribute('data-t');});commit();}break;
