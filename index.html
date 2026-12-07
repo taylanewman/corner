@@ -1047,7 +1047,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261207155851';</script>
+<script>window.CORNER_BUILD='20261207180210';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2007,7 +2007,9 @@ function focusList(){
   var c=liveOpen().map(function(t){return {t:t,s:todayScore(t)};}).filter(function(x){return x.s>0;}).sort(function(a,b){return b.s-a.s;});
   var pinned=c.filter(function(x){return x.t.today===TODAY;}).map(function(x){return x.t;});
   var rest=c.filter(function(x){return x.t.today!==TODAY;}).map(function(x){return x.t;});
-  var list=pinned.concat(rest.slice(0,Math.max(0,5-pinned.length)));
+  /* due today or overdue always shows; only the extra suggestions are kept to a short list */
+  var dueNow=rest.filter(function(t){return t.due&&daysUntil(t.due)<=0;}),extra=rest.filter(function(t){return !(t.due&&daysUntil(t.due)<=0);});
+  var list=pinned.concat(dueNow,extra.slice(0,Math.max(0,5-pinned.length-dueNow.length)));
   var ord=S.focusOrder||[];if(!ord.length)return list;
   var pos={};ord.forEach(function(id,i){pos[id]=i;});
   var known=list.filter(function(t){return pos[t.id]!==undefined;}).sort(function(a,b){return pos[a.id]-pos[b.id];});
