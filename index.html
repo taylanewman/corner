@@ -1047,7 +1047,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261207210742';</script>
+<script>window.CORNER_BUILD='20261207215011';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3161,6 +3161,13 @@ function askPurpose(){
   d.addEventListener('click',function(e){var b=e.target.closest('[data-pp]');if(!b)return;
     S.settings.purpose=b.getAttribute('data-pp');S.settings.purposeAsked=true;closeModal();commit();toast(S.settings.purpose?'Set to Personal':'Set to Work / school');});
 }
+/* one-time repair (Dec 7): tasks added with + Multiple from Today got pinned even with a later date */
+function fixBunchPins(){
+  if(!editable||!S||!S.settings||S.settings.fixBunchPin1207)return;
+  var ids=['re0b4rjtqsg','00sqc43u77g','yo1cmssudfe','v03226oux1i','j7nb20av4v1','fcg1bacvbex','qahdltjvemn','dbsrejhvit3','4m1f594vm66','o35h69uvxpn','wzl73oww8d1','wl4fd3jwdym','vy8d108wm9g','jbprv07x03c','eg7jav6x60z','kbj4flcx9wm','ojahef5xe7h','a710vs4xih4'],n=0;
+  S.tasks.forEach(function(t){if(ids.indexOf(t.id)>=0&&t.today==='2026-12-07'&&t.due&&t.due>'2026-12-07'){t.today='';n++;}});
+  S.settings.fixBunchPin1207=true;commit();if(n)toast('Un-pinned '+n+' tasks that were added for later dates');
+}
 function edgeGlow(){
   if(S.settings.alertStyle!=='edge')return;
   var hot=liveOpen().filter(function(t){return taskHeat(t)==='hot';}).length,al=alertTasks().length;
@@ -3685,7 +3692,10 @@ function openBunch(txt,ctx){
   function count(){var n=rows.filter(function(r){return (r.title||'').trim();}).length;nEl.textContent=n?n+' task'+(n===1?'':'s'):'';[].forEach.call(d.querySelectorAll('[data-m="bk-all"],[data-m="bk-go"]'),function(b){b.disabled=!n;});}
   function addAfter(ix,carry){read();rows.splice(ix+1,0,{title:carry||'',due:'',prio:'med',pin:!!ctx.today});draw(ix+1);}
   box.addEventListener('input',function(){read();count();});
-  box.addEventListener('change',function(){read();});
+  box.addEventListener('change',function(e){
+    /* picking a later date un-pins it from Today (tick the sun again if you do want it today) */
+    if(e.target.classList&&e.target.classList.contains('bk-d')&&e.target.value>TODAY){var pin=e.target.closest('.bk-row').querySelector('.bk-pin input');if(pin)pin.checked=false;}
+    read();});
   box.addEventListener('keydown',function(e){
     var t=e.target;if(!t.classList.contains('bk-t'))return;var ix=+t.closest('.bk-row').getAttribute('data-ix');
     if(e.key==='Enter'){e.preventDefault();e.stopPropagation();addAfter(ix);}
@@ -3955,6 +3965,7 @@ function openTask(id,preset){
   function save(){
     collect();
     if(!t.title){var ti=d.querySelector('#f-title');ti.focus();ti.placeholder='Give the task a title';return;}
+    if(!orig&&preset.today&&t.today===TODAY&&t.due&&t.due>TODAY)t.today='';   /* given a later date while adding: it belongs on that day, not pinned to today */
     if(t.time&&!t.due&&(t.today===TODAY||(orig&&orig.today===TODAY)||preset.today))t.due=TODAY;   /* on today's list: a time means today */
     if(t.time&&!t.due){var fdd=d.querySelector('#f-due');fdd.focus();fdd.classList.add('flash');setTimeout(function(){fdd.classList.remove('flash');},1200);toast('A time needs a due date too');return;}
     var target=orig;
@@ -4022,7 +4033,7 @@ function openTask(id,preset){
     var m=b.getAttribute('data-m');
     if(m==='dup'&&orig&&editable){collect();
       var c=JSON.parse(JSON.stringify(t));c.id=uid();c.title=(c.title||orig.title)+' (copy)';c.created=TODAY;
-      if(c.status==='done')c.status='todo';c.completedAt='';c.doneAt='';c.skip='';
+      if(c.status==='done')c.status='todo';c.completedAt='';c.doneAt='';c.skip='';delete c.newStatus;delete c.newDoneOn;
       (c.subtasks||[]).forEach(function(x){x.id=uid();x.done=false;});(c.attachments||[]).forEach(function(x){x.id=uid();});
       c.order=S.tasks.reduce(function(a,x){return Math.max(a,+x.order||0);},0)+1;
       S.tasks.push(c);logAct('Duplicated “'+orig.title+'”',c);closeModal();commit();toast('Duplicated ✓ Here’s the copy');setTimeout(function(){openTask(c.id);},60);return;}
@@ -4207,7 +4218,7 @@ var justSaved=store.get('pm-justsaved');store.del('pm-justsaved');
       (function tryLoad(){
         attempt++;
         startDb(dbNs).then(function(){
-          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);
+          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);setTimeout(fixBunchPins,800);
         }).catch(function(e){
           dbMode=false;dbReady=false;
           try{console.warn('[projects] could not load saved data',e);}catch(_){}
