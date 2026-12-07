@@ -101,3 +101,4 @@ Corner (private version)
 2026-12-04  Money: big-event cost groups (amount × each, per guest) + guest count
 2026-12-07  Meeting prep: sort loose tasks into questions one by one; Today: Coming up above Waiting
 2026-12-07  Today: due-today and overdue tasks always in Your focus
+2026-12-07  Plan tomorrow: move a task to today

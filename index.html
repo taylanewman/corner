@@ -1047,7 +1047,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261207180210';</script>
+<script>window.CORNER_BUILD='20261207195100';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2075,8 +2075,8 @@ function openPlanDay(tmr){
     '<ol class="pd-list" id="pd-list"></ol>'+
     '<div class="dlg-f"><span class="hint">Nothing changes until you save.</span><span class="grow"></span><button class="btn ghost" data-m="close">Not now</button><button class="btn primary" data-m="use">Use this order</button></div>','pd-dlg');
   var ol=d.querySelector('#pd-list'),pend={},times={},menu='';
-  var TMR=addTo(PD,1),moveLabel=function(x){return x.kind==='delete'?'Delete':x.kind==='nottoday'?(tmr?'Not tomorrow':'Not today'):x.date===TMR?(tmr?'Day after':'Tomorrow'):fmtDue(x.date);};
-  function menuHtml(t,tmv){var pm=pend[t.id];return '<div class="pd-menu">'+(pm?'<button class="btn sm" data-pa="keep">↩ Keep it '+(tmr?'tomorrow':'today')+'</button>':'')+'<button class="btn sm" data-pa="tomorrow">'+(tmr?'Day after':'Tomorrow')+'</button><button class="btn sm" data-pa="date">📅 Pick a date…</button><button class="btn sm" data-pa="nottoday">'+(tmr?'Not tomorrow':'Not today')+'</button>'+
+  var TMR=addTo(PD,1),moveLabel=function(x){return x.kind==='delete'?'Delete':x.kind==='today'?'Today':x.kind==='nottoday'?(tmr?'Not tomorrow':'Not today'):x.date===TMR?(tmr?'Day after':'Tomorrow'):fmtDue(x.date);};
+  function menuHtml(t,tmv){var pm=pend[t.id];return '<div class="pd-menu">'+(pm?'<button class="btn sm" data-pa="keep">↩ Keep it '+(tmr?'tomorrow':'today')+'</button>':'')+''+(tmr?'<button class="btn sm" data-pa="today">☀️ Today</button>':'')+'<button class="btn sm" data-pa="tomorrow">'+(tmr?'Day after':'Tomorrow')+'</button><button class="btn sm" data-pa="date">📅 Pick a date…</button><button class="btn sm" data-pa="nottoday">'+(tmr?'Not tomorrow':'Not today')+'</button>'+
       (pm?'':'<span class="pd-tmw"><input type="time" step="300" class="pd-time" value="'+esc(tmv||'')+'" aria-label="Time"><button class="btn sm" data-pa="time">Set time</button>'+(tmv?'<button class="link-btn sm" data-pa="notime">no time</button>':'')+'</span>')+
       (pm&&pm.kind==='delete'?'':'<button class="btn sm danger pd-del" data-pa="delete">🗑 Delete</button>')+'</div>';}
   function draw(){var n=0,shown=order.filter(function(t){return !pend[t.id];}),moved=order.filter(function(t){return pend[t.id];});
@@ -2096,8 +2096,9 @@ function openPlanDay(tmr){
       if(act==='keep'){delete pend[tid];menu='';draw();}
       else if(act==='delete'){pend[tid]={kind:'delete'};menu='';draw();}
       else if(act==='tomorrow'){pend[tid]={kind:'date',date:TMR};menu='';draw();}
+      else if(act==='today'){pend[tid]={kind:'today'};menu='';draw();}
       else if(act==='nottoday'){pend[tid]={kind:'nottoday'};menu='';draw();}
-      else if(act==='date'){gpOpen(pa,function(ds){if(ds<=PD){toast('Pick a day after '+dayW+', or use “Set time”');return;}pend[tid]={kind:'date',date:ds};menu='';draw();});}
+      else if(act==='date'){gpOpen(pa,function(ds){if(tmr&&ds===TODAY){pend[tid]={kind:'today'};menu='';draw();return;}if(ds<=PD){toast(tmr?'Pick today or a day after tomorrow, or use “Set time”':'Pick a day after '+dayW+', or use “Set time”');return;}pend[tid]={kind:'date',date:ds};menu='';draw();});}
       else if(act==='time'){var tv=ol.querySelector('.pd-time');if(!tv||!/^\d{2}:\d{2}$/.test(tv.value)){tv&&tv.focus();return;}times[tid]=tv.value;menu='';draw();}
       else if(act==='notime'){times[tid]='';menu='';draw();}
       return;}
@@ -2110,6 +2111,7 @@ function openPlanDay(tmr){
       order.forEach(function(t){touched[t.id]={due:t.due,today:t.today,skip:t.skip,time:t.time};});
       order.forEach(function(t){var pm=pend[t.id];
         if(pm&&pm.kind==='delete'){logAct('Deleted “'+t.title+'”',{id:t.id,projectId:t.projectId,title:t.title});return;}
+        if(pm&&pm.kind==='today'){nMoved++;t.today=TODAY;if(t.skip===TODAY)t.skip='';logAct('Moved “'+t.title+'” to today',t);return;}
         if(pm){nMoved++;t.skip=PD;if(t.today===PD)t.today='';if(pm.kind==='date'){t.due=pm.date;logAct('Rescheduled “'+t.title+'” to '+fmtDue(pm.date),t);}else logAct('Took “'+t.title+'” off '+dayW,t);}
         else if(!tmr)t.today=TODAY;   /* your saved plan is today's list: pin everything you kept */
         else if(t.today!==TODAY)t.today=PD;   /* ...or tomorrow's (it shows up on Today tomorrow morning) */
