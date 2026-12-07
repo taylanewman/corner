@@ -1047,7 +1047,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261207195100';</script>
+<script>window.CORNER_BUILD='20261207210742';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3831,7 +3831,7 @@ function openTask(id,preset){
   var blocksList=orig?dependents(orig):[];
   var d=openModal(
     (preset.bunch&&bunchQ?'<div class="bunch-bar">'+(bunchQ.i>0?'<button class="link-btn sm" data-m="bk-prev">← Previous task</button>':'')+'<b>'+(bunchQ.i+1)+' of '+bunchQ.items.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="bk-skip">Skip</button><button class="link-btn sm" data-m="bk-rest">Add the rest as they are</button><button class="link-btn sm" data-m="bk-stop">Stop</button></div>':'')+
-    '<div class="dlg-h"><input class="title-in" id="f-title" placeholder="Task title" value="'+esc(t.title)+'"'+dis+'><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
+    '<div class="dlg-h"><input class="title-in" id="f-title" placeholder="Task title" value="'+esc(t.title)+'"'+dis+'>'+(orig&&editable?'<button class="icon-btn" data-m="dup" title="Duplicate this task" aria-label="Duplicate this task">'+ico.copy+'</button>':'')+'<button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
     '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label>'+(editable?'<div class="web-sug no-present" hidden></div>':'')+'</div>'+
     '<div class="grid">'+
       '<label class="fld">Status<select id="f-status"'+dis+'>'+opt(STATUSES,t.status)+'</select></label>'+
@@ -4020,6 +4020,12 @@ function openTask(id,preset){
     if(b.hasAttribute('data-sub')){var s=t.subtasks[+b.getAttribute('data-sub')];s.done=!s.done;drawSubs();return;}
     if(b.hasAttribute('data-subdel')){t.subtasks.splice(+b.getAttribute('data-subdel'),1);drawSubs();return;}
     var m=b.getAttribute('data-m');
+    if(m==='dup'&&orig&&editable){collect();
+      var c=JSON.parse(JSON.stringify(t));c.id=uid();c.title=(c.title||orig.title)+' (copy)';c.created=TODAY;
+      if(c.status==='done')c.status='todo';c.completedAt='';c.doneAt='';c.skip='';
+      (c.subtasks||[]).forEach(function(x){x.id=uid();x.done=false;});(c.attachments||[]).forEach(function(x){x.id=uid();});
+      c.order=S.tasks.reduce(function(a,x){return Math.max(a,+x.order||0);},0)+1;
+      S.tasks.push(c);logAct('Duplicated “'+orig.title+'”',c);closeModal();commit();toast('Duplicated ✓ Here’s the copy');setTimeout(function(){openTask(c.id);},60);return;}
     if(m==='bk-prev'&&bunchQ&&bunchQ.i>0){var bq2=bunchQ;bq2.i--;var pid0=(bq2.made||[])[bq2.i];bunchQ=null;closeModal();bunchQ=bq2;
       setTimeout(function(){if(pid0&&task(pid0))openTask(pid0,{bunch:true});else bunchOpen();},60);return;}
     if(m==='bk-skip'&&bunchQ){(bunchQ.made=bunchQ.made||[])[bunchQ.i]=null;bunchQ.i++;var bq1=bunchQ;bunchQ=null;closeModal();bunchQ=bq1;setTimeout(bunchOpen,60);return;}
