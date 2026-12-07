@@ -633,6 +633,7 @@ button.pchip:hover{border-color:var(--red)}
 .today-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:0}
 .side-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .side-card h3 .link-btn+.link-btn{margin-left:12px}
+.walk-row{margin:-4px 0 12px}
 .sl-prog{height:5px;border-radius:4px;background:var(--surface-2);overflow:hidden}.sl-prog span{display:block;height:100%;background:var(--accent);border-radius:4px}
 .sl-task{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.sl-task>b{font-size:16px}.sl-task .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sl-notes{font-size:13px;color:var(--muted);margin:6px 0 0;white-space:pre-wrap}
 .sl-qs{display:flex;flex-direction:column;gap:6px}.sl-q{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}.sl-q:hover,.sl-q:focus-visible{border-color:var(--accent);background:var(--accent-soft)}.sl-q b{flex:1;font-weight:600}.sl-q small{color:var(--muted);font-size:12px}
@@ -1047,7 +1048,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261207215253';</script>
+<script>window.CORNER_BUILD='20261207215652';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1564,7 +1565,8 @@ function liveTasks(){return S.tasks.filter(function(t){var p=proj(t.projectId);r
 function allTasks(){
   var ts=liveTasks().filter(function(t){return filterTask(t,ui.filter)&&matches(t);});
   var chips='<div class="filters">'+FILTERS.map(function(f){return '<button class="fchip'+(ui.filter===f[0]?' on':'')+'" data-act="filter" data-f="'+f[0]+'">'+f[1]+'</button>';}).join('')+'</div>';
-  return chips+(ts.length?listView(ts,true):'<div class="empty"><b>Nothing here</b>No tasks match this view.</div>');
+  var walkBtn=editable&&ts.length>1&&ui.filter!=='done'?'<div class="walk-row"><button class="btn sm primary" data-act="walk-start">Go through these '+ts.length+' one by one →</button></div>':'';
+  return chips+walkBtn+(ts.length?listView(ts,true):'<div class="empty"><b>Nothing here</b>No tasks match this view.</div>');
 }
 function overview(){
   if(!S.projects.length)return emptyState('Welcome!','Create a project to start organizing your work.',false)+(editable?'<div style="text-align:center;margin-top:-60px;position:relative"><button class="btn primary" data-act="new-project">'+ico.plus+'New project</button></div>':'');
@@ -3522,6 +3524,7 @@ root.addEventListener('click',function(e){
     case 'nav':ui.nav=!ui.nav;render();break;
     case 'toggle-arch':ui.showArchived=!ui.showArchived;render();break;
     case 'mode':ui.mode=el.getAttribute('data-mode');render();break;
+    case 'walk-start':(function(){var ids=[].map.call(document.querySelectorAll('#content [data-act="open-task"][data-id]'),function(e){return e.getAttribute('data-id');}).filter(function(id,i,a){return a.indexOf(id)===i&&task(id);});if(!ids.length)return;walkQ={ids:ids,i:0,saved:0};walkOpen();})();break;
     case 'filter':ui.filter=el.getAttribute('data-f');renderContent();break;
     case 'stat':ui.view='all';ui.filter=el.getAttribute('data-f');ui.q='';render();break;
     case 'new-task':openTask(null,{pid:ui.view==='project'?ui.pid:(ui.view==='map'?ui.focus:null)});break;
@@ -3729,6 +3732,14 @@ function addBunchRows(list,pid,status){
   list.forEach(function(r){var t=addTask(pid,r.title.trim(),status||'todo');t.priority=r.prio||'med';if(r.due)t.due=r.due;if(r.pin)t.today=TODAY;});
   logAct('Added '+list.length+' tasks at once');
 }
+/* open a list of existing tasks one after another (from All tasks) */
+var walkQ=null;
+function walkOpen(){
+  if(!walkQ)return;
+  while(walkQ.i<walkQ.ids.length&&!task(walkQ.ids[walkQ.i]))walkQ.i++;
+  if(walkQ.i>=walkQ.ids.length){var n=walkQ.saved;walkQ=null;toast('All done'+(n?': updated '+n+' task'+(n===1?'':'s'):'')+' ✓');renderContent();return;}
+  openTask(walkQ.ids[walkQ.i],{walk:true});
+}
 function bunchOpen(){
   if(!bunchQ)return;
   if(bunchQ.i>=bunchQ.items.length){var n=bunchQ.added;bunchQ=null;if(n)toast('All done: added '+n+' task'+(n===1?'':'s')+' 🎉');return;}
@@ -3785,7 +3796,7 @@ function openModal(html,cls){
   ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal();});
   return ov.firstChild;
 }
-function closeModal(){modalHost.innerHTML='';modalOpen=false;if(bunchQ)bunchStop();if(themePreview){themePreview=false;applyTheme(S.settings.theme,S.settings.mode);}}
+function closeModal(){modalHost.innerHTML='';modalOpen=false;if(bunchQ)bunchStop();if(walkQ){var wn=walkQ.saved;walkQ=null;if(wn)toast('Stopped. Updated '+wn+' task'+(wn===1?'':'s'));}if(themePreview){themePreview=false;applyTheme(S.settings.theme,S.settings.mode);}}
 function opt(list,val){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===val?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
 
 /* "Finished on" only shows for done tasks */
@@ -3841,6 +3852,7 @@ function openTask(id,preset){
   var hist=orig?S.activity.filter(function(a){return a.task===orig.id;}).slice(0,6):[];
   var blocksList=orig?dependents(orig):[];
   var d=openModal(
+    (preset.walk&&walkQ?'<div class="bunch-bar">'+(walkQ.i>0?'<button class="link-btn sm" data-m="wk-prev">← Previous</button>':'')+'<b>'+(walkQ.i+1)+' of '+walkQ.ids.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="wk-skip">Skip</button><button class="link-btn sm" data-m="wk-stop">Stop</button></div>':'')+
     (preset.bunch&&bunchQ?'<div class="bunch-bar">'+(bunchQ.i>0?'<button class="link-btn sm" data-m="bk-prev">← Previous task</button>':'')+'<b>'+(bunchQ.i+1)+' of '+bunchQ.items.length+'</b><span class="grow"></span><button class="link-btn sm" data-m="bk-skip">Skip</button><button class="link-btn sm" data-m="bk-rest">Add the rest as they are</button><button class="link-btn sm" data-m="bk-stop">Stop</button></div>':'')+
     '<div class="dlg-h"><input class="title-in" id="f-title" placeholder="Task title" value="'+esc(t.title)+'"'+dis+'>'+(orig&&editable?'<button class="icon-btn" data-m="dup" title="Duplicate this task" aria-label="Duplicate this task">'+ico.copy+'</button>':'')+'<button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
     '<div class="web-row"><label class="web-chip" style="--c:'+esc((proj(t.projectId)||{}).color||'var(--accent)')+'"><span class="dot"></span><span class="web-lab">Web</span><select id="f-proj" data-newweb aria-label="Web"'+dis+'>'+opt(projOpts,t.projectId)+(editable?'<option value="__new">＋ Create a new web…</option>':'')+'</select><span class="web-car" aria-hidden="true">▾</span></label>'+(editable?'<div class="web-sug no-present" hidden></div>':'')+'</div>'+
@@ -3947,7 +3959,7 @@ function openTask(id,preset){
     var pinned=t.today===TODAY;
     f.innerHTML=(orig?'<button class="btn ghost danger" data-m="delete">Delete</button>':'')+cm+
       '<button class="btn ghost'+(pinned?' pinned':'')+'" data-m="pin" title="Show this on your Today page">'+ico.sun+(pinned?'On Today':'Add to Today')+'</button>'+
-      '<span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">'+(orig?'Save':(preset.bunch&&bunchQ&&bunchQ.i<bunchQ.items.length-1?'Add & next →':'Add task'))+'</button>';
+      '<span class="grow"></span><button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">'+(orig?(preset.walk&&walkQ&&walkQ.i<walkQ.ids.length-1?'Save & next →':'Save'):(preset.bunch&&bunchQ&&bunchQ.i<bunchQ.items.length-1?'Add & next →':'Add task'))+'</button>';
   }
   function collect(){
     t.title=d.querySelector('#f-title').value.trim();
@@ -3986,6 +3998,7 @@ function openTask(id,preset){
     setStatusOf(target,t.newStatus);
     if(target.status==='done'&&t.newDoneOn&&t.newDoneOn!==target.completedAt){target.completedAt=t.newDoneOn;logAct('Marked “'+target.title+'” as finished on '+fmtDue(t.newDoneOn),target);}
     if(d.querySelector('#f-qs'))openQs().forEach(function(q){q.taskIds=(q.taskIds||[]).filter(function(x){return x!==target.id;});if(qPend[q.id])q.taskIds.push(target.id);});
+    if(preset.walk&&walkQ){walkQ.saved++;walkQ.i++;var wq=walkQ;walkQ=null;closeModal();walkQ=wq;commit();setTimeout(walkOpen,60);return;}
     if(preset.bunch&&bunchQ){bunchQ.made=bunchQ.made||[];if(!orig)bunchQ.added++;bunchQ.made[bunchQ.i]=target.id;bunchQ.i++;var bq=bunchQ;bunchQ=null;closeModal();bunchQ=bq;commit();setTimeout(bunchOpen,60);return;}
     closeModal();commit();
   }
@@ -4032,6 +4045,8 @@ function openTask(id,preset){
     if(b.hasAttribute('data-sub')){var s=t.subtasks[+b.getAttribute('data-sub')];s.done=!s.done;drawSubs();return;}
     if(b.hasAttribute('data-subdel')){t.subtasks.splice(+b.getAttribute('data-subdel'),1);drawSubs();return;}
     var m=b.getAttribute('data-m');
+    if((m==='wk-skip'||m==='wk-prev')&&walkQ){var wq2=walkQ;wq2.i+=m==='wk-skip'?1:-1;walkQ=null;closeModal();walkQ=wq2;setTimeout(walkOpen,60);return;}
+    if(m==='wk-stop'&&walkQ){closeModal();return;}
     if(m==='dup'&&orig&&editable){collect();
       var c=JSON.parse(JSON.stringify(t));c.id=uid();c.title=(c.title||orig.title)+' (copy)';c.created=TODAY;
       if(c.status==='done')c.status='todo';c.completedAt='';c.doneAt='';c.skip='';delete c.newStatus;delete c.newDoneOn;
