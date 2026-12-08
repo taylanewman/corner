@@ -113,3 +113,4 @@ Corner (private version)
 2026-12-08  Plan today/tomorrow shows quick win / focus symbols
 2026-12-08  Plan order uses your quick win / focus tags
 2026-12-08  Plan pop-up: tag symbol lines up beside the buttons
+2026-12-08  Today: page scrolls while dragging a task

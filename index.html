@@ -1068,7 +1068,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261208132315';</script>
+<script>window.CORNER_BUILD='20261208161514';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3534,17 +3534,28 @@ root.addEventListener('pointerdown',function(e){
   fDrag={card:card,list:list,id:card.getAttribute('data-id'),before:[].map.call(list.children,function(c){return c.getAttribute('data-id');}),moved:false,pid:e.pointerId};
   card.classList.add('dragging');list.classList.add('sorting');
   try{g.setPointerCapture(e.pointerId);}catch(_){}
+  /* scroll the page along while you hold a task near the top or bottom edge */
+  var sc=null;for(var el=list.parentNode;el&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var oy=getComputedStyle(el).overflowY;if((oy==='auto'||oy==='scroll')&&el.scrollHeight>el.clientHeight+2){sc=el;break;}}
+  fDrag.sc=sc||document.scrollingElement||document.documentElement;fDrag.y=e.clientY;
+  var tick=function(){if(!fDrag)return;var d=fDrag,top=0,bot=window.innerHeight;
+    if(sc){var r=sc.getBoundingClientRect();top=Math.max(0,r.top);bot=Math.min(window.innerHeight,r.bottom);}
+    var edge=80,sp=0;if(d.y<top+edge)sp=-Math.ceil((top+edge-d.y)/3);else if(d.y>bot-edge)sp=Math.ceil((d.y-(bot-edge))/3);
+    if(sp){var b4=d.sc.scrollTop;d.sc.scrollTop+=Math.max(-24,Math.min(24,sp));if(d.sc.scrollTop!==b4)fPlace(d.y);}
+    d.raf=requestAnimationFrame(tick);};
+  fDrag.raf=requestAnimationFrame(tick);
 });
 root.addEventListener('pointermove',function(e){
-  if(!fDrag||e.pointerId!==fDrag.pid)return;e.preventDefault();
+  if(!fDrag||e.pointerId!==fDrag.pid)return;e.preventDefault();fDrag.y=e.clientY;fPlace(e.clientY);
+});
+function fPlace(y){if(!fDrag)return;var e={clientY:y};
   var cards=[].slice.call(fDrag.list.children).filter(function(c){return c!==fDrag.card;});
   var after=null;for(var i=0;i<cards.length;i++){var r=cards[i].getBoundingClientRect();if(e.clientY<r.top+r.height/2){after=cards[i];break;}}
   if(after){if(fDrag.card.nextSibling!==after){fDrag.list.insertBefore(fDrag.card,after);fDrag.moved=true;}}
   else if(fDrag.list.lastElementChild!==fDrag.card){fDrag.list.appendChild(fDrag.card);fDrag.moved=true;}
-});
+}
 function endFocusDrag(e){
   if(!fDrag||(e&&e.pointerId!==fDrag.pid))return;
-  var d=fDrag;fDrag=null;d.card.classList.remove('dragging');d.list.classList.remove('sorting');
+  var d=fDrag;fDrag=null;cancelAnimationFrame(d.raf);d.card.classList.remove('dragging');d.list.classList.remove('sorting');
   var now=[].map.call(d.list.children,function(c){return c.getAttribute('data-id');});
   if(!d.moved||now.join()===d.before.join())return;
   if(paceView!=='all'){var full=focusList().map(function(t){return t.id;}),sub=now.slice(),inSub={};now.forEach(function(x){inSub[x]=1;});now=full.map(function(x){return inSub[x]?sub.shift():x;});}
