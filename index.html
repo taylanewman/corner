@@ -1068,7 +1068,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261208161514';</script>
+<script>window.CORNER_BUILD='20261208161733';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3540,14 +3540,17 @@ root.addEventListener('pointerdown',function(e){
   var tick=function(){if(!fDrag)return;var d=fDrag,top=0,bot=window.innerHeight;
     if(sc){var r=sc.getBoundingClientRect();top=Math.max(0,r.top);bot=Math.min(window.innerHeight,r.bottom);}
     var edge=80,sp=0;if(d.y<top+edge)sp=-Math.ceil((top+edge-d.y)/3);else if(d.y>bot-edge)sp=Math.ceil((d.y-(bot-edge))/3);
-    if(sp){var b4=d.sc.scrollTop;d.sc.scrollTop+=Math.max(-24,Math.min(24,sp));if(d.sc.scrollTop!==b4)fPlace(d.y);}
+    if(sp){d.sc.scrollTop+=Math.max(-24,Math.min(24,sp));fPlace(d.y);}
     d.raf=requestAnimationFrame(tick);};
   fDrag.raf=requestAnimationFrame(tick);
 });
 root.addEventListener('pointermove',function(e){
   if(!fDrag||e.pointerId!==fDrag.pid)return;e.preventDefault();fDrag.y=e.clientY;fPlace(e.clientY);
 });
-function fPlace(y){if(!fDrag)return;var e={clientY:y};
+function fPlace(y){if(!fDrag)return;
+  /* keep the task you're holding inside the visible part of the page, even when the pointer goes past the edge */
+  var top=0,bot=window.innerHeight,sc=fDrag.sc;if(sc&&sc!==document.scrollingElement&&sc!==document.documentElement){var r=sc.getBoundingClientRect();top=Math.max(0,r.top);bot=Math.min(bot,r.bottom);}
+  var h=fDrag.card.offsetHeight||60;y=Math.max(top+h*0.75,Math.min(bot-h*0.75,y));var e={clientY:y};
   var cards=[].slice.call(fDrag.list.children).filter(function(c){return c!==fDrag.card;});
   var after=null;for(var i=0;i<cards.length;i++){var r=cards[i].getBoundingClientRect();if(e.clientY<r.top+r.height/2){after=cards[i];break;}}
   if(after){if(fDrag.card.nextSibling!==after){fDrag.list.insertBefore(fDrag.card,after);fDrag.moved=true;}}
