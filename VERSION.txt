@@ -110,3 +110,4 @@ Corner (private version)
 2026-12-08  Today: Tag button instead of +tag on rows; Kind field in task pop-up
 2026-12-08  Row tags show just the symbol; word appears on hover
 2026-12-08  Plan today/tomorrow: rows slide smoothly when moved
+2026-12-08  Plan today/tomorrow shows quick win / focus symbols

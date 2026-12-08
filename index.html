@@ -977,6 +977,7 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 .pd-grip{cursor:grab;color:var(--faint);touch-action:none;display:inline-flex;padding-top:2px}.pd-grip svg{width:16px;height:16px}
 .pd-n{font-weight:800;color:var(--accent);min-width:18px;padding-top:1px}
 .pd-b{flex:1;min-width:0}.pd-t{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;overflow-wrap:anywhere}.pd-t .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.pd-pace{flex:none;font-size:13px;line-height:1;cursor:default}.pd-pace.sug{opacity:.6}
 .pd-est{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;padding-left:8px}
 .pd-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.pd-tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
 .pd-tag.red{background:color-mix(in srgb,#e5484d 12%,var(--surface));color:#c2373c}.pd-tag.hi{background:color-mix(in srgb,#f59e0b 14%,var(--surface));color:#a16207}.pd-tag.ok{background:color-mix(in srgb,#22c55e 14%,var(--surface));color:#15803d}
@@ -1067,7 +1068,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261208131615';</script>
+<script>window.CORNER_BUILD='20261208132003';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2105,7 +2106,7 @@ function openPlanDay(tmr){
     ol.innerHTML=shown.concat(moved).map(function(t,i){var p=proj(t.projectId),pm=pend[t.id];
     if(pm)return (t===moved[0]?'<li class="pd-sep" aria-hidden="true">Moved off '+dayW+'</li>':'')+'<li data-id="'+t.id+'" class="pd-moved"><span class="pd-n">–</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+'</div><div class="pd-tags"><span class="pd-tag '+(pm.kind==='delete'?'red':'ok')+'">'+(pm.kind==='delete'?'🗑 ':'→ ')+esc(moveLabel(pm))+'</span></div>'+(menu===t.id?menuHtml(t,''):'')+'</div><button class="link-btn sm" data-pr="'+t.id+'">Change</button><button class="link-btn sm" data-pu="'+t.id+'">Undo</button></li>';
     n++;var tmv=times[t.id]!==undefined?times[t.id]:t.time;
-    return '<li data-id="'+t.id+'"><span class="pd-grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span><span class="pd-n">'+n+'</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+(+t.est?'<span class="pd-est">'+fmtHours(+t.est)+'</span>':'')+'</div>'+
+    return '<li data-id="'+t.id+'"><span class="pd-grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span><span class="pd-n">'+n+'</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+(function(pc){return pc.v?'<span class="pd-pace'+(pc.sug?' sug':'')+'" title="'+(pc.v==='quick'?'Quick win':'Needs focus')+(pc.sug?' (guessed from the time estimate)':'')+'">'+(pc.v==='quick'?'⚡':'🎯')+'</span>':'';})(paceOf(t))+(+t.est?'<span class="pd-est">'+fmtHours(+t.est)+'</span>':'')+'</div>'+
     (function(tg){if(tmv)tg=[['tm','🕑 '+fmtTime(tmv)]].concat(tg);if(!onList[t.id])tg.push(['','Wasn’t on today’s list: saving adds it']);return tg.length?'<div class="pd-tags">'+tg.map(function(x){return '<span class="pd-tag '+x[0]+'">'+esc(x[1])+'</span>';}).join('')+'</div>':'';})(pdTags(t,i,mode))+
     (menu===t.id?menuHtml(t,tmv):'')+'</div>'+
     '<span class="pd-mv"><button class="icon-btn sm pd-rs'+(menu===t.id?' on':'')+'" data-pr="'+t.id+'" title="Reschedule or set a time" aria-label="Reschedule">📅</button><button class="icon-btn sm" data-mv="-1" aria-label="Move up">↑</button><button class="icon-btn sm" data-mv="1" aria-label="Move down">↓</button></span></li>';}).join('');}
