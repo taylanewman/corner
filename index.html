@@ -643,6 +643,11 @@ button.pchip:hover{border-color:var(--red)}
 .pace-tag.focus{background:color-mix(in srgb,#8b5cf6 16%,var(--surface));border-color:color-mix(in srgb,#8b5cf6 40%,var(--line))}
 .pace-tag.none{border-style:dashed;color:var(--muted);opacity:.6}.fcard:hover .pace-tag.none{opacity:1}
 .pace-tag.sug{border-style:dashed}
+.t-row .pace-tag,.pace-tag{background:transparent!important;border-color:transparent!important;padding:2px 4px}
+.pace-tag .pw{display:none}
+.pace-tag:hover,.pace-tag:focus-visible{border-color:var(--line-2)!important;background:var(--surface)!important;padding:2px 9px}
+.pace-tag:hover .pw,.pace-tag:focus-visible .pw{display:inline}
+.pace-tag.sug{opacity:.65}
 .pace-tagbtn{margin-left:4px;border-left:1px solid var(--line-2)!important;border-radius:0 999px 999px 0!important}
 .pt-list{display:flex;flex-direction:column;gap:4px;max-height:60vh;overflow:auto}
 .pt-row{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--line)}.pt-t{flex:1;min-width:0}
@@ -1062,7 +1067,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261208130034';</script>
+<script>window.CORNER_BUILD='20261208130556';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2156,10 +2161,10 @@ function openPlanDay(tmr){
 function greet(){var h=new Date().getHours();return h<12?'Good morning':(h<17?'Good afternoon':'Good evening');}
 /* quick win vs. needs focus: your own tag wins; otherwise a guess from the time estimate */
 function paceOf(t){if(t.pace==='quick'||t.pace==='focus')return {v:t.pace,sug:false};if(t.pace==='none')return {v:'',sug:false};var e=+t.est||0;return e>0&&e<=0.25?{v:'quick',sug:true}:e>=1?{v:'focus',sug:true}:{v:'',sug:false};}
-function paceChip(t){var p=paceOf(t),lbl=p.v==='quick'?'⚡ quick':p.v==='focus'?'🎯 focus':'＋ tag';
+function paceChip(t){var p=paceOf(t),lbl=p.v==='quick'?'⚡<span class="pw"> quick</span>':p.v==='focus'?'🎯<span class="pw"> focus</span>':'';
   if(!p.v)return '';
   if(!editable)return '<span class="pace-tag '+p.v+(p.sug?' sug':'')+'">'+lbl+'</span>';
-  return '<button class="pace-tag '+(p.v||'none')+(p.sug?' sug':'')+'" data-act="pace" data-id="'+t.id+'" title="'+(p.sug?'Suggested from the time estimate. Tap to change':'Tap to switch: quick win → needs focus → no tag')+'">'+lbl+'</button>';}
+  return '<button class="pace-tag '+(p.v||'none')+(p.sug?' sug':'')+'" data-act="pace" data-id="'+t.id+'" title="'+(p.sug?(p.v==='quick'?'Quick win':'Needs focus')+', suggested from the time estimate. Tap to change':(p.v==='quick'?'Quick win':'Needs focus')+'. Tap to switch: quick win → needs focus → no tag')+'">'+lbl+'</button>';}
 function openPaceTagger(){
   var list=focusList();if(!list.length)return;
   var d=openModal('<div class="dlg-h"><h2>Quick win or needs focus?</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div><p class="hint" style="margin:0 0 10px">Tap one for each task. Dashed ones are guesses from the time estimate.</p><div class="pt-list"></div><div class="dlg-f"><span class="grow"></span><button class="btn primary" data-m="close">Done</button></div>','sm');
