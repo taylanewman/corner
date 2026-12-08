@@ -634,6 +634,15 @@ button.pchip:hover{border-color:var(--red)}
 .side-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .side-card h3 .link-btn+.link-btn{margin-left:12px}
 .walk-row{margin:-4px 0 12px}
+.t-sec h3:has(.pace-sw){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pace-sw{margin-left:auto;text-transform:none;display:inline-flex;gap:2px;background:var(--surface-2);border-radius:999px;padding:2px;font-family:Inter,system-ui,sans-serif;font-size:12.5px;font-weight:500;letter-spacing:0}
+.pace-sw button{border:0;background:none;color:var(--muted);padding:3px 10px;border-radius:999px;cursor:pointer;font:inherit}
+.pace-sw button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}.pace-sw small{opacity:.7}
+.pace-tag{flex:none;align-self:center;font:500 12px Inter,system-ui,sans-serif;padding:2px 9px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap}
+.pace-tag.quick{background:color-mix(in srgb,#facc15 22%,var(--surface));border-color:color-mix(in srgb,#eab308 45%,var(--line))}
+.pace-tag.focus{background:color-mix(in srgb,#8b5cf6 16%,var(--surface));border-color:color-mix(in srgb,#8b5cf6 40%,var(--line))}
+.pace-tag.none{border-style:dashed;color:var(--muted);opacity:.6}.fcard:hover .pace-tag.none{opacity:1}
+.pace-tag.sug{border-style:dashed}
 .sl-prog{height:5px;border-radius:4px;background:var(--surface-2);overflow:hidden}.sl-prog span{display:block;height:100%;background:var(--accent);border-radius:4px}
 .sl-task{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.sl-task>b{font-size:16px}.sl-task .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sl-notes{font-size:13px;color:var(--muted);margin:6px 0 0;white-space:pre-wrap}
 .sl-qs{display:flex;flex-direction:column;gap:6px}.sl-q{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}.sl-q:hover,.sl-q:focus-visible{border-color:var(--accent);background:var(--accent-soft)}.sl-q b{flex:1;font-weight:600}.sl-q small{color:var(--muted);font-size:12px}
@@ -1048,7 +1057,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261207215652';</script>
+<script>window.CORNER_BUILD='20261208124927';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2140,17 +2149,25 @@ function openPlanDay(tmr){
   ol.addEventListener('pointerup',end);ol.addEventListener('pointercancel',end);
 }
 function greet(){var h=new Date().getHours();return h<12?'Good morning':(h<17?'Good afternoon':'Good evening');}
+/* quick win vs. needs focus: your own tag wins; otherwise a guess from the time estimate */
+function paceOf(t){if(t.pace==='quick'||t.pace==='focus')return {v:t.pace,sug:false};if(t.pace==='none')return {v:'',sug:false};var e=+t.est||0;return e>0&&e<=0.25?{v:'quick',sug:true}:e>=1?{v:'focus',sug:true}:{v:'',sug:false};}
+function paceChip(t){var p=paceOf(t),lbl=p.v==='quick'?'⚡ quick':p.v==='focus'?'🎯 focus':'＋ tag';
+  if(!editable)return p.v?'<span class="pace-tag '+p.v+(p.sug?' sug':'')+'">'+lbl+'</span>':'';
+  return '<button class="pace-tag '+(p.v||'none')+(p.sug?' sug':'')+'" data-act="pace" data-id="'+t.id+'" title="'+(p.sug?'Suggested from the time estimate. Tap to change':'Tap to switch: quick win → needs focus → no tag')+'">'+lbl+'</button>';}
+var paceView=(function(){try{return localStorage.getItem('pm-pace')||'all';}catch(e){return 'all';}})();
 function focusCard(t){
   var r=todayReason(t);
   return '<div class="fcard '+taskHeat(t)+(stuckDays(t)>=0?' is-stuck':'')+'" data-act="open-task" data-id="'+t.id+'">'+
     (editable?'<span class="fgrip" data-act="grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span>':'')+
     '<button class="check big" data-act="toggle-done" data-id="'+t.id+'"'+(editable?'':' disabled')+' aria-label="Mark done">'+ico.check+'</button>'+
     '<div class="fc-main"><div class="fc-t">'+esc(t.title)+'</div><div class="meta">'+timeTag(t)+ptag(t)+'<span class="chip reason '+r[1]+'">'+r[0]+'</span>'+stuckChip(t)+estChip(t)+subChip(t)+repeatChip(t)+'</div></div>'+
-    (editable?'<button class="icon-btn sm" data-act="skip-today" data-id="'+t.id+'" title="Not today" aria-label="Not today">'+ico.x+'</button>':'')+'</div>';
+    paceChip(t)+(editable?'<button class="icon-btn sm" data-act="skip-today" data-id="'+t.id+'" title="Not today" aria-label="Not today">'+ico.x+'</button>':'')+'</div>';
 }
 function todayView(){
   if(!S.projects.length)return emptyState('Welcome!','Create your first project to get started.',false)+(editable?'<div style="text-align:center;margin-top:14px"><button class="btn primary" data-act="new-project">'+ico.plus+'New project</button></div>':'');
   var focus=focusList(),lt=liveTasks();
+  var nQ=focus.filter(function(t){return paceOf(t).v==='quick';}).length,nF=focus.filter(function(t){return paceOf(t).v==='focus';}).length;
+  var focusShown=paceView==='all'?focus:focus.filter(function(t){return paceOf(t).v===paceView;});
   var doneToday=lt.filter(function(t){return t.status==='done'&&t.completedAt===TODAY;});
   var doneTime=function(t){if(t.doneAt)return t.doneAt;var a=S.activity.filter(function(x){return x.task===t.id;})[0];return a?a.at:'';};
   doneToday.sort(function(a,b){var x=doneTime(a),y=doneTime(b);return x<y?-1:x>y?1:0;});
@@ -2173,8 +2190,9 @@ function todayView(){
   prompts+='<div class="prompt soft"><span class="p-ic">'+ico.meet+'</span><div><b>'+W('Supervisor meeting','Check-in')+'</b><span>'+(lm?'Last one was '+ago(lm.date):W('No meetings logged yet','No check-ins logged yet'))+(supW?' · '+supW+W(' waiting on them',' waiting for it'):'')+'</span></div><button class="btn" data-act="go" data-view="meeting">Prep</button></div>';
   var activeP=treeOrder();
   var main=todayHero(summary.join(' · '))+
-    '<section class="t-sec"><h3>Your focus'+(editable&&S.focusOrder.length&&focus.length>1?'<button class="link-btn sm" data-act="focus-auto" title="Go back to sorting by due date and priority">Auto order</button>':'')+'</h3>'+
-    (focus.length?'<div class="focus-list">'+focus.map(focusCard).join('')+'</div>':'<div class="calm-empty">'+ico.leaf+'<div><b>Nothing pressing today.</b><span>Pick something you’d enjoy moving forward, or take a breather.</span></div></div>')+
+    '<section class="t-sec"><h3>Your focus'+(editable&&S.focusOrder.length&&focus.length>1?'<button class="link-btn sm" data-act="focus-auto" title="Go back to sorting by due date and priority">Auto order</button>':'')+
+      (focus.length?'<span class="pace-sw" role="group" aria-label="Show">'+[['all','All',focus.length],['quick','⚡ Quick wins',nQ],['focus','🎯 Focus',nF]].map(function(o){return '<button class="'+(paceView===o[0]?'on':'')+'" data-act="pace-view" data-v="'+o[0]+'" aria-pressed="'+(paceView===o[0])+'">'+o[1]+(o[0]!=='all'?' <small>'+o[2]+'</small>':'')+'</button>';}).join('')+'</span>':'')+'</h3>'+
+    (focusShown.length?'<div class="focus-list">'+focusShown.map(focusCard).join('')+'</div>':focus.length?'<div class="calm-empty">'+ico.leaf+'<div><b>No '+(paceView==='quick'?'quick wins':'focus tasks')+' left today.</b><span>Tap a task’s tag to sort it, or switch back to <button class="link-btn" data-act="pace-view" data-v="all">All</button>.</span></div></div>':'<div class="calm-empty">'+ico.leaf+'<div><b>Nothing pressing today.</b><span>Pick something you’d enjoy moving forward, or take a breather.</span></div></div>')+
     (editable?'<form class="today-add" id="today-add"><input name="t" placeholder="+ Add something for today" autocomplete="off" aria-label="New task for today"><select name="p" aria-label="Project" data-newweb>'+activeP.map(function(n){return '<option value="'+n.p.id+'">'+esc(fullName(n.p))+'</option>';}).join('')+'<option value="__new">＋ Create a new web…</option></select></form>'+
       '<button class="link-btn" data-act="pick-today">'+ico.plus+'Choose more from your tasks</button>':'')+
     '</section>'+
@@ -3494,6 +3512,7 @@ function endFocusDrag(e){
   var d=fDrag;fDrag=null;d.card.classList.remove('dragging');d.list.classList.remove('sorting');
   var now=[].map.call(d.list.children,function(c){return c.getAttribute('data-id');});
   if(!d.moved||now.join()===d.before.join())return;
+  if(paceView!=='all'){var full=focusList().map(function(t){return t.id;}),sub=now.slice(),inSub={};now.forEach(function(x){inSub[x]=1;});now=full.map(function(x){return inSub[x]?sub.shift():x;});}
   var prev=(S.focusOrder||[]).slice();
   setFocusOrder(now);commit();
   undoToast('Order saved',function(){S.focusOrder=prev;commit();});
@@ -3524,6 +3543,8 @@ root.addEventListener('click',function(e){
     case 'nav':ui.nav=!ui.nav;render();break;
     case 'toggle-arch':ui.showArchived=!ui.showArchived;render();break;
     case 'mode':ui.mode=el.getAttribute('data-mode');render();break;
+    case 'pace':(function(){var t=task(id);if(!t||!editable)return;var cur=paceOf(t).v;t.pace=cur==='quick'?'focus':cur==='focus'?'none':'quick';commit();})();break;
+    case 'pace-view':paceView=el.getAttribute('data-v')||'all';try{localStorage.setItem('pm-pace',paceView);}catch(e){}renderContent();break;
     case 'walk-start':(function(){var ids=[].map.call(document.querySelectorAll('#content [data-act="open-task"][data-id]'),function(e){return e.getAttribute('data-id');}).filter(function(id,i,a){return a.indexOf(id)===i&&task(id);});if(!ids.length)return;walkQ={ids:ids,i:0,saved:0};walkOpen();})();break;
     case 'filter':ui.filter=el.getAttribute('data-f');renderContent();break;
     case 'stat':ui.view='all';ui.filter=el.getAttribute('data-f');ui.q='';render();break;

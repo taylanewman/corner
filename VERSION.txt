@@ -106,3 +106,4 @@ Corner (private version)
 2026-12-07  + Multiple: later dates aren't pinned to today
 2026-12-07  All tasks: No date filter
 2026-12-07  All tasks: go through filtered tasks one by one
+2026-12-08  Today: quick wins / focus tags and switch
