@@ -1068,7 +1068,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261208132003';</script>
+<script>window.CORNER_BUILD='20261208132045';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2065,8 +2065,8 @@ function pdSort(list,mode){
   var urg=function(t){return isOverdue(t)?0:(t.due===(PD_DAY||TODAY)?1:2);},pr=function(t){var v=PD_PR[t.priority];return v===undefined?2:v;};
   var blocked=list.filter(function(t){return t.blocked;}),free=list.filter(function(t){return !t.blocked;});
   free.sort(function(a,b){return (urg(a)-urg(b))||(pr(a)-pr(b))||((+a.est||9)-(+b.est||9))||(isOverdue(a)&&isOverdue(b)?(a.due<b.due?-1:1):0);});
-  if(mode==='quick'){var qi=-1,best=99;free.forEach(function(t,i){var e=+t.est||0;if(e&&e<=0.5&&e<best){best=e;qi=i;}});if(qi>0)free.unshift(free.splice(qi,1)[0]);}
-  if(mode==='big'){var bi=-1,bb=0;free.forEach(function(t,i){var e=+t.est||0;if(e>bb){bb=e;bi=i;}});if(bi>0)free.unshift(free.splice(bi,1)[0]);}
+  if(mode==='quick'){var qi=free.findIndex(function(t){return t.pace==='quick';}),best=99;if(qi<0)free.forEach(function(t,i){var e=+t.est||0;if(e&&e<=0.5&&e<best&&t.pace!=='focus'&&t.pace!=='none'){best=e;qi=i;}});if(qi>0)free.unshift(free.splice(qi,1)[0]);}
+  if(mode==='big'){var bi=-1,bb=0;free.forEach(function(t,i){var e=+t.est||0;if(e>bb){bb=e;bi=i;}});if(bi<0)bi=free.findIndex(function(t){return t.pace==='focus';});if(bi>0)free.unshift(free.splice(bi,1)[0]);}
   return free.concat(blocked);
 }
 function pdTags(t,i,mode){
@@ -2075,8 +2075,8 @@ function pdTags(t,i,mode){
   else if(isOverdue(t))tg.push(['red','Overdue '+dayWord(-daysUntil(t.due))]);
   else if(t.due===(PD_DAY||TODAY))tg.push(['red',PD_DAY&&PD_DAY!==TODAY?'Due tomorrow':'Due today']);
   if(t.priority==='high'&&!t.blocked)tg.push(['hi','High priority']);
-  if(i===0&&mode==='quick'&&+t.est&&+t.est<=0.5&&!t.blocked)tg.push(['ok','Quick win to get going']);
-  else if(i===0&&mode==='big'&&+t.est&&!t.blocked)tg.push(['ok','Biggest one while you’re fresh']);
+  if(i===0&&mode==='quick'&&(t.pace==='quick'||(+t.est&&+t.est<=0.5&&t.pace!=='focus'&&t.pace!=='none'))&&!t.blocked)tg.push(['ok','Quick win to get going']);
+  else if(i===0&&mode==='big'&&(+t.est||t.pace==='focus')&&!t.blocked)tg.push(['ok','Biggest one while you’re fresh']);
   return tg;
 }
 function planDayList(){var f=focusList(),ids={};f.forEach(function(t){ids[t.id]=1;});
