@@ -643,6 +643,11 @@ button.pchip:hover{border-color:var(--red)}
 .pace-tag.focus{background:color-mix(in srgb,#8b5cf6 16%,var(--surface));border-color:color-mix(in srgb,#8b5cf6 40%,var(--line))}
 .pace-tag.none{border-style:dashed;color:var(--muted);opacity:.6}.fcard:hover .pace-tag.none{opacity:1}
 .pace-tag.sug{border-style:dashed}
+.pace-tagbtn{margin-left:4px;border-left:1px solid var(--line-2)!important;border-radius:0 999px 999px 0!important}
+.pt-list{display:flex;flex-direction:column;gap:4px;max-height:60vh;overflow:auto}
+.pt-row{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--line)}.pt-t{flex:1;min-width:0}
+.pt-btns{display:inline-flex;gap:4px}.pt-b{width:36px;height:30px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;font-size:15px;color:var(--muted)}
+.pt-b.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}.pt-b.on.sug{border-style:dashed}
 .sl-prog{height:5px;border-radius:4px;background:var(--surface-2);overflow:hidden}.sl-prog span{display:block;height:100%;background:var(--accent);border-radius:4px}
 .sl-task{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.sl-task>b{font-size:16px}.sl-task .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sl-notes{font-size:13px;color:var(--muted);margin:6px 0 0;white-space:pre-wrap}
 .sl-qs{display:flex;flex-direction:column;gap:6px}.sl-q{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}.sl-q:hover,.sl-q:focus-visible{border-color:var(--accent);background:var(--accent-soft)}.sl-q b{flex:1;font-weight:600}.sl-q small{color:var(--muted);font-size:12px}
@@ -1057,7 +1062,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261208124927';</script>
+<script>window.CORNER_BUILD='20261208130034';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2152,8 +2157,18 @@ function greet(){var h=new Date().getHours();return h<12?'Good morning':(h<17?'G
 /* quick win vs. needs focus: your own tag wins; otherwise a guess from the time estimate */
 function paceOf(t){if(t.pace==='quick'||t.pace==='focus')return {v:t.pace,sug:false};if(t.pace==='none')return {v:'',sug:false};var e=+t.est||0;return e>0&&e<=0.25?{v:'quick',sug:true}:e>=1?{v:'focus',sug:true}:{v:'',sug:false};}
 function paceChip(t){var p=paceOf(t),lbl=p.v==='quick'?'⚡ quick':p.v==='focus'?'🎯 focus':'＋ tag';
-  if(!editable)return p.v?'<span class="pace-tag '+p.v+(p.sug?' sug':'')+'">'+lbl+'</span>':'';
+  if(!p.v)return '';
+  if(!editable)return '<span class="pace-tag '+p.v+(p.sug?' sug':'')+'">'+lbl+'</span>';
   return '<button class="pace-tag '+(p.v||'none')+(p.sug?' sug':'')+'" data-act="pace" data-id="'+t.id+'" title="'+(p.sug?'Suggested from the time estimate. Tap to change':'Tap to switch: quick win → needs focus → no tag')+'">'+lbl+'</button>';}
+function openPaceTagger(){
+  var list=focusList();if(!list.length)return;
+  var d=openModal('<div class="dlg-h"><h2>Quick win or needs focus?</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div><p class="hint" style="margin:0 0 10px">Tap one for each task. Dashed ones are guesses from the time estimate.</p><div class="pt-list"></div><div class="dlg-f"><span class="grow"></span><button class="btn primary" data-m="close">Done</button></div>','sm');
+  function draw(){d.querySelector('.pt-list').innerHTML=list.map(function(t){var p=paceOf(t);return '<div class="pt-row"><span class="pt-t">'+esc(t.title)+'</span><span class="pt-btns">'+
+    [['quick','⚡'],['focus','🎯'],['none','—']].map(function(o){var on=o[0]==='none'?!p.v:p.v===o[0];return '<button class="pt-b'+(on?' on':'')+(on&&p.sug?' sug':'')+'" data-pt="'+o[0]+'" data-id="'+t.id+'" title="'+(o[0]==='quick'?'Quick win':o[0]==='focus'?'Needs focus':'No tag')+'">'+o[1]+'</button>';}).join('')+'</span></div>';}).join('');}
+  draw();
+  d.addEventListener('click',function(e){var b=e.target.closest('[data-pt]');if(b){var t=task(b.getAttribute('data-id'));if(t){t.pace=b.getAttribute('data-pt');draw();}return;}
+    if(e.target.closest('[data-m="close"]')){closeModal();commit();}});
+}
 var paceView=(function(){try{return localStorage.getItem('pm-pace')||'all';}catch(e){return 'all';}})();
 function focusCard(t){
   var r=todayReason(t);
@@ -2191,7 +2206,7 @@ function todayView(){
   var activeP=treeOrder();
   var main=todayHero(summary.join(' · '))+
     '<section class="t-sec"><h3>Your focus'+(editable&&S.focusOrder.length&&focus.length>1?'<button class="link-btn sm" data-act="focus-auto" title="Go back to sorting by due date and priority">Auto order</button>':'')+
-      (focus.length?'<span class="pace-sw" role="group" aria-label="Show">'+[['all','All',focus.length],['quick','⚡ Quick wins',nQ],['focus','🎯 Focus',nF]].map(function(o){return '<button class="'+(paceView===o[0]?'on':'')+'" data-act="pace-view" data-v="'+o[0]+'" aria-pressed="'+(paceView===o[0])+'">'+o[1]+(o[0]!=='all'?' <small>'+o[2]+'</small>':'')+'</button>';}).join('')+'</span>':'')+'</h3>'+
+      (focus.length?'<span class="pace-sw" role="group" aria-label="Show">'+[['all','All',focus.length],['quick','⚡ Quick wins',nQ],['focus','🎯 Focus',nF]].map(function(o){return '<button class="'+(paceView===o[0]?'on':'')+'" data-act="pace-view" data-v="'+o[0]+'" aria-pressed="'+(paceView===o[0])+'">'+o[1]+(o[0]!=='all'?' <small>'+o[2]+'</small>':'')+'</button>';}).join('')+(editable?'<button class="pace-tagbtn" data-act="pace-tagger" title="Tag today’s tasks quickly">🏷 Tag</button>':'')+'</span>':'')+'</h3>'+
     (focusShown.length?'<div class="focus-list">'+focusShown.map(focusCard).join('')+'</div>':focus.length?'<div class="calm-empty">'+ico.leaf+'<div><b>No '+(paceView==='quick'?'quick wins':'focus tasks')+' left today.</b><span>Tap a task’s tag to sort it, or switch back to <button class="link-btn" data-act="pace-view" data-v="all">All</button>.</span></div></div>':'<div class="calm-empty">'+ico.leaf+'<div><b>Nothing pressing today.</b><span>Pick something you’d enjoy moving forward, or take a breather.</span></div></div>')+
     (editable?'<form class="today-add" id="today-add"><input name="t" placeholder="+ Add something for today" autocomplete="off" aria-label="New task for today"><select name="p" aria-label="Project" data-newweb>'+activeP.map(function(n){return '<option value="'+n.p.id+'">'+esc(fullName(n.p))+'</option>';}).join('')+'<option value="__new">＋ Create a new web…</option></select></form>'+
       '<button class="link-btn" data-act="pick-today">'+ico.plus+'Choose more from your tasks</button>':'')+
@@ -3544,6 +3559,7 @@ root.addEventListener('click',function(e){
     case 'toggle-arch':ui.showArchived=!ui.showArchived;render();break;
     case 'mode':ui.mode=el.getAttribute('data-mode');render();break;
     case 'pace':(function(){var t=task(id);if(!t||!editable)return;var cur=paceOf(t).v;t.pace=cur==='quick'?'focus':cur==='focus'?'none':'quick';commit();})();break;
+    case 'pace-tagger':openPaceTagger();break;
     case 'pace-view':paceView=el.getAttribute('data-v')||'all';try{localStorage.setItem('pm-pace',paceView);}catch(e){}renderContent();break;
     case 'walk-start':(function(){var ids=[].map.call(document.querySelectorAll('#content [data-act="open-task"][data-id]'),function(e){return e.getAttribute('data-id');}).filter(function(id,i,a){return a.indexOf(id)===i&&task(id);});if(!ids.length)return;walkQ={ids:ids,i:0,saved:0};walkOpen();})();break;
     case 'filter':ui.filter=el.getAttribute('data-f');renderContent();break;
@@ -3883,6 +3899,7 @@ function openTask(id,preset){
       '<label class="fld"><span class="fld-row">Due date'+(editable?'<button type="button" class="link-btn sm tm-show" id="f-time-show"'+(t.time?' hidden':'')+'>＋ time</button>':'')+'</span><input type="date" id="f-due" value="'+esc(t.due)+'"'+dis+'></label>'+
       '<div class="fld" id="f-time-w"'+(t.time?'':' hidden')+'><span class="fld-row">Time'+(editable?'<button type="button" class="link-btn sm tm-show" id="f-time-hide" title="Remove the time">✕ remove</button>':'')+'</span><span class="tm-in"><input type="time" id="f-time" step="300" value="'+esc(t.time||'')+'"'+dis+'><select id="f-dur" aria-label="How long"'+dis+'>'+opt(DUR_OPTS,String(t.dur||''))+'</select></span></div>'+
       '<label class="fld">Estimate<span class="est-in"><input type="number" id="f-est" min="0" step="0.25" placeholder="0" value="'+(t.est||'')+'"'+dis+'><i>hours</i></span></label>'+
+      '<label class="fld">Kind<select id="f-pace"'+dis+'>'+opt([['','Auto (from estimate)'],['quick','⚡ Quick win'],['focus','🎯 Needs focus'],['none','No tag']],t.pace||'')+'</select></label>'+
       '<label class="fld">Repeats<select id="f-rep"'+dis+'>'+opt(REPEATS,t.repeat)+'</select></label>'+
       '<label class="fld" id="f-doneon-w"'+(t.status==='done'?'':' hidden')+'>Finished on<input type="date" id="f-doneon" max="'+TODAY+'" value="'+esc(t.completedAt||TODAY)+'"'+dis+'></label>'+
       '<div class="fld span2">Waits on <div class="deps" id="f-deps"></div></div>'+
@@ -3991,6 +4008,7 @@ function openTask(id,preset){
     t.due=d.querySelector('#f-due').value||'';
     var ftm=d.querySelector('#f-time');t.time=ftm&&/^\d{2}:\d{2}$/.test(ftm.value)?ftm.value:'';var fdu=d.querySelector('#f-dur');t.dur=fdu?(+fdu.value||0):(t.dur||0);
     t.est=Math.max(0,parseFloat(d.querySelector('#f-est').value)||0);
+    var fpc=d.querySelector('#f-pace');if(fpc)t.pace=fpc.value;
     t.repeat=d.querySelector('#f-rep').value;
     if(/^w[0-6]$/.test(t.repeat)&&(!t.due||parseD(t.due).getDay()!==+t.repeat[1])){ /* "Every Monday" → due on the next Monday (today counts) */
       var nx=parseD(TODAY);while(nx.getDay()!==+t.repeat[1])nx.setDate(nx.getDate()+1);t.due=dstr(nx);}
@@ -4009,7 +4027,7 @@ function openTask(id,preset){
     var bbNow=d.querySelector('#f-bb').checked;if(bbNow!==!!target.backburner)logAct((bbNow?'Moved “':'Brought “')+t.title+(bbNow?'” to the backburner':'” back from the backburner'),target);target.backburner=bbNow;
     if(orig&&(orig.time||'')!==t.time)logAct(t.time?'Set “'+t.title+'” for '+fmtTime(t.time):'Removed the time from “'+t.title+'”',target);
     target.time=t.time;target.dur=t.dur;
-    target.est=t.est;target.repeat=t.repeat;target.deps=t.deps.slice();target.attachments=t.attachments;target.today=t.today;
+    target.est=t.est;if(t.pace!==undefined)target.pace=t.pace;target.repeat=t.repeat;target.deps=t.deps.slice();target.attachments=t.attachments;target.today=t.today;
     if(orig&&oldDue!==t.due&&unpinIfLater(target))toast('Moved to '+fmtDue(t.due)+', so it’s off today’s list');
     if(orig&&oldDue!==t.due)logAct(t.due?'Rescheduled “'+t.title+'” to '+fmtDue(t.due):'Removed the due date from “'+t.title+'”',target);
     if(moved)target.order=maxOrder()+1;
