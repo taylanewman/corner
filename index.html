@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261209152719';</script>
+<script>window.CORNER_BUILD='20261209171043';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2127,13 +2127,13 @@ function openPlanDay(tmr){
     (pvT.length?'<div class="pd-pv"><span class="pd-l">Also repeating '+dayW+'</span>'+pvT.map(function(x){return '<span class="pd-pvi">↻ '+esc(x.title)+'</span>';}).join('')+'<div class="pd-pvh">These show up as real tasks once you tick off the current ones.</div></div>':'')+
     '<div class="dlg-f"><span class="hint">Nothing changes until you save.</span><span class="grow"></span><button class="btn ghost" data-m="close">Not now</button><button class="btn primary" data-m="use">Use this order</button></div>','pd-dlg');
   var ol=d.querySelector('#pd-list'),pend={},times={},menu='';
-  var TMR=addTo(PD,1),moveLabel=function(x){return x.kind==='delete'?'Delete':x.kind==='today'?'Today':x.kind==='nottoday'?(tmr?'Not tomorrow':'Not today'):x.date===TMR?(tmr?'Day after':'Tomorrow'):fmtDue(x.date);};
+  var TMR=addTo(PD,1),moveLabel=function(x){return x.kind==='skiprep'?'Skip this one · next: '+fmtDue(x.date):x.kind==='delete'?'Delete':x.kind==='today'?'Today':x.kind==='nottoday'?(tmr?'Not tomorrow':'Not today'):x.date===TMR?(tmr?'Day after':'Tomorrow'):fmtDue(x.date);};
   function menuHtml(t,tmv){var pm=pend[t.id];return '<div class="pd-menu">'+(pm?'<button class="btn sm" data-pa="keep">↩ Keep it '+(tmr?'tomorrow':'today')+'</button>':'')+''+(tmr?'<button class="btn sm" data-pa="today">☀️ Today</button>':'')+'<button class="btn sm" data-pa="tomorrow">'+(tmr?'Day after':'Tomorrow')+'</button><button class="btn sm" data-pa="date">📅 Pick a date…</button><button class="btn sm" data-pa="nottoday">'+(tmr?'Not tomorrow':'Not today')+'</button>'+
       (pm?'':'<span class="pd-tmw"><input type="time" step="300" class="pd-time" value="'+esc(tmv||'')+'" aria-label="Time"><button class="btn sm" data-pa="time">Set time</button>'+(tmv?'<button class="link-btn sm" data-pa="notime">no time</button>':'')+'</span>')+
-      (pm&&pm.kind==='delete'?'':'<button class="btn sm danger pd-del" data-pa="delete">🗑 Delete</button>')+'</div>';}
+      (t.repeat&&!(pm&&pm.kind==='skiprep')?'<button class="btn sm" data-pa="skiprep" title="Not counted as done. The repeat keeps going.">↻ Skip this one</button>':'')+(pm&&pm.kind==='delete'?'':'<button class="btn sm danger pd-del" data-pa="delete">🗑 Delete'+(t.repeat?' series':'')+'</button>')+'</div>';}
   function draw(){var n=0,shown=order.filter(function(t){return !pend[t.id];}),moved=order.filter(function(t){return pend[t.id];});
     ol.innerHTML=shown.concat(moved).map(function(t,i){var p=proj(t.projectId),pm=pend[t.id];
-    if(pm)return (t===moved[0]?'<li class="pd-sep" aria-hidden="true">Moved off '+dayW+'</li>':'')+'<li data-id="'+t.id+'" class="pd-moved"><span class="pd-n">–</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+'</div><div class="pd-tags"><span class="pd-tag '+(pm.kind==='delete'?'red':'ok')+'">'+(pm.kind==='delete'?'🗑 ':'→ ')+esc(moveLabel(pm))+'</span></div>'+(menu===t.id?menuHtml(t,''):'')+'</div><button class="link-btn sm" data-pr="'+t.id+'">Change</button><button class="link-btn sm" data-pu="'+t.id+'">Undo</button></li>';
+    if(pm)return (t===moved[0]?'<li class="pd-sep" aria-hidden="true">Moved off '+dayW+'</li>':'')+'<li data-id="'+t.id+'" class="pd-moved"><span class="pd-n">–</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+'</div><div class="pd-tags"><span class="pd-tag '+(pm.kind==='delete'?'red':'ok')+'">'+(pm.kind==='delete'?'🗑 ':pm.kind==='skiprep'?'↻ ':'→ ')+esc(moveLabel(pm))+'</span></div>'+(menu===t.id?menuHtml(t,''):'')+'</div><button class="link-btn sm" data-pr="'+t.id+'">Change</button><button class="link-btn sm" data-pu="'+t.id+'">Undo</button></li>';
     n++;var tmv=times[t.id]!==undefined?times[t.id]:t.time;
     return '<li data-id="'+t.id+'"><span class="pd-grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span><span class="pd-n">'+n+'</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+(+t.est?'<span class="pd-est">'+fmtHours(+t.est)+'</span>':'')+'</div>'+
     (function(tg){if(tmv)tg=[['tm','🕑 '+fmtTime(tmv)]].concat(tg);if(!onList[t.id])tg.push(['','Wasn’t on today’s list: saving adds it']);return tg.length?'<div class="pd-tags">'+tg.map(function(x){return '<span class="pd-tag '+x[0]+'">'+esc(x[1])+'</span>';}).join('')+'</div>':'';})(pdTags(t,i,mode))+
@@ -2147,6 +2147,7 @@ function openPlanDay(tmr){
     var pa=e.target.closest('[data-pa]');if(pa){var act=pa.getAttribute('data-pa'),tid=menu;if(!tid)return;
       if(act==='keep'){delete pend[tid];menu='';draw();}
       else if(act==='delete'){pend[tid]={kind:'delete'};menu='';draw();}
+      else if(act==='skiprep'){var st=task(tid);if(st&&st.repeat){pend[tid]={kind:'skiprep',date:nextOcc(st)};menu='';draw();}}
       else if(act==='tomorrow'){pend[tid]={kind:'date',date:TMR};menu='';draw();}
       else if(act==='today'){pend[tid]={kind:'today'};menu='';draw();}
       else if(act==='nottoday'){pend[tid]={kind:'nottoday'};menu='';draw();}
@@ -2163,6 +2164,7 @@ function openPlanDay(tmr){
       order.forEach(function(t){touched[t.id]={due:t.due,today:t.today,skip:t.skip,time:t.time};});
       order.forEach(function(t){var pm=pend[t.id];
         if(pm&&pm.kind==='delete'){logAct('Deleted “'+t.title+'”',{id:t.id,projectId:t.projectId,title:t.title});return;}
+        if(pm&&pm.kind==='skiprep'){nMoved++;touched[t.id].blocked=t.blocked;skipOccurrence(t);if(t.skip===PD)t.skip='';return;}
         if(pm&&pm.kind==='today'){nMoved++;t.today=TODAY;if(t.skip===TODAY)t.skip='';logAct('Moved “'+t.title+'” to today',t);return;}
         if(pm){nMoved++;t.skip=PD;if(t.today===PD)t.today='';if(pm.kind==='date'){t.due=pm.date;logAct('Rescheduled “'+t.title+'” to '+fmtDue(pm.date),t);}else logAct('Took “'+t.title+'” off '+dayW,t);}
         else if(!tmr)t.today=TODAY;   /* your saved plan is today's list: pin everything you kept */
@@ -2171,7 +2173,7 @@ function openPlanDay(tmr){
       });
       if(gone.length){var gid={};gone.forEach(function(t){gid[t.id]=1;});S.tasks=S.tasks.filter(function(x){return !gid[x.id];});S.tasks.forEach(function(x){if(depsBefore[x.id])x.deps=x.deps.filter(function(z){return !gid[z];});});}
       setFocusOrder(order.filter(function(t){return !pend[t.id];}).map(function(t){return t.id;}));closeModal();commit();
-      undoToast((tmr?'Tomorrow’s':'Today’s')+' plan saved'+(nMoved?' · '+nMoved+' moved':'')+(gone.length?' · '+gone.length+' deleted':'')+(nTimed?' · '+nTimed+' timed':''),function(){S.focusOrder=prev;gone.forEach(function(t){if(!task(t.id))S.tasks.push(t);});Object.keys(depsBefore).forEach(function(id){var x=task(id);if(x)x.deps=depsBefore[id];});Object.keys(touched).forEach(function(id){var tt=task(id);if(tt){var o=touched[id];tt.due=o.due;tt.today=o.today;tt.skip=o.skip;tt.time=o.time;}});commit();});}
+      undoToast((tmr?'Tomorrow’s':'Today’s')+' plan saved'+(nMoved?' · '+nMoved+' moved':'')+(gone.length?' · '+gone.length+' deleted':'')+(nTimed?' · '+nTimed+' timed':''),function(){S.focusOrder=prev;gone.forEach(function(t){if(!task(t.id))S.tasks.push(t);});Object.keys(depsBefore).forEach(function(id){var x=task(id);if(x)x.deps=depsBefore[id];});Object.keys(touched).forEach(function(id){var tt=task(id);if(tt){var o=touched[id];tt.due=o.due;tt.today=o.today;tt.skip=o.skip;tt.time=o.time;if('blocked' in o)tt.blocked=o.blocked;}});commit();});}
   });
   var dr=null;
   ol.addEventListener('pointerdown',function(e){var g=e.target.closest('.pd-grip');if(!g)return;e.preventDefault();var li=g.closest('li');dr={li:li,pid:e.pointerId,y:e.clientY,raf:0,off:e.clientY-li.getBoundingClientRect().top};li.style.transition='none';li.classList.add('pd-drag');try{g.setPointerCapture(e.pointerId);}catch(_){}
@@ -3484,6 +3486,10 @@ function pvList(from,to){var out=[],lim=addTo(TODAY,PV_DAYS);if(from<TODAY)from=
     while(d<from&&g++<900)d=advance(d,t.repeat);
     while(d<=to&&g++<900){out.push(pvOf(t,d));d=advance(d,t.repeat);}});
   return out;}
+/* skip one occurrence of a repeating task: the same task jumps to its next date, nothing is marked done */
+function nextOcc(t){var nd=advance(t.due||TODAY,t.repeat),g=0;while(nd<TODAY&&g++<400)nd=advance(nd,t.repeat);return nd;}
+function skipOccurrence(t){if(!t||!t.repeat)return;var nd=nextOcc(t);t.due=nd;if(t.today)t.today='';t.blocked=null;
+  logAct('Skipped this one of “'+t.title+'” · next on '+fmtDue(nd),t);return nd;}
 function spawnRepeat(t){
   if(!t.repeat)return null;
   var nd=advance(t.due||TODAY,t.repeat),guard=0;while(nd<TODAY&&guard++<400)nd=advance(nd,t.repeat);
@@ -4069,6 +4075,7 @@ function openTask(id,preset){
     var f=d.querySelector('#f-foot');
     var cm=(orig&&commentsCtl)?'<button class="btn ghost" data-m="comment" title="Leave a comment on this task">'+ico.chat+'Comment</button>':'';
     if(!editable){f.innerHTML=cm+'<span class="grow"></span><button class="btn" data-m="close">Close</button>';return;}
+    if(confirming&&orig&&orig.repeat){f.innerHTML='<span class="confirm-t">It repeats.</span><span class="grow"></span><button class="btn ghost" data-m="nodel" style="white-space:nowrap">Keep it</button><button class="btn" style="white-space:nowrap" data-m="skipone" title="Move it to '+esc(fmtDue(nextOcc(orig)))+'. Not counted as done.">↻ Skip this one</button><button class="btn danger solid" style="white-space:nowrap" data-m="yesdel">Delete series</button>';return;}
     if(confirming){f.innerHTML='<span class="confirm-t">Delete this task for good?</span><span class="grow"></span><button class="btn ghost" data-m="nodel">Keep it</button><button class="btn danger solid" data-m="yesdel">Delete</button>';return;}
     var pinned=t.today===TODAY;
     f.innerHTML=(orig?'<button class="btn ghost danger" data-m="delete">Delete</button>':'')+cm+
@@ -4179,6 +4186,8 @@ function openTask(id,preset){
     else if(m==='comment'){var tid=orig.id;closeModal();commentOnTask(tid);}
     else if(m==='delete')drawFoot(true);
     else if(m==='nodel')drawFoot(false);
+    else if(m==='skipone'&&orig&&orig.repeat){var was={due:orig.due,today:orig.today,blocked:orig.blocked},nd=skipOccurrence(orig),oid=orig.id;closeModal();commit();
+      undoToast('Skipped this one · next: '+fmtDue(nd),function(){var x=task(oid);if(x){x.due=was.due;x.today=was.today;x.blocked=was.blocked;commit();}});}
     else if(m==='yesdel'){
       logAct('Deleted “'+orig.title+'”',{id:orig.id,projectId:orig.projectId,title:orig.title});
       S.tasks=S.tasks.filter(function(x){return x.id!==orig.id;});

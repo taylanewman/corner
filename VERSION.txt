@@ -120,3 +120,4 @@ Corner (private version)
 2026-12-09  Today: flag tasks carried over from yesterday
 2026-12-09  Today: leftover tags (1 day ago / 2+ days ago) only for tasks still on yesterday's list at end of day
 2026-12-09  Repeating tasks: upcoming copies show on Calendar, Coming up and Plan tomorrow
+2026-12-09  Repeating tasks: Skip this one (keeps the series)
