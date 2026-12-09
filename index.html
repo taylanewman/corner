@@ -1071,7 +1071,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261209150607';</script>
+<script>window.CORNER_BUILD='20261209152230';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1636,6 +1636,7 @@ function render(){
   if(ui.view.indexOf('addon:')===0)mountAddon();
   if(ui.view==='today')mountAddonToday();
   saveUI();reportPins();
+  if(editable)try{noteDayList(focusList());}catch(_){}
 }
 function renderContent(){var c=document.getElementById('content');if(c)c.innerHTML=content();if(ui.view.indexOf('addon:')===0)mountAddon();if(ui.view==='today')mountAddonToday();saveUI();reportPins();}
 function undoToast(msg,fn){[].forEach.call(document.querySelectorAll('.toast.undo'),function(x){x.remove();});var d=document.createElement('div');d.className='toast undo';d.innerHTML='<span></span><button class="toast-undo">Undo</button>';d.firstChild.textContent=msg;var done=false;d.querySelector('button').addEventListener('click',function(){if(done)return;done=true;fn();d.remove();});document.body.appendChild(d);setTimeout(function(){d.remove();},8000);}
@@ -2022,15 +2023,21 @@ function todayScore(t){
   s+=t.priority==='high'?20:(t.priority==='med'?6:0);
   return s;
 }
-/* remember which tasks were on each day's Today list, so tomorrow can flag the ones that didn't get resolved */
+/* keep each day's FINAL Today list (updated on every change, so whatever's still on it at the end of the day is what counts).
+   Tasks you moved to tomorrow drop off it; tasks you never got to stay on it and get flagged the next day. */
 function noteDayList(list){if(!editable||!S.settings)return;var dl=S.settings.dayLists;if(!dl||typeof dl!=='object')dl=S.settings.dayLists={};
-  var cur=dl[TODAY]||(dl[TODAY]=[]),ch=false;list.forEach(function(t){if(cur.indexOf(t.id)<0){cur.push(t.id);ch=true;}});
+  var ids=list.filter(function(t){return t.status!=='done';}).map(function(t){return t.id;}),cur=dl[TODAY]||[],ch=ids.join()!==cur.join();
+  if(ch)dl[TODAY]=ids;
   var old=addTo(TODAY,-7);Object.keys(dl).forEach(function(k){if(k<old){delete dl[k];ch=true;}});
   if(ch)setTimeout(scheduleSave,0);}
-function fromYesterday(t){if(!t||t.status==='done')return false;var yd=addTo(TODAY,-1),dl=S.settings&&S.settings.dayLists;
-  if(dl&&dl[yd])return dl[yd].indexOf(t.id)>=0;
-  return t.skip===yd||t.today===yd||t.due===yd;}   /* first day, before there's a saved list: use what yesterday's plan left behind */
-function ydChip(t){return fromYesterday(t)?'<span class="chip from-yd" title="On your Today list yesterday and not finished">From yesterday</span>':'';}
+/* 0 = not left over; 1 = left over at the end of yesterday; 2 = left over two days running (or more) */
+function leftoverAge(t){if(!t||t.status==='done')return 0;var yd=addTo(TODAY,-1),dl=S.settings&&S.settings.dayLists;
+  if(dl&&dl[yd]){if(dl[yd].indexOf(t.id)<0)return 0;var d2=dl[addTo(TODAY,-2)];return d2&&d2.indexOf(t.id)>=0?2:1;}
+  /* before there's a saved list for yesterday: still pinned to yesterday, or due yesterday and never moved */
+  if(t.today===yd)return 1;if(t.due&&t.due<=yd&&t.skip!==yd)return daysUntil(t.due)<-1?2:1;return 0;}
+function fromYesterday(t){return leftoverAge(t)>0;}
+function ydLabel(t){var a=leftoverAge(t);return a===2?'2+ days ago':a===1?'1 day ago':'';}
+function ydChip(t){var l=ydLabel(t);return l?'<span class="chip from-yd" title="Still on your Today list at the end of '+(l==='1 day ago'?'yesterday':'the day, two days running')+', not finished">'+l+'</span>':'';}
 function todayReason(t){
   if(t.today===TODAY)return ['Pinned for today','pin'];
   if(t.due){var n=daysUntil(t.due);if(n<0)return ['Overdue '+dayWord(-n),'over'];if(n===0)return ['Due today','over'];if(n===1)return ['Due tomorrow','soon'];if(n<=7)return ['Due '+fmtDue(t.due),''];}
@@ -2086,7 +2093,7 @@ function pdTags(t,i,mode){
   if(t.blocked)tg.push(['wait',(t.blocked.by==='supervisor'?W('Waiting on supervisor','Waiting for a check-in'):'Waiting on someone')+', so it’s last']);
   else if(isOverdue(t))tg.push(['red','Overdue '+dayWord(-daysUntil(t.due))]);
   else if(t.due===(PD_DAY||TODAY))tg.push(['red',PD_DAY&&PD_DAY!==TODAY?'Due tomorrow':'Due today']);
-  if((!PD_DAY||PD_DAY===TODAY)&&fromYesterday(t))tg.push(['from-yd','From yesterday']);
+  if((!PD_DAY||PD_DAY===TODAY)&&fromYesterday(t))tg.push(['from-yd',ydLabel(t)]);
   if(t.priority==='high'&&!t.blocked)tg.push(['hi','High priority']);
   if(i===0&&mode==='quick'&&(t.pace==='quick'||(+t.est&&+t.est<=0.5&&t.pace!=='focus'&&t.pace!=='none'))&&!t.blocked)tg.push(['ok','Quick win to get going']);
   else if(i===0&&mode==='big'&&(+t.est||t.pace==='focus')&&!t.blocked)tg.push(['ok','Biggest one while you’re fresh']);
@@ -2213,7 +2220,7 @@ function focusCard(t){
 }
 function todayView(){
   if(!S.projects.length)return emptyState('Welcome!','Create your first project to get started.',false)+(editable?'<div style="text-align:center;margin-top:14px"><button class="btn primary" data-act="new-project">'+ico.plus+'New project</button></div>':'');
-  var focus=focusList(),lt=liveTasks();noteDayList(focus);
+  var focus=focusList(),lt=liveTasks();
   var nQ=focus.filter(function(t){return paceOf(t).v==='quick';}).length,nF=focus.filter(function(t){return paceOf(t).v==='focus';}).length;
   var focusShown=paceView==='all'?focus:focus.filter(function(t){return paceOf(t).v===paceView;});
   var doneToday=lt.filter(function(t){return t.status==='done'&&t.completedAt===TODAY;});
