@@ -599,6 +599,13 @@ button.pchip:hover{border-color:var(--red)}
 .toast .toast-undo{margin-left:12px;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
 .chip.reason.over{background:var(--red-soft);color:var(--red)}
 .chip.reason.soon{background:var(--amber-soft);color:var(--amber)}
+.cal-t.pv{opacity:.6;background:transparent!important;border:1px dashed color-mix(in srgb,var(--c) 60%,transparent);cursor:pointer}
+.cg-task.pv{opacity:.6;border-style:dashed;background:transparent}
+.pv-r{margin-right:3px;opacity:.8}
+.mini.pv .mini-t{opacity:.7;font-style:italic}
+.pd-pv{margin:10px 0 2px;padding:8px 10px;border:1px dashed var(--line-2);border-radius:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pd-pvi{font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.pd-pvh{flex-basis:100%;font-size:11.5px;color:var(--faint)}
 .chip.from-yd{background:color-mix(in srgb,#6366f1 11%,var(--surface));color:#4f46e5}
 .pd-tag.from-yd{background:color-mix(in srgb,#6366f1 11%,var(--surface));color:#4f46e5}
 .chip.reason.pin{background:var(--amber-soft);color:var(--amber)}
@@ -1071,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261209152230';</script>
+<script>window.CORNER_BUILD='20261209152719';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2106,7 +2113,8 @@ function planTmrList(){var tm=addTo(TODAY,1);return liveOpen().filter(function(t
 function openPlanDay(tmr){
   var PD=tmr?addTo(TODAY,1):TODAY;PD_DAY=PD;
   var list=tmr?planTmrList():planDayList(),onList={};(tmr?list:focusList()).forEach(function(t){onList[t.id]=1;});
-  if(!list.length){if(!tmr)toast('Nothing left on today’s list 🎉 Try 🌙 Plan tomorrow.');if(tmr)toast('Nothing is due or planned for tomorrow yet. Use Pick a date… on today’s plan, or set due dates to tomorrow.');return;}
+  var pvT=tmr?pvList(PD,PD).filter(function(x){return !list.some(function(y){return y.id===x.id;});}):[];
+  if(!list.length){if(tmr&&pvT.length){toast('Only repeating copies tomorrow: '+pvT.map(function(x){return x.title;}).join(', ')+'. They become real tasks when you tick off the current ones.');return;}if(!tmr)toast('Nothing left on today’s list 🎉 Try 🌙 Plan tomorrow.');if(tmr)toast('Nothing is due or planned for tomorrow yet. Use Pick a date… on today’s plan, or set due dates to tomorrow.');return;}
   var dayWd=parseD(PD).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),dayW=tmr?'tomorrow':'today';
   var fo={};(S.focusOrder||[]).forEach(function(id){fo[id]=1;});var hasMine=list.filter(function(t){return fo[t.id];}).length>=Math.min(2,list.length);
   var mode=hasMine?'mine':'balanced',order=pdSort(list,mode),tot=list.reduce(function(a,t){return a+(+t.est||0);},0),noEst=list.filter(function(t){return !t.est;}).length;
@@ -2116,6 +2124,7 @@ function openPlanDay(tmr){
     (evs.length?'<div class="pd-evs"><span class="pd-l">Fixed times '+dayW+'</span>'+evs.map(function(e){return '<span class="pd-ev" style="--c:'+esc(evColor(e))+'">'+(e.allDay?'All day':fmtTime(e.start))+' · '+esc(e.title)+'</span>';}).join('')+'</div>':'')+
     '<div class="seg3 pd-mode" role="group" aria-label="How to order">'+(hasMine?'<button data-pm="mine" class="on">Your saved order</button>':'')+'<button data-pm="balanced"'+(hasMine?'':' class="on"')+'>Most urgent first</button><button data-pm="quick">Start with a quick win</button><button data-pm="big">Biggest one first</button></div>'+
     '<ol class="pd-list" id="pd-list"></ol>'+
+    (pvT.length?'<div class="pd-pv"><span class="pd-l">Also repeating '+dayW+'</span>'+pvT.map(function(x){return '<span class="pd-pvi">↻ '+esc(x.title)+'</span>';}).join('')+'<div class="pd-pvh">These show up as real tasks once you tick off the current ones.</div></div>':'')+
     '<div class="dlg-f"><span class="hint">Nothing changes until you save.</span><span class="grow"></span><button class="btn ghost" data-m="close">Not now</button><button class="btn primary" data-m="use">Use this order</button></div>','pd-dlg');
   var ol=d.querySelector('#pd-list'),pend={},times={},menu='';
   var TMR=addTo(PD,1),moveLabel=function(x){return x.kind==='delete'?'Delete':x.kind==='today'?'Today':x.kind==='nottoday'?(tmr?'Not tomorrow':'Not today'):x.date===TMR?(tmr?'Day after':'Tomorrow'):fmtDue(x.date);};
@@ -2233,7 +2242,7 @@ function todayView(){
     return stuckDays(b)-stuckDays(a);});
   var waitingDeps=liveOpen().filter(isWaiting);
   var focusIds={};focus.forEach(function(t){focusIds[t.id]=1;});
-  var soon=liveOpen().filter(function(t){return !focusIds[t.id]&&t.due&&daysUntil(t.due)>=0&&daysUntil(t.due)<=7;}).sort(byDue).slice(0,6);
+  var soon=liveOpen().filter(function(t){return !focusIds[t.id]&&t.due&&daysUntil(t.due)>=0&&daysUntil(t.due)<=7;}).concat((function(){var seen={};return pvList(addTo(TODAY,1),addTo(TODAY,7)).filter(function(x){if(seen[x.id])return false;seen[x.id]=1;return true;});})()).sort(byDue).slice(0,6);
   var overdueN=liveOpen().filter(isOverdue).length;
   var summary=[];
   if(overdueN)summary.push('<span class="red">'+overdueN+' overdue</span>');
@@ -2254,7 +2263,7 @@ function todayView(){
     (doneToday.length?'<section class="t-sec"><div class="done-today">'+ico.check+'<div><b>'+doneToday.length+' done today.</b> '+doneToday.map(function(t){return '<span class="dt-item" data-act="open-task" data-id="'+t.id+'" title="Open to edit or un-check">'+esc(t.title)+'</span>';}).join('')+'</div></div></section>':'')+
     '<section class="t-sec">'+prompts+'</section>';
   var side='<div class="side-card"><h3>Your week</h3>'+loadMeter(weekStart(),'This week')+loadMeter(addTo(weekStart(),7),'Next week')+'</div>'+
-    '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>'+
+    '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini'+(t.preview?' pv':'')+'" data-act="open-task" data-id="'+t.id+'"'+(t.preview?' title="Repeats. This copy becomes a real task when you tick off the current one."':'')+'><span class="mini-t">'+(t.preview?'<span class="pv-r" aria-hidden="true">↻</span>':'')+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>'+
     '<div class="side-card"><h3>Waiting on others'+(stuck.length?'<span class="grow"></span><button class="link-btn sm" data-act="copy-stuck" data-id="all" title="Copy this list to paste anywhere">'+ico.copy+'Copy</button><button class="link-btn sm" data-act="open-alerts">Review</button>':'')+'</h3>'+
       (stuck.length>1?'<div class="wsort" role="group" aria-label="Sort waiting list">'+[['priority','Priority'],['longest','Longest'],['newest','Newest']].map(function(o){return '<button class="'+(ws===o[0]?'on':'')+'" data-act="wait-sort" data-id="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div>':'')+
       (stuck.length?stuck.slice(0,ui.waitAll?999:5).map(function(t){var a=stuckAlert(t);return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+esc(t.title)+'</span><span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(t.blocked.by==='supervisor'?W('Supervisor','Check-in'):W('Team','Someone else'))+' · '+stuckDays(t)+'d</span></div>';}).join('')+(stuck.length>5?'<button class="link-btn sm wmore" data-act="wait-all">'+(ui.waitAll?'Show fewer':'Show all '+stuck.length)+'</button>':''):'<div class="hint">Nobody is holding you up.</div>')+
@@ -2880,6 +2889,7 @@ function weekGrid(ws,q,lt){
     h+='<div class="cg-col'+(D.ds===TODAY?' today':'')+'" data-date="'+D.ds+'" data-lo="'+lo+'">'+items.map(function(it){
       var top=(it.a-lo)/60*HH,ht=Math.max((it.b-it.a)/60*HH,20),short=ht<40;
       if(it.t){var tt=it.t,tp=proj(tt.projectId),dn=tt.status==='done';
+        if(tt.preview)return '<div class="cg-ev cg-task pv'+(short?' short':'')+'" data-act="open-task" data-id="'+tt.id+'" style="--c:'+esc(tp?tp.color:'#999')+';top:'+top+'px;height:'+(ht-2)+'px;left:calc('+(it.lane/it.n*100)+'% + 2px);width:calc('+(100/it.n)+'% - 4px)" title="'+esc('Coming copy of “'+tt.title+'” (repeats). It becomes a real task when you tick off the current one.')+'"><b>↻ '+esc(tt.title)+'</b><span>'+fmtTime(tt.time)+'–'+fmtTime(taskEnd(tt))+'</span></div>';
         return '<div class="cg-ev cg-task'+(short?' short':'')+(dn?' done':'')+(ui.calFlash===tt.id?' flash':'')+'" data-act="open-task" data-id="'+tt.id+'" data-task="1" data-occ="'+D.ds+'" style="--c:'+esc(tp?tp.color:'#999')+';top:'+top+'px;height:'+(ht-2)+'px;left:calc('+(it.lane/it.n*100)+'% + 2px);width:calc('+(100/it.n)+'% - 4px)" title="'+esc(fmtTime(tt.time)+'–'+fmtTime(taskEnd(tt))+' · '+tt.title)+'">'+
           '<b><button class="cg-chk'+(dn?' on':'')+'" data-act="toggle-done" data-id="'+tt.id+'"'+(editable?'':' disabled')+' aria-label="'+(dn?'Mark not done':'Mark done')+'">'+(dn?'✓':'')+'</button>'+esc(tt.title)+'</b><span>'+fmtTime(tt.time)+'–'+fmtTime(taskEnd(tt))+'</span></div>';}
       return '<div class="cg-ev'+(short?' short':'')+(ui.calFlash===it.e.id?' flash':'')+'" data-act="open-event" data-id="'+it.e.id+'" data-occ="'+D.ds+'" style="--c:'+esc(evColor(it.e))+';top:'+top+'px;height:'+(ht-2)+'px;left:calc('+(it.lane/it.n*100)+'% + 2px);width:calc('+(100/it.n)+'% - 4px)" title="'+esc(fmtTime(it.e.start)+'–'+fmtTime(it.e.end)+' · '+it.e.title)+'"><b>'+esc(it.e.title)+(it.e.repeat?' ↻':'')+'</b><span>'+fmtTime(it.e.start)+'–'+fmtTime(it.e.end)+'</span></div>';}).join('')+'</div>';
@@ -2958,7 +2968,7 @@ function moveEvent(e,occ,nd,ns,ne){
 }
 var gDrag=null,gSwallow=false;
 document.addEventListener('pointerdown',function(e){
-  var el=e.target.closest&&e.target.closest('.cg-ev');if(!el||!editable||e.button!==0||e.target.closest('.cg-chk'))return;
+  var el=e.target.closest&&e.target.closest('.cg-ev');if(!el||!editable||e.button!==0||e.target.closest('.cg-chk')||el.classList.contains('pv'))return;
   var col=el.parentNode,r=el.getBoundingClientRect();
   gDrag={el:el,col0:col,x:e.clientX,y:e.clientY,off:e.clientY-r.top,top0:el.offsetTop,moved:false,id:el.getAttribute('data-id'),occ:el.getAttribute('data-occ'),pid:e.pointerId};
 });
@@ -3046,6 +3056,8 @@ function calendarView(){
       (past.length?'<div class="cs-row"><span class="cs-l">Earlier</span>'+past.slice(0,10).map(chip).join('')+(past.length>10?'<span class="cs-more">+'+(past.length-10)+' more</span>':'')+'</div>':'')
       :'<div class="cs-h">Nothing on the calendar matches “'+esc(cq)+'”.</div>')+
       (nodate?'<div class="cs-nd">'+nodate+' matching task'+(nodate===1?' has':'s have')+' no date, so '+(nodate===1?'it isn’t':'they aren’t')+' on the calendar.</div>':'')+'</div>';}
+  (function(){var a,b;if(calMode()==='year'){var yy=ui.calYear||+TODAY.slice(0,4);a=yy+'-01-01';b=Math.max(yy,YEAR_RUN_TO)+'-12-31';}else{a=start;b=addTo(start,7*6);}
+    lt=lt.concat(pvList(a,b).filter(function(t){return !cq||matches(t);}));})();
   if(calMode()==='year')return top+yearView(lt,cq);
   var meetDays={};S.meetings.forEach(function(x){meetDays[x.date]=1;});
   var h=top+'<div class="cal'+(wkMode?' cal-week':'')+'"><div class="cal-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(d,i){return '<span>'+d+'</span>';}).join('')+'<span class="wk">Load</span></div>';
@@ -3058,7 +3070,8 @@ function calendarView(){
       var evs=evsOn(ds,cq).filter(function(e){return !wkMode||e.allDay;});
       var ts=lt.filter(function(t){return t.due===ds&&!(wkMode&&t.time&&cgOpen());}).sort(function(a,b){return (a.status==='done')-(b.status==='done')||((a.time?0:1)-(b.time?0:1))||(a.time&&b.time?(a.time<b.time?-1:a.time>b.time?1:0):0)||PRIO_RANK[a.priority]-PRIO_RANK[b.priority];});
       h+='<div class="cal-day'+(out?' out':'')+(ds===TODAY?' today':'')+'" data-date="'+ds+'"><div class="cal-dn">'+dd.getDate()+(meetDays[ds]?'<span class="cal-meet" title="'+W('Supervisor meeting','Check-in')+'">'+ico.meet+'</span>':'')+'</div>'+evs.map(function(e){return evChip(e,ds);}).join('')+
-        ts.map(function(t){var p=proj(t.projectId);return '<div class="cal-t '+(ui.calFlash===t.id?'flash ':'')+taskHeat(t)+(t.status==='done'?' done':'')+(stuckDays(t)>=0?' stuck':'')+'" draggable="'+(editable?'true':'false')+'" data-cal="'+t.id+'" data-act="open-task" data-id="'+t.id+'" style="--c:'+esc(p?p.color:'#999')+'" title="'+esc((t.time?fmtTime(t.time)+' · ':'')+t.title)+'">'+(t.time?'<span class="ct-tm">'+fmtTime(t.time)+'</span>':'')+esc(t.title)+'</div>';}).join('')+'</div>';
+        ts.map(function(t){var p=proj(t.projectId);if(t.preview)return '<div class="cal-t pv" data-act="open-task" data-id="'+t.id+'" style="--c:'+esc(p?p.color:'#999')+'" title="'+esc((REPEAT_LABEL[t.repeat]||'Repeats')+' · coming copy of “'+t.title+'”. It becomes a real task when you tick off the current one.')+'">'+(t.time?'<span class="ct-tm">'+fmtTime(t.time)+'</span>':'')+'<span class="pv-r" aria-hidden="true">↻</span>'+esc(t.title)+'</div>';
+          return '<div class="cal-t '+(ui.calFlash===t.id?'flash ':'')+taskHeat(t)+(t.status==='done'?' done':'')+(stuckDays(t)>=0?' stuck':'')+'" draggable="'+(editable?'true':'false')+'" data-cal="'+t.id+'" data-act="open-task" data-id="'+t.id+'" style="--c:'+esc(p?p.color:'#999')+'" title="'+esc((t.time?fmtTime(t.time)+' · ':'')+t.title)+'">'+(t.time?'<span class="ct-tm">'+fmtTime(t.time)+'</span>':'')+esc(t.title)+'</div>';}).join('')+'</div>';
     }
     var L=weekLoad(ws);
     h+='<div class="wk'+(L.h>cap?' over':'')+'" title="Hours planned that week">'+(L.h?fmtHours(L.h):'')+'</div></div>';
@@ -3462,6 +3475,15 @@ function advance(d,rep){
 }
 /* moved to a later day: it no longer belongs on today's list */
 function unpinIfLater(t){if(t&&t.today===TODAY&&t.due&&t.due>TODAY){t.today='';return true;}return false;}
+/* upcoming copies of repeating tasks: worked out on the fly from the real task, never saved.
+   They always follow the task's current name and details, and they roll forward on their own (about a year ahead). */
+var PV_DAYS=400;
+function pvOf(t,d){return Object.assign({},t,{due:d,preview:true,today:'',skip:'',status:'todo',completedAt:'',doneAt:'',blocked:null});}
+function pvList(from,to){var out=[],lim=addTo(TODAY,PV_DAYS);if(from<TODAY)from=TODAY;if(to>lim)to=lim;if(!to||to<from)return out;
+  liveOpen().forEach(function(t){if(!t.repeat||t.backburner)return;var d=advance(t.due||TODAY,t.repeat),g=0;
+    while(d<from&&g++<900)d=advance(d,t.repeat);
+    while(d<=to&&g++<900){out.push(pvOf(t,d));d=advance(d,t.repeat);}});
+  return out;}
 function spawnRepeat(t){
   if(!t.repeat)return null;
   var nd=advance(t.due||TODAY,t.repeat),guard=0;while(nd<TODAY&&guard++<400)nd=advance(nd,t.repeat);
