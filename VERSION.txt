@@ -117,3 +117,4 @@ Corner (private version)
 2026-12-08  Today: dragged task stays in view while scrolling
 2026-12-09  Plan pop-up: move-to-bottom button
 2026-12-09  Plan pop-up: move-to-top button
+2026-12-09  Today: flag tasks carried over from yesterday

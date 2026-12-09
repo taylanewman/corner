@@ -599,6 +599,8 @@ button.pchip:hover{border-color:var(--red)}
 .toast .toast-undo{margin-left:12px;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
 .chip.reason.over{background:var(--red-soft);color:var(--red)}
 .chip.reason.soon{background:var(--amber-soft);color:var(--amber)}
+.chip.from-yd{background:color-mix(in srgb,#6366f1 11%,var(--surface));color:#4f46e5}
+.pd-tag.from-yd{background:color-mix(in srgb,#6366f1 11%,var(--surface));color:#4f46e5}
 .chip.reason.pin{background:var(--amber-soft);color:var(--amber)}
 .calm-empty{display:flex;gap:14px;align-items:center;padding:22px;border:1px dashed var(--line-2);border-radius:12px;color:var(--muted);background:var(--surface)}
 .calm-empty svg{width:28px;height:28px;color:var(--green)}
@@ -1069,7 +1071,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261209145531';</script>
+<script>window.CORNER_BUILD='20261209150607';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2020,6 +2022,15 @@ function todayScore(t){
   s+=t.priority==='high'?20:(t.priority==='med'?6:0);
   return s;
 }
+/* remember which tasks were on each day's Today list, so tomorrow can flag the ones that didn't get resolved */
+function noteDayList(list){if(!editable||!S.settings)return;var dl=S.settings.dayLists;if(!dl||typeof dl!=='object')dl=S.settings.dayLists={};
+  var cur=dl[TODAY]||(dl[TODAY]=[]),ch=false;list.forEach(function(t){if(cur.indexOf(t.id)<0){cur.push(t.id);ch=true;}});
+  var old=addTo(TODAY,-7);Object.keys(dl).forEach(function(k){if(k<old){delete dl[k];ch=true;}});
+  if(ch)setTimeout(scheduleSave,0);}
+function fromYesterday(t){if(!t||t.status==='done')return false;var yd=addTo(TODAY,-1),dl=S.settings&&S.settings.dayLists;
+  if(dl&&dl[yd])return dl[yd].indexOf(t.id)>=0;
+  return t.skip===yd||t.today===yd||t.due===yd;}   /* first day, before there's a saved list: use what yesterday's plan left behind */
+function ydChip(t){return fromYesterday(t)?'<span class="chip from-yd" title="On your Today list yesterday and not finished">From yesterday</span>':'';}
 function todayReason(t){
   if(t.today===TODAY)return ['Pinned for today','pin'];
   if(t.due){var n=daysUntil(t.due);if(n<0)return ['Overdue '+dayWord(-n),'over'];if(n===0)return ['Due today','over'];if(n===1)return ['Due tomorrow','soon'];if(n<=7)return ['Due '+fmtDue(t.due),''];}
@@ -2075,6 +2086,7 @@ function pdTags(t,i,mode){
   if(t.blocked)tg.push(['wait',(t.blocked.by==='supervisor'?W('Waiting on supervisor','Waiting for a check-in'):'Waiting on someone')+', so it’s last']);
   else if(isOverdue(t))tg.push(['red','Overdue '+dayWord(-daysUntil(t.due))]);
   else if(t.due===(PD_DAY||TODAY))tg.push(['red',PD_DAY&&PD_DAY!==TODAY?'Due tomorrow':'Due today']);
+  if((!PD_DAY||PD_DAY===TODAY)&&fromYesterday(t))tg.push(['from-yd','From yesterday']);
   if(t.priority==='high'&&!t.blocked)tg.push(['hi','High priority']);
   if(i===0&&mode==='quick'&&(t.pace==='quick'||(+t.est&&+t.est<=0.5&&t.pace!=='focus'&&t.pace!=='none'))&&!t.blocked)tg.push(['ok','Quick win to get going']);
   else if(i===0&&mode==='big'&&(+t.est||t.pace==='focus')&&!t.blocked)tg.push(['ok','Biggest one while you’re fresh']);
@@ -2196,12 +2208,12 @@ function focusCard(t){
   return '<div class="fcard '+taskHeat(t)+(stuckDays(t)>=0?' is-stuck':'')+'" data-act="open-task" data-id="'+t.id+'">'+
     (editable?'<span class="fgrip" data-act="grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span>':'')+
     '<button class="check big" data-act="toggle-done" data-id="'+t.id+'"'+(editable?'':' disabled')+' aria-label="Mark done">'+ico.check+'</button>'+
-    '<div class="fc-main"><div class="fc-t">'+esc(t.title)+'</div><div class="meta">'+timeTag(t)+ptag(t)+'<span class="chip reason '+r[1]+'">'+r[0]+'</span>'+stuckChip(t)+estChip(t)+subChip(t)+repeatChip(t)+'</div></div>'+
+    '<div class="fc-main"><div class="fc-t">'+esc(t.title)+'</div><div class="meta">'+timeTag(t)+ptag(t)+'<span class="chip reason '+r[1]+'">'+r[0]+'</span>'+ydChip(t)+stuckChip(t)+estChip(t)+subChip(t)+repeatChip(t)+'</div></div>'+
     paceChip(t)+(editable?'<button class="icon-btn sm" data-act="skip-today" data-id="'+t.id+'" title="Not today" aria-label="Not today">'+ico.x+'</button>':'')+'</div>';
 }
 function todayView(){
   if(!S.projects.length)return emptyState('Welcome!','Create your first project to get started.',false)+(editable?'<div style="text-align:center;margin-top:14px"><button class="btn primary" data-act="new-project">'+ico.plus+'New project</button></div>':'');
-  var focus=focusList(),lt=liveTasks();
+  var focus=focusList(),lt=liveTasks();noteDayList(focus);
   var nQ=focus.filter(function(t){return paceOf(t).v==='quick';}).length,nF=focus.filter(function(t){return paceOf(t).v==='focus';}).length;
   var focusShown=paceView==='all'?focus:focus.filter(function(t){return paceOf(t).v===paceView;});
   var doneToday=lt.filter(function(t){return t.status==='done'&&t.completedAt===TODAY;});
