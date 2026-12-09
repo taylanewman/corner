@@ -977,6 +977,7 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 .pd-grip{cursor:grab;color:var(--faint);touch-action:none;display:inline-flex;padding-top:2px}.pd-grip svg{width:16px;height:16px}
 .pd-n{font-weight:800;color:var(--accent);min-width:18px;padding-top:1px}
 .pd-b{flex:1;min-width:0}.pd-t{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;overflow-wrap:anywhere}.pd-t .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.pd-end{font-size:15px}
 .pd-pace{flex:none;width:22px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;cursor:default}.pd-mv{align-items:center}.pd-pace.sug{opacity:.6}
 .pd-est{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;padding-left:8px}
 .pd-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.pd-tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
@@ -1068,7 +1069,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261208161733';</script>
+<script>window.CORNER_BUILD='20261209144950';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2109,7 +2110,7 @@ function openPlanDay(tmr){
     return '<li data-id="'+t.id+'"><span class="pd-grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span><span class="pd-n">'+n+'</span><div class="pd-b"><div class="pd-t"><span class="dot" style="background:'+esc(p?p.color:'#999')+'"></span>'+esc(t.title)+(+t.est?'<span class="pd-est">'+fmtHours(+t.est)+'</span>':'')+'</div>'+
     (function(tg){if(tmv)tg=[['tm','🕑 '+fmtTime(tmv)]].concat(tg);if(!onList[t.id])tg.push(['','Wasn’t on today’s list: saving adds it']);return tg.length?'<div class="pd-tags">'+tg.map(function(x){return '<span class="pd-tag '+x[0]+'">'+esc(x[1])+'</span>';}).join('')+'</div>':'';})(pdTags(t,i,mode))+
     (menu===t.id?menuHtml(t,tmv):'')+'</div>'+
-    '<span class="pd-mv">'+(function(pc){return pc.v?'<span class="pd-pace'+(pc.sug?' sug':'')+'" title="'+(pc.v==='quick'?'Quick win':'Needs focus')+(pc.sug?' (guessed from the time estimate)':'')+'">'+(pc.v==='quick'?'⚡':'🎯')+'</span>':'<span class="pd-pace"></span>';})(paceOf(t))+'<button class="icon-btn sm pd-rs'+(menu===t.id?' on':'')+'" data-pr="'+t.id+'" title="Reschedule or set a time" aria-label="Reschedule">📅</button><button class="icon-btn sm" data-mv="-1" aria-label="Move up">↑</button><button class="icon-btn sm" data-mv="1" aria-label="Move down">↓</button></span></li>';}).join('');}
+    '<span class="pd-mv">'+(function(pc){return pc.v?'<span class="pd-pace'+(pc.sug?' sug':'')+'" title="'+(pc.v==='quick'?'Quick win':'Needs focus')+(pc.sug?' (guessed from the time estimate)':'')+'">'+(pc.v==='quick'?'⚡':'🎯')+'</span>':'<span class="pd-pace"></span>';})(paceOf(t))+'<button class="icon-btn sm pd-rs'+(menu===t.id?' on':'')+'" data-pr="'+t.id+'" title="Reschedule or set a time" aria-label="Reschedule">📅</button><button class="icon-btn sm" data-mv="-1" aria-label="Move up">↑</button><button class="icon-btn sm" data-mv="1" aria-label="Move down">↓</button><button class="icon-btn sm pd-end" data-mv="end" aria-label="Move to the bottom of the list" title="Move to the bottom">⤓</button></span></li>';}).join('');}
   draw();
   d.addEventListener('click',function(e){
     var pm=e.target.closest('[data-pm]');if(pm){mode=pm.getAttribute('data-pm');[].forEach.call(d.querySelectorAll('[data-pm]'),function(b){b.classList.toggle('on',b===pm);});order=pdSort(list,mode);draw();return;}
@@ -2125,7 +2126,7 @@ function openPlanDay(tmr){
       else if(act==='time'){var tv=ol.querySelector('.pd-time');if(!tv||!/^\d{2}:\d{2}$/.test(tv.value)){tv&&tv.focus();return;}times[tid]=tv.value;menu='';draw();}
       else if(act==='notime'){times[tid]='';menu='';draw();}
       return;}
-    var mv=e.target.closest('[data-mv]');if(mv){var li=mv.closest('li'),i=order.findIndex(function(t){return t.id===li.getAttribute('data-id');}),j=i+(+mv.getAttribute('data-mv'));if(j<0||j>=order.length)return;var x=order.splice(i,1)[0];order.splice(j,0,x);var dir=mv.getAttribute('data-mv');pdFlip(ol,draw);var nb=ol.querySelector('li[data-id="'+x.id+'"] [data-mv="'+dir+'"]');if(nb){try{nb.focus({preventScroll:true});}catch(_){}var nl=nb.closest('li'),orc=ol.getBoundingClientRect(),lr=nl.getBoundingClientRect();if(lr.top<orc.top||lr.bottom>orc.bottom)ol.scrollBy({top:lr.top<orc.top?lr.top-orc.top-8:lr.bottom-orc.bottom+8,behavior:'smooth'});}return;}
+    var mv=e.target.closest('[data-mv]');if(mv){var li=mv.closest('li'),i=order.findIndex(function(t){return t.id===li.getAttribute('data-id');}),toEnd=mv.getAttribute('data-mv')==='end',j=toEnd?order.length-1:i+(+mv.getAttribute('data-mv'));if(j<0||j>=order.length||j===i)return;var x=order.splice(i,1)[0];order.splice(j,0,x);var dir=mv.getAttribute('data-mv');pdFlip(ol,draw);var nb=ol.querySelector('li[data-id="'+x.id+'"] [data-mv="'+dir+'"]');if(nb){try{nb.focus({preventScroll:true});}catch(_){}var nl=nb.closest('li'),orc=ol.getBoundingClientRect(),lr=nl.getBoundingClientRect();if(!toEnd&&(lr.top<orc.top||lr.bottom>orc.bottom))ol.scrollBy({top:lr.top<orc.top?lr.top-orc.top-8:lr.bottom-orc.bottom+8,behavior:'smooth'});}return;}
     var b=e.target.closest('[data-m]');if(!b)return;var m=b.getAttribute('data-m');
     if(m==='close')closeModal();
     if(m==='use'){var prev=(S.focusOrder||[]).slice(),touched={},nMoved=0,nTimed=0,gone=[],depsBefore={};
