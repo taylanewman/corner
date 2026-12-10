@@ -134,3 +134,4 @@ Corner (private version)
 2026-12-10  Sharing groundwork (switch hidden in Corner)
 2026-12-10  Sharing settings wording
 2026-12-10  Sharing: set someone up ahead of time
+2026-12-10  Safer saving

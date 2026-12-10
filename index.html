@@ -1087,7 +1087,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210204131';</script>
+<script>window.CORNER_BUILD='20261210204436';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3284,6 +3284,23 @@ function fixStalePins(){if(!editable||!S||!S.tasks)return;var n=0,byId={},added=
     if(t.today&&t.created&&t.today<t.created){t.today=t.created;n++;}});
   var dl=S.settings&&S.settings.dayLists;if(dl)Object.keys(dl).forEach(function(k){var a=dl[k],b=a.filter(function(id){var t=byId[id];return !(t&&t.created&&t.created>k);});if(b.length!==a.length){dl[k]=b;n++;}});
   if(n)commit();}
+/* one-time repair (Dec 10): bring back meeting prep, history, reviews and settings from the backup made right before sharing was turned on */
+function restoreSharingBackup(){
+  if(!editable||!shOn()||!SH.isOwner||!db||S.settings.restoredSharing1210)return;
+  db.doc('data/users/'+SH.me+'/backup-2026-12-10T20-37-43-404Z-rest').get().then(function(sn){
+    if(!sn||!sn.exists){S.settings.restoredSharing1210=true;commit();return;}
+    var b;try{b=JSON.parse(sn.data().state);}catch(_){return;}
+    var n=0;
+    function fillArr(k){var cur=S[k]||[],have={};cur.forEach(function(x){if(x&&x.id)have[x.id]=1;});(b[k]||[]).forEach(function(x){if(x&&x.id&&!have[x.id]){cur.push(x);n++;}});S[k]=cur;}
+    ['questions','meetings','reviews','thoughts'].forEach(fillArr);
+    if(!(S.focusOrder||[]).length&&(b.focusOrder||[]).length){S.focusOrder=b.focusOrder;n++;}
+    S.activity=mergeActivity(null,S.activity,b.activity||[]);
+    var bs=b.settings||{};Object.keys(bs).forEach(function(k){if(S.settings[k]===undefined||(k==='dayLists'))
+      {if(k==='dayLists'){var dl=S.settings.dayLists||{};Object.keys(bs.dayLists||{}).forEach(function(d){if(!dl[d]||!dl[d].length)dl[d]=bs.dayLists[d];});S.settings.dayLists=dl;}else S.settings[k]=bs[k];}});
+    S.settings.restoredSharing1210=true;commit();
+    toast('Brought back your meeting prep questions, history and settings ('+n+' items).');
+  }).catch(function(){});
+}
 function fixBunchPins(){
   if(!editable||!S||!S.settings||S.settings.fixBunchPin1207)return;
   var ids=['re0b4rjtqsg','00sqc43u77g','yo1cmssudfe','v03226oux1i','j7nb20av4v1','fcg1bacvbex','qahdltjvemn','dbsrejhvit3','4m1f594vm66','o35h69uvxpn','wzl73oww8d1','wl4fd3jwdym','vy8d108wm9g','jbprv07x03c','eg7jav6x60z','kbj4flcx9wm','ojahef5xe7h','a710vs4xih4'],n=0;
@@ -3409,7 +3426,8 @@ function applyRemote(){
   dbLoad().then(function(st){
     remoteParts={};if(!st)return;
     var next=normalize(st),before=stableStr(S);
-    if(BASE)mergeInto(S,BASE,next);else S=next;
+    var noP=next._noPriv;if(BASE)mergeInto(S,BASE,next);else S=next;delete S._noPriv;delete next._noPriv;
+    if(noP)PRIV_FIELDS.concat(['settings']).forEach(function(k){next[k]=clone(S[k]);});
     BASE=clone(next);syncChunkSubs(lastChunks);
     if(stableStr(S)!==before)renderRemote();   /* quietly: no pop-up */
   }).catch(function(){});
@@ -3433,6 +3451,7 @@ var PRIV_FIELDS=['focusOrder','thoughts','questions','meetingDraft','activity','
 function assemble(st,priv,sharing){
   var me=SH.me,on=!!(sharing&&sharing.on&&me);st.sharing=sharing||null;SH.stash=[];SH.sharedPos={};
   if(on){
+    if(!priv)st._noPriv=true;   /* your private copy wasn't there (yet): don't read that as 'everything deleted' */
     priv=priv||{};
     PRIV_FIELDS.forEach(function(k){st[k]=priv[k]!==undefined?priv[k]:(k==='meetingDraft'?'':[]);});
     st.settings=priv.settings||{};
@@ -3480,6 +3499,10 @@ function mergeActivity(b,l,r){var seen={},out=[];(l||[]).concat(r||[]).forEach(f
   out.sort(function(x,y){return (y.at||'')<(x.at||'')?-1:(y.at||'')>(x.at||'')?1:0;});if(out.length>300)out.length=300;return out;}
 function mergeInto(L,B,Rm){
   if(!B){return;}
+  /* a tab still running an older version doesn't know about sharing: it writes no "sharing" and empty private fields.
+     Ignore those parts, so it can't switch sharing off or wipe your meeting prep, history or settings. */
+  if(Rm._noPriv){Rm=Object.assign({},Rm,{settings:L.settings});PRIV_FIELDS.forEach(function(k){Rm[k]=L[k];});delete Rm._noPriv;}
+  if(L.sharing&&L.sharing.on&&Rm.sharing==null){Rm=Object.assign({},Rm,{sharing:L.sharing,settings:L.settings});PRIV_FIELDS.forEach(function(k){Rm[k]=L[k];});}
   ['projects','tasks','links','thoughts','meetings','questions','reviews','templates','events'].forEach(function(k){L[k]=mergeById(B[k],L[k],Rm[k]);});
   L.activity=mergeActivity(B.activity,L.activity,Rm.activity);
   ['title','meetingDraft','version','sharing'].forEach(function(k){if(sameItem(L[k],B[k]))L[k]=Rm[k];});
@@ -3501,7 +3524,7 @@ function startDb(d){
     }else{
       var dbState=normalize(st);
       if(editedBeforeLoad&&stableStr(S)!==stableStr(dbState))local.set(RECOVER_KEY,{at:new Date().toISOString(),state:JSON.stringify(S)});
-      S=dbState;BASE=clone(S);dbReady=true;dbEverSaved=true;setStatus(editable?'saved':'ro');
+      S=dbState;delete S._noPriv;BASE=clone(S);dbReady=true;dbEverSaved=true;setStatus(editable?'saved':'ro');
     }
     checkRecovery();render();
     watchDoc(DBC+'/core');watchDoc(DBC+'/history');watchDoc(DBC+'/extras');syncChunkSubs(lastChunks);if(shOn())watchDoc(privKey());joinSharing();
@@ -4582,7 +4605,7 @@ var justSaved=store.get('pm-justsaved');store.del('pm-justsaved');
       (function tryLoad(){
         attempt++;
         startDb(dbNs).then(function(){
-          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);setTimeout(fixBunchPins,800);setTimeout(fixStalePins,900);
+          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);setTimeout(fixBunchPins,800);setTimeout(fixStalePins,900);setTimeout(restoreSharingBackup,1400);
         }).catch(function(e){
           dbMode=false;dbReady=false;
           try{console.warn('[projects] could not load saved data',e);}catch(_){}
