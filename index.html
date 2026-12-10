@@ -1086,7 +1086,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210203548';</script>
+<script>window.CORNER_BUILD='20261210203836';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -4413,7 +4413,8 @@ function sharingSect(){
   }
   h+='<p class="hint" style="margin:2px 0 8px">On. People in this app:</p><div class="sh-people">'+Object.keys(pp).map(function(id){var x=pp[id];
     return '<div class="sh-p" data-pid="'+esc(id)+'"><span class="who-b'+(id===SH.me?' me':'')+'">'+esc(personInitial(id))+'</span><input class="sh-name" value="'+esc(x.name||'')+'" aria-label="Name" maxlength="30"><input class="sh-ini" value="'+esc(x.initial||'')+'" aria-label="Initial" maxlength="2">'+(id===SH.me?'<span class="hint">you</span>':'')+'</div>';}).join('')+'</div>'+
-    '<label class="chk"><input type="checkbox" id="s-badges"'+(S.settings.badges!==false?' checked':'')+'> Show name badges (T, M) on tasks in webs</label>'+
+    '<p class="hint" style="margin:0 0 10px">Others show up here by themselves the first time they open this app\u2019s link (after you share it with them from the Share menu). Then you can change their name and initial.</p>'+
+    '<label class="chk"><input type="checkbox" id="s-badges"'+(S.settings.badges!==false?' checked':'')+'> Show name badges ('+Object.keys(pp).map(function(id){return esc(personInitial(id));}).join(', ')+') on tasks in webs</label>'+
     (SH.isOwner?'<div style="margin-top:8px"><button class="btn ghost" data-share="names">Save names</button> <button class="btn ghost danger" data-share="off">Turn off sharing</button></div>':'<div style="margin-top:8px"><button class="btn ghost" data-share="names">Save names</button></div>')+'</div>';
   return h;
 }
