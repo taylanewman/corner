@@ -1118,7 +1118,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210212322';</script>
+<script>window.CORNER_BUILD='20261210213449';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3351,6 +3351,13 @@ function restoreSharingBackup(){
     toast('Brought back your meeting prep questions, history and settings ('+n+' items).');
   }).catch(function(){restoringNow=false;});
 }
+/* one-time repair (Dec 10): a few "Not stuck anymore" taps were undone by a saving bug; apply them again */
+function fixUnstuck1210(){
+  if(!editable||S.settings.fixUnstuck1210)return;var n=0;
+  (S.activity||[]).forEach(function(a){if(!a.task||a.at<'2026-12-10T21:20'||a.at>'2026-12-10T23:59'||a.msg.indexOf('Unstuck “')!==0)return;
+    var t=S.tasks.find(function(x){return x.id===a.task;});if(t&&t.blocked&&t.blocked.by==='supervisor'&&(t.blocked.since||'')<=a.at.slice(0,10)){t.blocked=null;n++;}});
+  S.settings.fixUnstuck1210=true;commit();if(n)toast('Fixed: '+n+' task'+(n===1?'':'s')+' you marked “not stuck” are unstuck again.');
+}
 function fixBunchPins(){
   if(!editable||!S||!S.settings||S.settings.fixBunchPin1207)return;
   var ids=['re0b4rjtqsg','00sqc43u77g','yo1cmssudfe','v03226oux1i','j7nb20av4v1','fcg1bacvbex','qahdltjvemn','dbsrejhvit3','4m1f594vm66','o35h69uvxpn','wzl73oww8d1','wl4fd3jwdym','vy8d108wm9g','jbprv07x03c','eg7jav6x60z','kbj4flcx9wm','ojahef5xe7h','a710vs4xih4'],n=0;
@@ -3426,7 +3433,7 @@ function dbFlush(){
   if(shOn()&&BASE){var bids={};BASE.tasks.forEach(function(t){bids[t.id]=1;});S.tasks.forEach(function(t){if(!bids[t.id]){if(!t.owner)t.owner=SH.me;var pj=proj(t.projectId);if(pj&&pj._priv&&t.owner===SH.me)t._priv=true;}});}
   /* read what's saved right now and fold in anything changed elsewhere, so this save never wipes it */
   (BASE?dbLoad().then(function(st){if(st){var rn=normalize(st),before=stableStr(S);mergeInto(S,BASE,rn);if(stableStr(S)!==before)remoteNew=true;}}):Promise.resolve()).then(function(){
-  var docs=dbDocsFor(S),core=DBC+'/core';
+  var docs=dbDocsFor(S),core=DBC+'/core',snap=clone(S);   /* exactly what this save writes: becomes BASE afterwards, so edits made while saving still count as new */
   var keys=Object.keys(docs).filter(function(k){return k!==core;});keys.push(core);
   var changed=keys.filter(function(k){
     if(k===core||k.indexOf('data/users/')===0){var a=JSON.parse(JSON.stringify(docs[k]));delete a.savedAt;var b=lastWritten[k]?JSON.parse(lastWritten[k]):null;if(b)delete b.savedAt;return !b||JSON.stringify(a)!==JSON.stringify(b);}
@@ -3440,7 +3447,7 @@ function dbFlush(){
   });});
   for(var i=newChunks;i<oldChunks;i++)(function(i){seq=seq.then(function(){return db.doc(DBC+'/tasks-'+i).delete().then(function(){delete lastWritten[DBC+'/tasks-'+i];});});})(i);
   return seq.then(function(){
-    lastChunks=newChunks;dbWriting=false;dbRetry=0;BASE=clone(S);if(remoteNew)renderRemote();
+    lastChunks=newChunks;dbWriting=false;dbRetry=0;BASE=snap;if(remoteNew)renderRemote();
     if(reloadAfterSave&&!dbDirty){reloadAfterSave=false;setTimeout(function(){location.reload();},300);}
     if(dbDirty){dbFlush();return;}
     setStatus('saved');local.del(PENDING_KEY);
@@ -4728,7 +4735,7 @@ var justSaved=store.get('pm-justsaved');store.del('pm-justsaved');
       (function tryLoad(){
         attempt++;
         startDb(dbNs).then(function(){
-          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);setTimeout(fixBunchPins,800);setTimeout(fixStalePins,900);setTimeout(restoreSharingBackup,1400);
+          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);setTimeout(fixBunchPins,800);setTimeout(fixStalePins,900);setTimeout(restoreSharingBackup,1400);setTimeout(fixUnstuck1210,2200);
         }).catch(function(e){
           dbMode=false;dbReady=false;
           try{console.warn('[projects] could not load saved data',e);}catch(_){}
