@@ -109,7 +109,7 @@
 .q-tasks{display:flex;flex-direction:column;gap:4px;margin:6px 0 0}
 .q-task{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:9px;background:var(--surface-2);font-size:13px}
 .q-task .q-tt{font-weight:500;text-align:left;display:inline-flex;align-items:center;gap:5px}.q-task .q-tt svg{width:12px;height:12px;color:var(--muted)}
-.q-task small{color:var(--muted);flex:1}.q-task.done .q-tt{text-decoration:line-through;opacity:.6}
+.q-task small{color:var(--muted);flex:1}.q-team{font-weight:600;color:#b45309;background:color-mix(in srgb,#f59e0b 16%,var(--surface));padding:1px 7px;border-radius:999px;margin-right:4px}.q-task.done .q-tt{text-decoration:line-through;opacity:.6}
 .q-loose{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
 .q-ans{margin-top:12px}.q-ans summary{cursor:pointer;color:var(--muted);font-size:13px}.q-ansi{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.q-ansi p{margin:3px 0;color:var(--muted)}.q-ansi small{color:var(--faint);margin-right:8px}
 .qp-f{width:100%;border:1px solid var(--line-2);border-radius:10px;padding:9px 11px;font-size:14px;background:var(--surface);color:var(--text);margin-bottom:8px}
@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210130206';</script>
+<script>window.CORNER_BUILD='20261210132231';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2493,7 +2493,7 @@ function openQs(){return S.questions.filter(function(q){return !q.answered;});}
 function qTasks(q){return (q.taskIds||[]).map(task).filter(function(t){return t&&!t.deleted;});}
 function qsFor(tid){return openQs().filter(function(q){return (q.taskIds||[]).indexOf(tid)>=0;});}
 function qChip(q,t){
-  var p=proj(t.projectId),st=t.status==='done'?'✓ done':(stuckDays(t)>=0?'waiting '+dayWord(stuckDays(t)):'not stuck');
+  var p=proj(t.projectId),tm=stuckDays(t)>=0&&t.blocked.by==='team',st=t.status==='done'?'✓ done':(stuckDays(t)>=0?(tm?'<b class="q-team" title="'+esc(t.blocked.note||'Stuck on the team, not your supervisor')+'">'+W('Team','Someone else')+'</b> waiting ':'waiting ')+dayWord(stuckDays(t)):'not stuck');
   var grip=editable&&!q.answered&&qTasks(q).length>1?'<span class="q-grip qt-grip no-present" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span>':'';
   return '<span class="q-task'+(t.status==='done'?' done':'')+'" data-t="'+t.id+'">'+grip+'<button class="q-tt" data-act="open-task" data-id="'+t.id+'">'+(stuckDays(t)>=0?ico.pause:'')+esc(t.title)+'</button><small>'+esc(p?p.name:'')+' · '+st+'</small>'+
     (editable&&!q.answered?'<button class="icon-btn sm no-present" data-act="q-unlink" data-id="'+q.id+'" data-t="'+t.id+'" aria-label="Take this task off the question">'+ico.x+'</button>':'')+'</span>';
@@ -2663,7 +2663,7 @@ function prepText(){
   sec('In progress',D.doing,function(t){return t.title+(t.due?' (due '+fmtDue(t.due)+')':'');});
   sec('Waiting on you',D.waiting,function(t){return t.title+' (waiting '+dayWord(stuckDays(t))+')'+(t.blocked.note?': '+t.blocked.note:'');});
   sec('Coming up',D.next,function(t){return t.title+' (due '+fmtDue(t.due)+')';});
-  L.push('Questions');if(!openQs().length)L.push('- (none)');openQs().forEach(function(q,i){L.push((i+1)+'. '+q.text);qTasks(q).forEach(function(t){L.push('   - '+t.title+(stuckDays(t)>=0?' (waiting '+dayWord(stuckDays(t))+')':''));});});
+  L.push('Questions');if(!openQs().length)L.push('- (none)');openQs().forEach(function(q,i){L.push((i+1)+'. '+q.text);qTasks(q).forEach(function(t){L.push('   - '+t.title+(stuckDays(t)>=0?' ('+(t.blocked.by==='team'?'waiting on '+STUCK_BY.team+', ':'waiting ')+dayWord(stuckDays(t))+')':''));});});
   return L.join('\n');
 }
 function openLogMeeting(){
