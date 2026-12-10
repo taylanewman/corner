@@ -1129,7 +1129,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210232101';</script>
+<script>window.CORNER_BUILD='20261210232447';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1474,7 +1474,7 @@ function sidebar(){
   function item(p,depth){return '<button class="nav-item'+(depth?' child':'')+(ui.view==='project'&&ui.pid===p.id?' on':'')+'"'+(depth?' style="--d:'+depth+'"':'')+' data-act="go-project" data-id="'+p.id+'"><span class="dot" style="background:'+esc(p.color)+'"></span><span class="nav-label">'+esc(p.name)+'</span><span class="count'+(!p.archived&&heat(p)==='hot'?' hot':'')+'">'+(openCount(p.id)||'')+'</span></button>';}
   var totalOpen=S.tasks.filter(function(t){return t.status!=='done'&&proj(t.projectId)&&!proj(t.projectId).archived&&mine(t);}).length;
   return '<aside class="side">'+
-    '<div class="brand">'+logoHTML()+'<div class="brand-title">'+esc(S.title)+'</div></div>'+
+    '<div class="brand">'+logoHTML()+'<div class="brand-title">'+esc(appTitle())+'</div></div>'+
     '<nav>'+
       navBtn('today',ico.sun,'Today',focusList().length||'')+
       navBtn('map',ico.web,'Thinking space','')+
@@ -3520,6 +3520,8 @@ function dlBtns(t){return '<span class="dl-btns" role="group" aria-label="Move">
 /* re-draw without jumping back to the top of the page */
 function keepScroll(){var c=document.getElementById('content'),y=c?c.scrollTop:0,wy=window.scrollY;return function(){var c2=document.getElementById('content');if(c2)c2.scrollTop=y;window.scrollTo(0,wy);};}
 function renderKeep(){var back=keepScroll();render();back();}
+/* each person names their own corner: the owner's name is the app's name; others keep theirs in their private settings */
+function appTitle(){if(shOn()&&!SH.isOwner){var mn=(person(SH.me)||{}).name;return S.settings.title||((mn&&mn!=='Someone')?mn+'’s Corner':S.title);}return S.title;}
 function isTalk(t){return !!(t.blocked&&t.blocked.by==='supervisor'&&t.blocked.kind==='talk');}
 function supName(){if(!shOn())return W('your supervisor','them');var pp=S.sharing.people||{},o=Object.keys(pp).filter(function(k){return k!==SH.me;});return o.length===1?(pp[o[0]].name||'your supervisor'):(S.sharing.invites&&S.sharing.invites.length===1&&!o.length?S.sharing.invites[0].name:'your supervisor');}
 function talkWith(list){var t=needsYouTitle(list);return t==='Your team needs you for'?'your team':t.replace(/ needs you for$/,'');}
@@ -4670,7 +4672,7 @@ function openSettings(){
   var json=JSON.stringify(S,null,2),newLogo=null,pickTheme=S.settings.theme||'original',pickMode=S.settings.mode||'auto';
   var d=openModal(
     '<div class="dlg-h"><h2>Settings &amp; backup</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
-    (editable?'<label class="fld">Workspace name<input id="s-title" value="'+esc(S.title)+'"></label>'+
+    (editable?'<label class="fld">Workspace name<input id="s-title" value="'+esc(appTitle())+'"></label>'+
       '<div class="sect"><h3>Logo</h3><p class="hint" style="margin:2px 0 0">Shown next to the name in the top-left corner. A square PNG with a transparent background looks best.</p>'+
         '<div class="logo-row"><div class="logo-prev" id="s-logoprev">'+(S.settings.logo?'<img src="/_blob/'+esc(S.settings.logo)+'" alt="">':ico.logo)+'</div>'+
         (assetsNs?'<label class="btn">'+ico.clip+'Upload image<input type="file" id="s-logo" hidden accept="image/png,image/webp,image/gif,image/jpeg,image/svg+xml"></label>':'<span class="hint">Uploading isn’t available in this view.</span>')+
@@ -4707,7 +4709,7 @@ function openSettings(){
       if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(json).then(function(){toast('Backup copied to clipboard');},function(){showRaw();});}else showRaw();
     }
     else if(m==='save'){
-      var v=d.querySelector('#s-title').value.trim();if(v)S.title=v;
+      var v=d.querySelector('#s-title').value.trim();if(v){if(shOn()&&!SH.isOwner)S.settings.title=v;else S.title=v;}
       var hrs=parseFloat(d.querySelector('#s-hours').value);if(hrs>0)S.settings.weeklyHours=Math.min(168,hrs);
       S.settings.reviewDay=+d.querySelector('#s-rday').value;
       S.settings.alertStyle=d.querySelector('#s-edge').checked?'edge':'none';

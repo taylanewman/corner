@@ -149,3 +149,4 @@ Corner (private version)
 2026-12-10  reorder buttons
 2026-12-10  keep scroll
 2026-12-10  custom order
+2026-12-10  own title
