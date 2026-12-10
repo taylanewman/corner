@@ -1117,7 +1117,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210211411';</script>
+<script>window.CORNER_BUILD='20261210211736';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3332,11 +3332,12 @@ function fixStalePins(){if(!editable||!S||!S.tasks)return;var n=0,byId={},added=
   var dl=S.settings&&S.settings.dayLists;if(dl)Object.keys(dl).forEach(function(k){var a=dl[k],b=a.filter(function(id){var t=byId[id];return !(t&&t.created&&t.created>k);});if(b.length!==a.length){dl[k]=b;n++;}});
   if(n)commit();}
 /* one-time repair (Dec 10): bring back meeting prep, history, reviews and settings from the backup made right before sharing was turned on */
+var restoringNow=false;
 function restoreSharingBackup(){
-  if(!editable||!shOn()||!SH.isOwner||!db||S.settings.restoredSharing1210)return;
+  if(restoringNow||!editable||!shOn()||!SH.isOwner||!db||S.settings.restoredSharing1210)return;restoringNow=true;
   db.doc('data/users/'+SH.me+'/backup-2026-12-10T20-37-43-404Z-rest').get().then(function(sn){
-    if(!sn||!sn.exists){S.settings.restoredSharing1210=true;commit();return;}
-    var b;try{b=JSON.parse(sn.data().state);}catch(_){return;}
+    if(!sn||!sn.exists){S.settings.restoredSharing1210=true;restoringNow=false;commit();return;}
+    var b;try{b=JSON.parse(sn.data().state);}catch(_){restoringNow=false;return;}
     var n=0;
     function fillArr(k){var cur=S[k]||[],have={};cur.forEach(function(x){if(x&&x.id)have[x.id]=1;});(b[k]||[]).forEach(function(x){if(x&&x.id&&!have[x.id]){cur.push(x);n++;}});S[k]=cur;}
     ['questions','meetings','reviews','thoughts'].forEach(fillArr);
@@ -3344,9 +3345,9 @@ function restoreSharingBackup(){
     S.activity=mergeActivity(null,S.activity,b.activity||[]);
     var bs=b.settings||{};Object.keys(bs).forEach(function(k){if(S.settings[k]===undefined||(k==='dayLists'))
       {if(k==='dayLists'){var dl=S.settings.dayLists||{};Object.keys(bs.dayLists||{}).forEach(function(d){if(!dl[d]||!dl[d].length)dl[d]=bs.dayLists[d];});S.settings.dayLists=dl;}else S.settings[k]=bs[k];}});
-    S.settings.restoredSharing1210=true;commit();
+    S.settings.restoredSharing1210=true;restoringNow=false;commit();
     toast('Brought back your meeting prep questions, history and settings ('+n+' items).');
-  }).catch(function(){});
+  }).catch(function(){restoringNow=false;});
 }
 function fixBunchPins(){
   if(!editable||!S||!S.settings||S.settings.fixBunchPin1207)return;
@@ -3479,6 +3480,7 @@ function applyRemote(){
     if(noP)PRIV_FIELDS.concat(['settings']).forEach(function(k){next[k]=clone(S[k]);});
     BASE=clone(next);syncChunkSubs(lastChunks);
     if(stableStr(S)!==before)renderRemote();   /* quietly: no pop-up */
+    if(shOn()&&!S.settings.restoredSharing1210)setTimeout(restoreSharingBackup,600);
   }).catch(function(){});
 }
 /* ---- sharing (one app, two people): who am I, whose is what ----
