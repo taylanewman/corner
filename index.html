@@ -621,7 +621,7 @@ button.pchip:hover{border-color:var(--red)}
 .fc-t{font-size:15.5px;font-weight:600;line-height:1.35}
 .fcard .meta{margin-top:6px}
 .wsort{display:flex;gap:2px;background:var(--accent-soft,rgba(168,85,247,.08));border-radius:9px;padding:2px;margin:-2px 0 10px}
-.wsort button{flex:1;border:0;background:none;border-radius:7px;padding:4px 6px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.wsort button{flex:1 1 auto;white-space:nowrap;border:0;background:none;border-radius:7px;padding:4px 5px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .wsort button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(120,70,170,.15)}
 .pdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .pdot.hi{background:var(--red,#e8342c)}
@@ -1129,7 +1129,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210215355';</script>
+<script>window.CORNER_BUILD='20261210232101';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2299,7 +2299,7 @@ function todayView(){
   var doneToday=lt.filter(function(t){return t.status==='done'&&t.completedAt===TODAY;});
   var doneTime=function(t){if(t.doneAt)return t.doneAt;var a=S.activity.filter(function(x){return x.task===t.id;})[0];return a?a.at:'';};
   doneToday.sort(function(a,b){var x=doneTime(a),y=doneTime(b);return x<y?-1:x>y?1:0;});
-  var PR={high:0,med:1,low:2},ws=ui.waitSort||'longest';
+  var PR={high:0,med:1,low:2},ws=ui.waitSort||'ours';
   var stuck=stuckTasks().filter(function(t){return !isTalk(t);}).sort(function(a,b){
     if(ws==='priority'){var pa=PR[a.priority],pb=PR[b.priority];var d=(pa===undefined?1:pa)-(pb===undefined?1:pb);if(d)return d;return stuckDays(b)-stuckDays(a);}
     if(ws==='newest')return stuckDays(a)-stuckDays(b);
@@ -2344,7 +2344,7 @@ function todayView(){
   var side=    '<div class="side-card"><h3>Your week</h3>'+loadMeter(weekStart(),'This week')+loadMeter(addTo(weekStart(),7),'Next week')+'</div>'+
     '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini'+(t.preview?' pv':'')+'" data-act="open-task" data-id="'+t.id+'"'+(t.preview?' title="Repeats. This copy becomes a real task when you tick off the current one."':'')+'><span class="mini-t">'+(t.preview?'<span class="pv-r" aria-hidden="true">↻</span>':'')+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>'+needCard+
     '<div class="side-card"><h3>Waiting on others'+(stuck.length?'<span class="grow"></span><button class="link-btn sm" data-act="copy-stuck" data-id="all" title="Copy this list to paste anywhere">'+ico.copy+'Copy</button><button class="link-btn sm" data-act="open-alerts">Review</button>':'')+'</h3>'+
-      (stuck.length>1?'<div class="wsort" role="group" aria-label="Sort waiting list">'+[['priority','Priority'],['longest','Longest'],['newest','Newest'],['ours',shOn()?'Our order':'My order']].map(function(o){return '<button class="'+(ws===o[0]?'on':'')+'" data-act="wait-sort" data-id="'+o[0]+'"'+(o[0]==='ours'?' title="Drag to set the order. '+(shOn()?'You both see the same order.':'')+'"':'')+'>'+o[1]+'</button>';}).join('')+'</div>':'')+
+      (stuck.length>1?'<div class="wsort" role="group" aria-label="Sort waiting list">'+[['ours','Custom order'],['priority','Priority'],['longest','Longest'],['newest','Newest']].map(function(o){return '<button class="'+(ws===o[0]?'on':'')+'" data-act="wait-sort" data-id="'+o[0]+'"'+(o[0]==='ours'?' title="Drag to set the order. '+(shOn()?'You both see the same order.':'')+'"':'')+'>'+o[1]+'</button>';}).join('')+'</div>':'')+
       (stuck.length?stuck.slice(0,ui.waitAll?999:10).map(function(t){var a=stuckAlert(t);return '<div class="mini'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?' dl-row':'')+'" data-act="open-task" data-id="'+t.id+'"'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?' draggable="true" data-dl="'+(isTalk(t)?'talk':'need')+'"':'')+'><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+esc(t.title)+'</span>'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?dlBtns(t):'')+'<span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(t.blocked.by==='supervisor'?(isTalk(t)?'To discuss':W('Supervisor','Check-in')):W('Team','Someone else'))+' · '+stuckDays(t)+'d</span></div>';}).join('')+(stuck.length>10?'<button class="link-btn sm wmore" data-act="wait-all">'+(ui.waitAll?'Show fewer':'Show all '+stuck.length)+'</button>':''):'<div class="hint">Nobody is holding you up.</div>')+
       (editable&&supStuckMine().length?'<button class="link-btn sm wmore" data-act="talk-sort-all" style="display:block">Go through “stuck on supervisor” one by one →</button>':'')+
       (waitingDeps.length?'<div class="hint" style="margin-top:8px">'+ico.lock+' '+waitingDeps.length+' task'+(waitingDeps.length===1?'':'s')+' waiting on other tasks</div>':'')+'</div>'+talkCard;
