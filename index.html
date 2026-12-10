@@ -1022,7 +1022,11 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 .who-b.me{background:color-mix(in srgb,#8b5cf6 14%,var(--surface));color:#6d28d9}
 .who-done{font-size:11.5px;font-weight:600;color:#047857;background:color-mix(in srgb,#10b981 14%,var(--surface));padding:1px 7px;border-radius:999px}
 .priv-b{margin-right:5px;font-size:12px}
-.priv-fld .priv-row{display:flex;align-items:center;gap:8px;font-weight:500}
+.priv-fld{grid-column:1/-1}
+.priv-fld input[type=checkbox]{width:auto;flex:none;margin:0;height:auto}
+.priv-fld .priv-row{display:flex;align-items:center;gap:8px;font-weight:500;white-space:nowrap}
+.priv-fld .priv-row .hint{white-space:normal;font-weight:400}
+.priv-fld .priv-row .hint.on{color:var(--accent);font-weight:600}
 .sh-people{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.sh-p{display:flex;align-items:center;gap:8px}.sh-name{flex:1;max-width:220px}.sh-ini{width:46px;text-align:center}
 .sh-add{margin:6px 0 2px;padding:8px 10px;border:1px dashed var(--line-2);border-radius:10px}.sh-add .sh-p{margin-top:6px;flex-wrap:wrap}.sh-add input[type=email]{flex:1;min-width:160px}
 .sh-confirm{margin-top:10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2)}
@@ -1118,7 +1122,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210213449';</script>
+<script>window.CORNER_BUILD='20261210214359';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -4072,6 +4076,8 @@ function addBunchRows(list,pid,status){
 }
 /* open a list of existing tasks one after another (from All tasks) */
 var walkQ=null;
+document.addEventListener('change',function(e){var id=e.target&&e.target.id;if(id!=='f-priv'&&id!=='p-priv')return;var h=document.getElementById(id+'h');if(!h)return;var on=e.target.checked;
+  h.textContent=on?(id==='p-priv'?'Hidden: only you can see this web and its tasks':'Hidden: only you can see this'):'Everyone in this app can see it';h.classList.toggle('on',on);});
 function walkOpen(){
   if(!walkQ)return;
   while(walkQ.i<walkQ.ids.length&&!task(walkQ.ids[walkQ.i]))walkQ.i++;
@@ -4218,7 +4224,7 @@ function openTask(id,preset){
       '<label class="fld">Repeats<select id="f-rep"'+dis+'>'+opt(REPEATS,t.repeat)+'</select></label>'+
       (shOn()?(function(){var pp=S.sharing.people||{},o=ownerOf(t),own=!orig||o===SH.me;
         return '<label class="fld">Whose task<select id="f-owner"'+dis+'>'+Object.keys(pp).map(function(id){return '<option value="'+esc(id)+'"'+(id===(orig?o:SH.me)?' selected':'')+'>'+esc(id===SH.me?'Mine ('+(pp[id].name||'me')+')':pp[id].name||'Someone')+'</option>';}).join('')+'</select></label>'+
-          (own?'<label class="fld priv-fld"><span>Who can see it</span><span class="priv-row"><input type="checkbox" id="f-priv"'+(t._priv?' checked':'')+dis+'> 🔒 Only me <span class="hint" id="f-privh">'+(t._priv?'Hidden: only you can see this':'Everyone in this app can see it')+'</span></span></label>':'');})():'')+
+          (own?'<label class="fld priv-fld"><span>Who can see it</span><span class="priv-row"><input type="checkbox" id="f-priv"'+(t._priv?' checked':'')+dis+'> 🔒 Only me <span class="hint'+(t._priv?' on':'')+'" id="f-privh">'+(t._priv?'Hidden: only you can see this':'Everyone in this app can see it')+'</span></span></label>':'');})():'')+
       '<label class="fld" id="f-doneon-w"'+(t.status==='done'?'':' hidden')+'>Finished on<input type="date" id="f-doneon" max="'+TODAY+'" value="'+esc(t.completedAt||TODAY)+'"'+dis+'></label>'+
       '<div class="fld span2">Waits on <div class="deps" id="f-deps"></div></div>'+
       (editable?'<div class="fld span2">'+W('Questions for supervisor','Questions for the check-in')+' <div class="deps" id="f-qs"></div></div>':'')+
@@ -4439,6 +4445,7 @@ function openTask(id,preset){
       logAct('Deleted “'+orig.title+'”',{id:orig.id,projectId:orig.projectId,title:orig.title});
       S.tasks=S.tasks.filter(function(x){return x.id!==orig.id;});
       S.tasks.forEach(function(x){x.deps=x.deps.filter(function(dd2){return dd2!==orig.id;});});
+      if(preset.walk&&walkQ){var wqd=walkQ;walkQ=null;closeModal();walkQ=wqd;commit();setTimeout(walkOpen,60);return;}
       closeModal();commit();
     }
   });
@@ -4463,7 +4470,7 @@ function openProject(id,pos,parentId){
     '<label class="fld">Name<input id="p-name" value="'+esc(p.name)+'" placeholder="e.g. Website redesign"></label>'+
     '<label class="fld">Description <textarea id="p-desc" rows="2" placeholder="Optional — what is this project about?">'+esc(p.description)+'</textarea></label>'+
     '<label class="fld">Part of<select id="p-parent">'+parentOpts+'</select></label>'+
-    (shOn()?'<label class="fld priv-fld"><span>Who can see it</span><span class="priv-row"><input type="checkbox" id="p-priv"'+(p._priv?' checked':'')+'> 🔒 Only me <span class="hint">'+(p._priv?'Hidden: only you can see this web and its tasks':'Everyone in this app can see it')+'</span></span></label>':'')+
+    (shOn()?'<label class="fld priv-fld"><span>Who can see it</span><span class="priv-row"><input type="checkbox" id="p-priv"'+(p._priv?' checked':'')+'> 🔒 Only me <span class="hint'+(p._priv?' on':'')+'" id="p-privh">'+(p._priv?'Hidden: only you can see this web and its tasks':'Everyone in this app can see it')+'</span></span></label>':'')+
     (!orig&&S.templates.length?'<label class="fld">Start from a template<select id="p-tpl"><option value="">— Blank project —</option>'+S.templates.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+' ('+t.tasks.length+' tasks)</option>';}).join('')+'</select></label>':'')+
     '<div class="fld">Color<div class="swatches" id="p-sw"></div></div>'+
     (orig?'<label class="cb"><input type="checkbox" id="p-arch"'+(p.archived?' checked':'')+'>Archive this project <span class="hint">— hides it from the sidebar and overview</span></label>':'')+
