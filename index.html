@@ -239,6 +239,9 @@ svg{display:block;flex:none}
 .ts-prog{font-size:12px;color:var(--muted);margin-bottom:8px}
 .ts-card{border:1px solid var(--line);border-radius:var(--r-sm);padding:14px 16px;background:var(--surface-2)}
 .ts-t{font-weight:600;font-size:15.5px}
+.ts-title{width:100%;border:1px solid transparent;border-radius:6px;padding:4px 6px;margin:-4px -6px 0;background:transparent;font:inherit;font-weight:600;font-size:15.5px;color:var(--text)}
+.ts-title:hover,.ts-title:focus{border-color:var(--line);background:var(--surface)}
+.ts-hint{font-size:11.5px;color:var(--muted);margin-top:2px}
 .ts-m{font-size:12.5px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:6px}
 .ts-m .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .ts-q{margin:16px 0 8px;font-weight:600}
@@ -1114,7 +1117,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210211131';</script>
+<script>window.CORNER_BUILD='20261210211411';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3379,7 +3382,7 @@ function dbDocsFor(st){
   out[DBC+'/extras']={templates:clean.templates||[],events:clean.events||[]};
   out[DBC+'/core']={schema:1,taskChunks:chunks.length,version:clean.version||1,title:clean.title,projects:clean.projects||[],links:clean.links||[],thoughts:clean.thoughts||[],
     settings:clean.settings||{},questions:clean.questions||[],meetingDraft:clean.meetingDraft||'',focusOrder:clean.focusOrder||[],teamLog:(clean.teamLog||[]).slice(0,200),savedAt:new Date().toISOString()};
-  if(sharing)out[DBC+'/core'].sharing=sharing;
+  if(sharing){out[DBC+'/core'].sharing=sharing;out[DBC+'/sharing']={sharing:sharing};}
   return out;
 }
 function stateFromParts(core,tasks,hist,extras){
@@ -3389,10 +3392,12 @@ function stateFromParts(core,tasks,hist,extras){
 function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej({code:'timeout'});},ms);p.then(function(v){clearTimeout(t);res(v);},function(e){clearTimeout(t);rej(e);});});}
 /* read everything once; resolves null when the store has never been written */
 function dbLoad(){
-  return db.doc(DBC+'/core').get().then(function(cs){
+  /* sharing lives in its own document too, so an older copy of the app (which rewrites "core" without it) can't switch sharing off */
+  return Promise.all([db.doc(DBC+'/core').get(),db.doc(DBC+'/sharing').get().catch(function(){return null;})]).then(function(two){var cs=two[0],sd=two[1];
     if(!cs.exists)return null;
     /* the store hands back read-only (frozen) objects: work on private copies */
     var core=JSON.parse(JSON.stringify(cs.data())),n=core.taskChunks||1,ps=[];
+    if(sd&&sd.exists){var sdd=JSON.parse(JSON.stringify(sd.data()));lastWritten[DBC+'/sharing']=JSON.stringify(sd.data());if(sdd.sharing)core.sharing=sdd.sharing;}
     for(var i=0;i<n;i++)ps.push(db.doc(DBC+'/tasks-'+i).get());
     ps.push(db.doc(DBC+'/history').get());ps.push(db.doc(DBC+'/extras').get());
     var shared=core.sharing&&core.sharing.on&&SH.me;if(shared)ps.push(db.doc(privKey()).get());
@@ -3400,8 +3405,8 @@ function dbLoad(){
       function copy(sn){return sn.exists?JSON.parse(JSON.stringify(sn.data())):null;}
       var tasks=[];for(var i=0;i<n;i++){var tc=copy(r[i]);if(tc)tasks=tasks.concat(tc.tasks||[]);}
       var hist=copy(r[n]),extras=copy(r[n+1]);
-      lastWritten={};lastChunks=n;
-      lastWritten[DBC+'/core']=JSON.stringify(core);
+      var keepSh=lastWritten[DBC+'/sharing'];lastWritten={};if(keepSh)lastWritten[DBC+'/sharing']=keepSh;lastChunks=n;
+      lastWritten[DBC+'/core']=JSON.stringify(cs.data());
       for(var j=0;j<n;j++)if(r[j].exists)lastWritten[DBC+'/tasks-'+j]=JSON.stringify(r[j].data());
       if(hist)lastWritten[DBC+'/history']=JSON.stringify(hist);
       if(extras)lastWritten[DBC+'/extras']=JSON.stringify(extras);
@@ -3578,7 +3583,7 @@ function startDb(d){
       S=dbState;delete S._noPriv;BASE=clone(S);dbReady=true;dbEverSaved=true;setStatus(editable?'saved':'ro');
     }
     checkRecovery();render();
-    watchDoc(DBC+'/core');watchDoc(DBC+'/history');watchDoc(DBC+'/extras');syncChunkSubs(lastChunks);if(shOn())watchDoc(privKey());joinSharing();
+    watchDoc(DBC+'/core');watchDoc(DBC+'/sharing');watchDoc(DBC+'/history');watchDoc(DBC+'/extras');syncChunkSubs(lastChunks);if(shOn())watchDoc(privKey());joinSharing();
   });
 }
 
@@ -4597,7 +4602,7 @@ function openTalkSort(){
     var t=S.tasks.find(function(x){return x.id===list[i];});if(!t||!t.blocked){i++;return draw();}
     var p=proj(t.projectId),k=t.blocked.kind;
     b.innerHTML='<div class="ts-prog">'+(i+1)+' of '+list.length+'</div>'+
-      '<div class="ts-card"><div class="ts-t">'+esc(t.title)+'</div><div class="ts-m">'+(p?'<span class="dot" style="background:'+esc(p.color)+'"></span>'+esc(p.name):'')+(t.blocked.note?' · '+esc(t.blocked.note):'')+'</div></div>'+
+      '<div class="ts-card"><input class="ts-t ts-title" id="ts-title" value="'+esc(t.title)+'" aria-label="Task name" title="Rename it here if it reads oddly for '+esc(nm)+'"><div class="ts-hint">You can rename it here first. '+esc(nm)+' sees the new name.</div><div class="ts-m">'+(p?'<span class="dot" style="background:'+esc(p.color)+'"></span>'+esc(p.name):'')+(t.blocked.note?' · '+esc(t.blocked.note):'')+'</div></div>'+
       '<div class="ts-q">What do you need from '+esc(nm)+'?</div>'+
       '<div class="ts-btns"><button class="btn'+(k==='do'?' on':'')+'" data-ts="do"><b>Something done</b><span>Goes in “'+esc(SH.isOwner?(person(SH.me).name||'You'):'You')+' needs you for”</span></button><button class="btn'+(k==='talk'?' on':'')+'" data-ts="talk"><b>Just a talk</b><span>Goes in “To talk about”</span></button></div>'+
       '<div class="ts-foot">'+(i>0?'<button class="link-btn" data-ts="back">← Back</button>':'<span></span>')+'<button class="link-btn" data-ts="skip">Skip for now</button></div>';
@@ -4605,7 +4610,7 @@ function openTalkSort(){
   d.addEventListener('click',function(e){var x=e.target.closest('[data-ts]');if(!x)return;var k=x.getAttribute('data-ts');
     if(k==='back'){i=Math.max(0,i-1);draw();return;}
     if(k==='skip'){i++;draw();return;}
-    var t=S.tasks.find(function(y){return y.id===list[i];});if(t&&t.blocked){if(t.blocked.kind!==k){t.blocked.kind=k;done++;}commit();}i++;draw();});
+    var t=S.tasks.find(function(y){return y.id===list[i];});if(t&&t.blocked){var ti=d.querySelector('#ts-title'),nt=ti?ti.value.trim():'';if(nt&&nt!==t.title){logAct('Renamed “'+t.title+'” to “'+nt+'”',t);t.title=nt;}if(t.blocked.kind!==k){t.blocked.kind=k;done++;}commit();}i++;draw();});
   draw();
 }
 function openSettings(){
