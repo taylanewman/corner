@@ -1087,7 +1087,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210204436';</script>
+<script>window.CORNER_BUILD='20261210204852';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1404,7 +1404,7 @@ function row(t,showProject){
   var done=t.status==='done';
   return '<div class="row'+(done?' done':'')+(isWaiting(t)?' waiting':'')+'" data-act="open-task" data-id="'+t.id+'">'+
     '<button class="check'+(done?' on':'')+'" data-act="toggle-done" data-id="'+t.id+'" '+(editable?'':'disabled')+' aria-label="'+(done?'Mark not done':'Mark done')+'">'+ico.check+'</button>'+
-    '<div class="row-main"><div class="row-title">'+(showProject?'':ownerBadge(t))+privBadge(t)+esc(t.title)+'</div>'+
+    '<div class="row-main"><div class="row-title">'+((showProject&&ownerOf(t)===SH.me)?'':ownerBadge(t))+privBadge(t)+esc(t.title)+'</div>'+
     '<div class="meta">'+(showProject?ptag(t):'')+doneByBadge(t)+bbChip(t)+stuckChip(t)+waitChip(t)+subChip(t)+repeatChip(t)+attChip(t)+tagChips(t)+'</div></div>'+
     '<div class="row-side">'+estChip(t)+(done?'':prioChip(t))+dueChip(t)+'</div></div>';
 }
@@ -1602,8 +1602,12 @@ function filterTask(t,f){
 }
 function liveTasks(){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&mine(t);});}   /* shared: your own (and done = ticked by you) */
 function allTasks(){
-  var ts=liveTasks().filter(function(t){return filterTask(t,ui.filter)&&matches(t);});
-  var chips='<div class="filters">'+FILTERS.map(function(f){return '<button class="fchip'+(ui.filter===f[0]?' on':'')+'" data-act="filter" data-f="'+f[0]+'">'+f[1]+'</button>';}).join('')+'</div>';
+  /* shared: everyone's tasks by default, with a switch to just yours */
+  var who=shOn()?(ui.allWho||'all'):'mine';
+  var base=who==='all'?S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived;}):liveTasks();
+  var ts=base.filter(function(t){return filterTask(t,ui.filter)&&matches(t);});
+  var whoSw=shOn()?'<span class="pace-sw" role="group" aria-label="Whose tasks" style="margin-left:auto">'+[['all','Everyone'],['mine','Just mine']].map(function(o){return '<button class="'+(who===o[0]?'on':'')+'" data-act="all-who" data-v="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</span>':'';
+  var chips='<div class="filters" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+FILTERS.map(function(f){return '<button class="fchip'+(ui.filter===f[0]?' on':'')+'" data-act="filter" data-f="'+f[0]+'">'+f[1]+'</button>';}).join('')+whoSw+'</div>';
   var walkBtn=editable&&ts.length>1&&ui.filter!=='done'?'<div class="walk-row"><button class="btn sm primary" data-act="walk-start">Go through these '+ts.length+' one by one →</button></div>':'';
   return chips+walkBtn+(ts.length?listView(ts,true):'<div class="empty"><b>Nothing here</b>No tasks match this view.</div>');
 }
@@ -2268,7 +2272,7 @@ function todayView(){
   var prompts='';
   if(reviewDue())prompts+='<div class="prompt">'+'<span class="p-ic">'+ico.review+'</span><div><b>Time for your weekly review</b><span>Look back at what you finished and set up next week. About 5 minutes.</span></div><button class="btn primary" data-act="go" data-view="review">Start</button></div>';
   var lm=lastMeeting(),supW=stuck.filter(function(t){return t.blocked.by==='supervisor';}).length;
-  prompts+='<div class="prompt soft"><span class="p-ic">'+ico.meet+'</span><div><b>'+W('Supervisor meeting','Check-in')+'</b><span>'+(lm?'Last one was '+ago(lm.date):W('No meetings logged yet','No check-ins logged yet'))+(supW?' · '+supW+W(' waiting on them',' waiting for it'):'')+'</span></div><button class="btn" data-act="go" data-view="meeting">Prep</button></div>';
+  prompts+='<div class="prompt soft"><span class="p-ic">'+ico.meet+'</span><div><b>'+((shOn()&&!SH.isOwner)?'Check-in with '+esc(person(S.sharing.ownerId).name):W('Supervisor meeting','Check-in'))+'</b><span>'+(lm?'Last one was '+ago(lm.date):W('No meetings logged yet','No check-ins logged yet'))+(supW?' · '+supW+W(' waiting on them',' waiting for it'):'')+'</span></div><button class="btn" data-act="go" data-view="meeting">Prep</button></div>';
   var activeP=treeOrder();
   var main=todayHero(summary.join(' · '))+
     '<section class="t-sec"><h3>Your focus'+(editable&&S.focusOrder.length&&focus.length>1?'<button class="link-btn sm" data-act="focus-auto" title="Go back to sorting by due date and priority">Auto order</button>':'')+
@@ -2281,7 +2285,7 @@ function todayView(){
     '<section class="t-sec">'+prompts+'</section>';
   /* shared: tasks someone else marked "stuck on supervisor", shown to the supervisor */
   var onMe=(shOn()&&!SH.isOwner)?S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&t.status!=='done'&&t.blocked&&t.blocked.by==='supervisor'&&ownerOf(t)!==SH.me;}).sort(function(a,b){return (a.blocked.since||'')<(b.blocked.since||'')?-1:1;}):[];
-  var side=(onMe.length?'<div class="side-card wait-me"><h3>Waiting on me <span class="count">'+onMe.length+'</span></h3>'+onMe.map(function(t){return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+ownerBadge(t)+esc(t.title)+'</span><span class="chip stuck">'+stuckDays(t)+'d</span></div>';}).join('')+'</div>':'')+
+  var side=(onMe.length?'<div class="side-card wait-me"><h3>'+esc(needsYouTitle(onMe))+' <span class="count">'+onMe.length+'</span></h3>'+onMe.map(function(t){return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+ownerBadge(t)+esc(t.title)+'</span><span class="chip stuck">'+stuckDays(t)+'d</span></div>';}).join('')+'</div>':'')+
     '<div class="side-card"><h3>Your week</h3>'+loadMeter(weekStart(),'This week')+loadMeter(addTo(weekStart(),7),'Next week')+'</div>'+
     '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini'+(t.preview?' pv':'')+'" data-act="open-task" data-id="'+t.id+'"'+(t.preview?' title="Repeats. This copy becomes a real task when you tick off the current one."':'')+'><span class="mini-t">'+(t.preview?'<span class="pv-r" aria-hidden="true">↻</span>':'')+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>'+
     '<div class="side-card"><h3>Waiting on others'+(stuck.length?'<span class="grow"></span><button class="link-btn sm" data-act="copy-stuck" data-id="all" title="Copy this list to paste anywhere">'+ico.copy+'Copy</button><button class="link-btn sm" data-act="open-alerts">Review</button>':'')+'</h3>'+
@@ -3439,6 +3443,7 @@ var userNs=null;
 var SH={on:false,me:'',isOwner:true,canShare:false,stash:[],sharedPos:{}};
 function shOn(){return !!(SH.me&&S&&S.sharing&&S.sharing.on);}
 function ownerOf(t){return (t&&t.owner)||(S.sharing&&S.sharing.ownerId)||SH.me;}
+function needsYouTitle(list){var names={};list.forEach(function(t){var o=person(ownerOf(t));names[(o&&o.name)||'']=1;});var k=Object.keys(names).filter(Boolean);return k.length===1?k[0]+' needs you for':'Your team needs you for';}
 function mine(t){if(!shOn())return true;if(t.status==='done'&&t.doneBy)return t.doneBy===SH.me;return ownerOf(t)===SH.me;}
 function person(id){var pp=(S.sharing&&S.sharing.people)||{};return pp[id]||{name:'Someone',initial:'?'};}
 function personInitial(id){var x=person(id);return (x.initial||(x.name||'?').charAt(0)||'?').toUpperCase();}
@@ -3789,6 +3794,7 @@ root.addEventListener('click',function(e){
     case 'pace-view':paceView=el.getAttribute('data-v')||'all';try{localStorage.setItem('pm-pace',paceView);}catch(e){}renderContent();break;
     case 'walk-start':(function(){var ids=[].map.call(document.querySelectorAll('#content [data-act="open-task"][data-id]'),function(e){return e.getAttribute('data-id');}).filter(function(id,i,a){return a.indexOf(id)===i&&task(id);});if(!ids.length)return;walkQ={ids:ids,i:0,saved:0};walkOpen();})();break;
     case 'filter':ui.filter=el.getAttribute('data-f');renderContent();break;
+    case 'all-who':ui.allWho=el.getAttribute('data-v');renderContent();break;
     case 'stat':ui.view='all';ui.filter=el.getAttribute('data-f');ui.q='';render();break;
     case 'new-task':openTask(null,{pid:ui.view==='project'?ui.pid:(ui.view==='map'?ui.focus:null)});break;
     case 'bunch':openBunch('',{today:ui.view==='today'});break;
