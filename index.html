@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210182726';</script>
+<script>window.CORNER_BUILD='20261210200813';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3332,6 +3332,9 @@ function dbFlush(){
   if(!dbReady||!editable)return;
   if(dbWriting){dbDirty=true;return;}
   dbWriting=true;dbDirty=false;setStatus('saving');
+  var remoteNew=false;
+  /* read what's saved right now and fold in anything changed elsewhere, so this save never wipes it */
+  (BASE?dbLoad().then(function(st){if(st){var rn=normalize(st),before=stableStr(S);mergeInto(S,BASE,rn);if(stableStr(S)!==before)remoteNew=true;}}):Promise.resolve()).then(function(){
   var docs=dbDocsFor(S),core=DBC+'/core';
   var keys=Object.keys(docs).filter(function(k){return k!==core;});keys.push(core);
   var changed=keys.filter(function(k){
@@ -3345,8 +3348,8 @@ function dbFlush(){
     return db.doc(k).set(docs[k]).then(function(){lastWritten[k]=j;});
   });});
   for(var i=newChunks;i<oldChunks;i++)(function(i){seq=seq.then(function(){return db.doc(DBC+'/tasks-'+i).delete().then(function(){delete lastWritten[DBC+'/tasks-'+i];});});})(i);
-  seq.then(function(){
-    lastChunks=newChunks;dbWriting=false;dbRetry=0;
+  return seq.then(function(){
+    lastChunks=newChunks;dbWriting=false;dbRetry=0;BASE=clone(S);if(remoteNew)renderRemote();
     if(dbDirty){dbFlush();return;}
     setStatus('saved');local.del(PENDING_KEY);
     syncChunkSubs(newChunks);
@@ -3358,6 +3361,7 @@ function dbFlush(){
     dbRetry++;setStatus(dbRetry>2?'error':'pending');
     clearTimeout(dbTimer);dbTimer=setTimeout(dbFlush,c==='resource_exhausted'?8000:Math.min(30000,2000*dbRetry)+Math.random()*800);
   });
+  }).catch(function(e){if(dbWriting){dbWriting=false;dbDirty=true;dbRetry++;setStatus('pending');clearTimeout(dbTimer);dbTimer=setTimeout(dbFlush,Math.min(30000,2000*dbRetry));}});
 }
 var dbEverSaved=false;
 function dbQueue(){
@@ -3377,16 +3381,50 @@ function watchDoc(k){
 }
 function syncChunkSubs(n){for(var i=0;i<n;i++)watchDoc(DBC+'/tasks-'+i);}
 function applyRemote(){
-  if(dbDirty||dbWriting){remoteParts={};return;}
-  if(modalOpen||mapBusy){remoteTimer=setTimeout(applyRemote,1200);return;}
+  if(dbWriting){remoteTimer=setTimeout(applyRemote,600);return;}
+  if(dbDirty){remoteParts={};return;}   /* a save is about to run, and it merges what's new before writing */
   dbLoad().then(function(st){
     remoteParts={};if(!st)return;
-    var next=normalize(st);
-    /* compare tidied-up copies, so your own save coming back (with default fields filled in) isn't mistaken for another device */
-    if(stableStr(next)===stableStr(S)||stableStr(next)===stableStr(normalize(JSON.parse(JSON.stringify(S)))))return;
-    S=next;syncChunkSubs(lastChunks);render();toast('Updated with changes from another device');
+    var next=normalize(st),before=stableStr(S);
+    if(BASE)mergeInto(S,BASE,next);else S=next;
+    BASE=clone(next);syncChunkSubs(lastChunks);
+    if(stableStr(S)!==before)renderRemote();   /* quietly: no pop-up */
   }).catch(function(){});
 }
+/* ---- three-way merge: keeps changes made elsewhere (another tab, device or person) AND yours ----
+   base = what we last knew was saved; local = this screen; remote = what's saved now. */
+var BASE=null;
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function sameItem(a,b){return stableStr(a)===stableStr(b);}
+function mergeById(b,l,r){
+  b=b||[];l=l||[];r=r||[];var bm={},rm={},seen={},out=[];
+  b.forEach(function(x){if(x&&x.id)bm[x.id]=x;});r.forEach(function(x){if(x&&x.id)rm[x.id]=x;});
+  l.forEach(function(x){if(!x||!x.id){out.push(x);return;}var id=x.id,bx=bm[id],rx=rm[id];seen[id]=1;
+    if(!bx){out.push(x);return;}                                   /* new here */
+    var lc=!sameItem(x,bx);
+    if(!rx){if(lc)out.push(x);return;}                             /* removed elsewhere: gone, unless edited here too */
+    if(lc||sameItem(rx,bx)){out.push(x);return;}                   /* my edit wins; or nothing changed elsewhere */
+    Object.keys(x).forEach(function(k){if(!(k in rx))delete x[k];});Object.assign(x,clone(rx));out.push(x);   /* take theirs, same object (open pop-ups keep working) */
+  });
+  r.forEach(function(rx){if(!rx||!rx.id||seen[rx.id])return;var bx=bm[rx.id];
+    if(!bx){out.push(clone(rx));return;}                           /* added elsewhere */
+    if(!sameItem(rx,bx))out.push(clone(rx));                       /* removed here, but edited elsewhere: keep it (never lose work) */
+  });
+  return out;
+}
+function mergeActivity(b,l,r){var seen={},out=[];(l||[]).concat(r||[]).forEach(function(e){var k=(e.at||'')+'|'+(e.msg||'');if(!seen[k]){seen[k]=1;out.push(e);}});
+  out.sort(function(x,y){return (y.at||'')<(x.at||'')?-1:(y.at||'')>(x.at||'')?1:0;});if(out.length>300)out.length=300;return out;}
+function mergeInto(L,B,Rm){
+  if(!B){return;}
+  ['projects','tasks','links','thoughts','meetings','questions','reviews','templates','events'].forEach(function(k){L[k]=mergeById(B[k],L[k],Rm[k]);});
+  L.activity=mergeActivity(B.activity,L.activity,Rm.activity);
+  ['title','meetingDraft','version'].forEach(function(k){if(sameItem(L[k],B[k]))L[k]=Rm[k];});
+  if(sameItem(L.focusOrder,B.focusOrder))L.focusOrder=Rm.focusOrder;
+  var ls=L.settings||{},bs=B.settings||{},rs=Rm.settings||{},ks={};Object.keys(ls).concat(Object.keys(rs)).forEach(function(k){ks[k]=1;});
+  Object.keys(ks).forEach(function(k){if(sameItem(ls[k],bs[k])){if(k in rs)ls[k]=rs[k];else delete ls[k];}});L.settings=ls;
+}
+var pendingRemoteRender=false;
+function renderRemote(){if(modalOpen||mapBusy||busyTyping()){pendingRemoteRender=true;clearTimeout(remoteTimer);remoteTimer=setTimeout(renderRemote,1200);return;}pendingRemoteRender=false;render();}
 function startDb(d){
   db=d;dbMode=true;
   setStatus('init');
@@ -3399,7 +3437,7 @@ function startDb(d){
     }else{
       var dbState=normalize(st);
       if(editedBeforeLoad&&stableStr(S)!==stableStr(dbState))local.set(RECOVER_KEY,{at:new Date().toISOString(),state:JSON.stringify(S)});
-      S=dbState;dbReady=true;dbEverSaved=true;setStatus(editable?'saved':'ro');
+      S=dbState;BASE=clone(S);dbReady=true;dbEverSaved=true;setStatus(editable?'saved':'ro');
     }
     checkRecovery();render();
     watchDoc(DBC+'/core');watchDoc(DBC+'/history');watchDoc(DBC+'/extras');syncChunkSubs(lastChunks);
@@ -3506,7 +3544,7 @@ function pvList(from,to){var out=[],lim=addTo(TODAY,PV_DAYS);if(from<TODAY)from=
     while(d<=to&&g++<900){out.push(pvOf(t,d));d=advance(d,t.repeat);}});
   return out;}
 /* skip one occurrence of a repeating task: the same task jumps to its next date, nothing is marked done */
-function nextOcc(t){var nd=advance(t.due||TODAY,t.repeat),g=0;while(nd<TODAY&&g++<400)nd=advance(nd,t.repeat);return nd;}
+function nextOcc(t){var nd=advance(t.due||TODAY,t.repeat),g=0;while(nd<=TODAY&&g++<400)nd=advance(nd,t.repeat);return nd;}
 function skipOccurrence(t){if(!t||!t.repeat)return;var nd=nextOcc(t);t.due=nd;if(t.today)t.today='';t.blocked=null;
   logAct('Skipped this one of “'+t.title+'” · next on '+fmtDue(nd),t);return nd;}
 function spawnRepeat(t){
