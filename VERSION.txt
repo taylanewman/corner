@@ -127,3 +127,4 @@ Corner (private version)
 2026-12-10  Today: red outline only for leftovers and High priority
 2026-12-10  Fix: a tab left open overnight could date new tasks as yesterday
 2026-12-10  Thinking space: mouse wheel zooms
+2026-12-10  Thinking space: wheel zooms for any mouse; glow only for due today

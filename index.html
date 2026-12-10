@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210142717';</script>
+<script>window.CORNER_BUILD='20261210142921';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1654,6 +1654,9 @@ var mapBusy=false, cam=ui.cam||null, justCreated=null;
 function mapProjects(){return S.projects.filter(function(p){return !p.archived;});}
 function tasksOf(pid){return S.tasks.filter(function(t){return t.projectId===pid;});}
 function taskHeat(t){if(t.status==='done'||!t.due||t.backburner)return '';var n=daysUntil(t.due);if(n<=0)return 'hot';if(n<=7)return 'warm';return '';}   /* red = due today or late; amber = due within a week */
+/* Thinking space only: glow just for tasks due today */
+function mapHeat(t){return t.status!=='done'&&!t.backburner&&t.due===TODAY?'hot':'';}
+function mapPHeat(p){return tasksOf(p.id).some(function(t){return mapHeat(t)==='hot';})?'hot':'';}
 function heat(p){var h='';tasksOf(p.id).forEach(function(t){var x=taskHeat(t);if(x==='hot')h='hot';else if(x==='warm'&&!h)h='warm';});return h;}
 function radius(p){var n=Math.min(tasksOf(p.id).length,12);return parentOf(p)?42+n*2:48+n*2.5;}
 function freeSpotNear(par){
@@ -1705,7 +1708,7 @@ function legHTML(it,p,i){
   if(it.add)return '<div class="leg add" data-act="add-leg" data-id="'+p.id+'" style="'+st+'">+ Add a leg</div>';
   if(it.more)return '<div class="leg more" data-act="go-project" data-id="'+p.id+'" style="'+st+'">+'+it.more+' more · open board</div>';
   var t=it.t,done=t.status==='done';
-  return '<div class="leg '+taskHeat(t)+(done?' done':'')+(isWaiting(t)?' waiting':'')+'" data-act="open-task" data-id="'+t.id+'" style="'+st+'">'+
+  return '<div class="leg '+mapHeat(t)+(done?' done':'')+(isWaiting(t)?' waiting':'')+'" data-act="open-task" data-id="'+t.id+'" style="'+st+'">'+
     '<button class="check'+(done?' on':'')+'" data-act="toggle-done" data-id="'+t.id+'"'+(editable?'':' disabled')+' aria-label="Toggle done">'+ico.check+'</button>'+
     '<div class="leg-b"><div class="leg-t">'+esc(t.title)+'</div><div class="meta">'+(done?'':bbChip(t)+(stuckChip(t)||waitChip(t)||'<span class="chip">'+STATUS_LABEL[t.status]+'</span>'))+dueChip(t)+estChip(t)+repeatChip(t)+'</div></div></div>';
 }
@@ -1721,14 +1724,14 @@ function worldHTML(){
   svg+='<path id="tmp-link" class="link tmp" d=""/>';
   ps.forEach(function(p){
     var R=radius(p),ts=tasksOf(p.id),open=ts.filter(function(t){return t.status!=='done';}),done=ts.length-open.length;
-    var late=open.filter(isOverdue).length,h=heat(p),isF=f===p.id,dimC=(f&&!isF)?' dimmed':'';
+    var late=open.filter(isOverdue).length,h=mapPHeat(p),isF=f===p.id,dimC=(f&&!isF)?' dimmed':'';
     var C=2*Math.PI*(R+8),pct=ts.length?done/ts.length:0;
     svg+='<g class="'+dimC+'"><circle class="ring-bg" cx="'+p.x+'" cy="'+p.y+'" r="'+(R+8)+'"/>'+
       (pct?'<circle class="ring" cx="'+p.x+'" cy="'+p.y+'" r="'+(R+8)+'" stroke="'+esc(p.color)+'" stroke-dasharray="'+(C*pct).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 '+p.x+' '+p.y+')"/>':'');
     if(isF){
       svg+='</g>';
       legLayout(p).forEach(function(it,i){
-        var col=it.t?(taskHeat(it.t)==='hot'?'var(--red)':(it.t.status==='done'?'var(--line-2)':esc(p.color))):'var(--line-2)';
+        var col=it.t?(mapHeat(it.t)==='hot'?'var(--red)':(it.t.status==='done'?'var(--line-2)':esc(p.color))):'var(--line-2)';
         svg+='<path class="leg-line" pathLength="1" style="animation-delay:'+(i*35)+'ms" d="'+it.d+'" stroke="'+col+'"/>';
         html+=legHTML(it,p,i);
       });
@@ -1737,7 +1740,7 @@ function worldHTML(){
       stubs.forEach(function(t,j){
         var a=(52+76*(j+.5)/k)*Math.PI/180,L=16+(j%2)*10,r1=R+9;
         var x1=p.x+Math.cos(a)*r1,y1=p.y+Math.sin(a)*r1,x2=p.x+Math.cos(a)*(r1+L),y2=p.y+Math.sin(a)*(r1+L);
-        var bend=(j%2?5:-5),th=taskHeat(t);
+        var bend=(j%2?5:-5),th=mapHeat(t);
         svg+='<path class="stub" d="M'+x1.toFixed(1)+' '+y1.toFixed(1)+' Q'+((x1+x2)/2+bend).toFixed(1)+' '+((y1+y2)/2).toFixed(1)+' '+x2.toFixed(1)+' '+y2.toFixed(1)+'" stroke="'+(th==='hot'?'var(--red)':esc(p.color))+'" opacity="'+(th==='hot'?1:.65)+'"/>';
       });
       svg+='</g>';
@@ -1756,13 +1759,13 @@ function worldHTML(){
 function mapUI(){
   var ps=mapProjects();
   if(!ps.length&&!S.thoughts.length)return '<div class="empty-map"><b>An empty canvas</b>'+(editable?'Double-click anywhere to drop a thought or start a web.':'Nothing here yet.')+'</div>'+zoomUI();
-  var hot=ps.filter(function(p){return heat(p)==='hot';});
+  var hot=ps.filter(function(p){return mapPHeat(p)==='hot';});
   var pressing='<div class="pressing">'+(hot.length?hot.slice(0,5).map(function(p){
-      var ts=tasksOf(p.id).filter(function(t){return taskHeat(t)==='hot';});var late=ts.filter(isOverdue).length;
+      var ts=tasksOf(p.id).filter(function(t){return mapHeat(t)==='hot';});var late=ts.filter(isOverdue).length;
       var first=ts.slice().sort(byDue)[0];
       var label=late?(late+' overdue'):(ts.length>1?ts.length+' due soon':'due '+fmtDue(first.due).toLowerCase());
       return '<button class="pchip" data-act="focus-web" data-id="'+p.id+'"><span class="pd"></span>'+esc(p.name)+' <small>'+label+'</small></button>';
-    }).join(''):'<div class="pchip calm"><span class="pd"></span>Nothing pressing <small>· nothing due today or late</small></div>')+'</div>';
+    }).join(''):'<div class="pchip calm"><span class="pd"></span>Nothing pressing <small>· nothing due today</small></div>')+'</div>';
   var panel='';
   if(ui.focus&&proj(ui.focus)){
     var p=proj(ui.focus),ts=tasksOf(p.id),d=ts.filter(function(t){return t.status==='done';}).length,late=ts.filter(isOverdue).length,pct=ts.length?Math.round(d/ts.length*100):0;
@@ -1916,9 +1919,9 @@ function bindMap(){
   map.addEventListener('wheel',function(e){
     e.preventDefault();var r=map.getBoundingClientRect();
     /* a mouse wheel (big, whole-number steps, no sideways part) zooms; a trackpad's two-finger scroll still pans; pinch / Ctrl+scroll zooms */
-    var mouseWheel=e.deltaMode!==0||(e.deltaX===0&&Math.abs(e.deltaY)>=40&&Math.round(e.deltaY)===e.deltaY);
+    var dy=e.deltaMode===1?e.deltaY*33:e.deltaMode===2?e.deltaY*400:e.deltaY;
     if(e.ctrlKey||e.metaKey)zoomAt(Math.exp(-e.deltaY*0.01),e.clientX-r.left,e.clientY-r.top);
-    else if(mouseWheel&&!e.shiftKey)zoomAt(Math.exp((e.deltaY>0?-1:1)*0.15),e.clientX-r.left,e.clientY-r.top);
+    else if(!e.shiftKey&&e.deltaX===0&&dy)zoomAt(Math.exp(Math.max(-0.25,Math.min(0.25,-dy*0.0025))),e.clientX-r.left,e.clientY-r.top);
     else{cam.x-=e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX;cam.y-=e.shiftKey&&!e.deltaX?0:e.deltaY;applyCam(false);}
   },{passive:false});
 }
