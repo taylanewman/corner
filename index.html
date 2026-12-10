@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210132231';</script>
+<script>window.CORNER_BUILD='20261210132737';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2223,7 +2223,7 @@ function openPaceTagger(){
 var paceView=(function(){try{return localStorage.getItem('pm-pace')||'all';}catch(e){return 'all';}})();
 function focusCard(t){
   var r=todayReason(t);
-  return '<div class="fcard '+taskHeat(t)+(stuckDays(t)>=0?' is-stuck':'')+'" data-act="open-task" data-id="'+t.id+'">'+
+  return '<div class="fcard'+(t.status!=='done'&&(t.priority==='high'||fromYesterday(t))?' hot':'')+(stuckDays(t)>=0?' is-stuck':'')+'" data-act="open-task" data-id="'+t.id+'">'+
     (editable?'<span class="fgrip" data-act="grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span>':'')+
     '<button class="check big" data-act="toggle-done" data-id="'+t.id+'"'+(editable?'':' disabled')+' aria-label="Mark done">'+ico.check+'</button>'+
     '<div class="fc-main"><div class="fc-t">'+esc(t.title)+'</div><div class="meta">'+timeTag(t)+ptag(t)+'<span class="chip reason '+r[1]+'">'+r[0]+'</span>'+ydChip(t)+stuckChip(t)+estChip(t)+subChip(t)+repeatChip(t)+'</div></div>'+
