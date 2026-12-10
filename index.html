@@ -993,6 +993,7 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 .priv-b{margin-right:5px;font-size:12px}
 .priv-fld .priv-row{display:flex;align-items:center;gap:8px;font-weight:500}
 .sh-people{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.sh-p{display:flex;align-items:center;gap:8px}.sh-name{flex:1;max-width:220px}.sh-ini{width:46px;text-align:center}
+.sh-add{margin:6px 0 2px;padding:8px 10px;border:1px dashed var(--line-2);border-radius:10px}.sh-add .sh-p{margin-top:6px;flex-wrap:wrap}.sh-add input[type=email]{flex:1;min-width:160px}
 .sh-confirm{margin-top:10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2)}
 .side-card.wait-me{border-color:color-mix(in srgb,#f59e0b 45%,var(--line))}
 .pd-pace{flex:none;width:22px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;cursor:default}.pd-mv{align-items:center}.pd-pace.sug{opacity:.6}
@@ -1086,7 +1087,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210203836';</script>
+<script>window.CORNER_BUILD='20261210204131';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -4413,14 +4414,21 @@ function sharingSect(){
   }
   h+='<p class="hint" style="margin:2px 0 8px">On. People in this app:</p><div class="sh-people">'+Object.keys(pp).map(function(id){var x=pp[id];
     return '<div class="sh-p" data-pid="'+esc(id)+'"><span class="who-b'+(id===SH.me?' me':'')+'">'+esc(personInitial(id))+'</span><input class="sh-name" value="'+esc(x.name||'')+'" aria-label="Name" maxlength="30"><input class="sh-ini" value="'+esc(x.initial||'')+'" aria-label="Initial" maxlength="2">'+(id===SH.me?'<span class="hint">you</span>':'')+'</div>';}).join('')+'</div>'+
-    '<p class="hint" style="margin:0 0 10px">Others show up here by themselves the first time they open this app\u2019s link (after you share it with them from the Share menu). Then you can change their name and initial.</p>'+
+    (function(){var inv=(S.sharing&&S.sharing.invites)||[];
+      return (inv.length?'<div class="sh-people">'+inv.map(function(v,i){return '<div class="sh-p sh-inv"><span class="who-b">'+esc(v.initial||'?')+'</span><span>'+esc(v.name)+(v.email?' <span class="hint">· '+esc(v.email)+'</span>':'')+'</span><span class="hint">waiting to open the link</span><button class="link-btn sm" data-share="uninvite" data-i="'+i+'">Remove</button></div>';}).join('')+'</div>':'')+
+        (SH.isOwner?'<div class="sh-add"><b>Set someone up ahead of time</b><div class="sh-p"><input id="sh-n" placeholder="Name, e.g. Mez" maxlength="30"><input id="sh-i" class="sh-ini" placeholder="M" maxlength="2"><input id="sh-e" type="email" placeholder="Email (for your reference)"><button class="btn sm" data-share="invite">Add</button></div></div>':'')+
+        '<p class="hint" style="margin:6px 0 10px">Next, share this app\u2019s link with them from the Share menu. The first new person to open it gets the name you set here; others show up by themselves and can be renamed.</p>';})()+
     '<label class="chk"><input type="checkbox" id="s-badges"'+(S.settings.badges!==false?' checked':'')+'> Show name badges ('+Object.keys(pp).map(function(id){return esc(personInitial(id));}).join(', ')+') on tasks in webs</label>'+
     (SH.isOwner?'<div style="margin-top:8px"><button class="btn ghost" data-share="names">Save names</button> <button class="btn ghost danger" data-share="off">Turn off sharing</button></div>':'<div style="margin-top:8px"><button class="btn ghost" data-share="names">Save names</button></div>')+'</div>';
   return h;
 }
-function shareAction(a,d){
+function shareAction(a,d,el){
   if(a==='names'){var pp=S.sharing.people;[].forEach.call(d.querySelectorAll('.sh-p'),function(r){var id=r.getAttribute('data-pid');if(!pp[id])return;var n=r.querySelector('.sh-name').value.trim(),i=r.querySelector('.sh-ini').value.trim();pp[id].name=n||pp[id].name;pp[id].initial=(i||n.charAt(0)||'?').toUpperCase();});
     var bx=d.querySelector('#s-badges');if(bx)S.settings.badges=bx.checked;commit();toast('Saved');return;}
+  if(a==='invite'){var n=(d.querySelector('#sh-n').value||'').trim(),i=(d.querySelector('#sh-i').value||'').trim(),em=(d.querySelector('#sh-e').value||'').trim();
+    if(!n){d.querySelector('#sh-n').focus();return;}
+    (S.sharing.invites=S.sharing.invites||[]).push({name:n,initial:(i||n.charAt(0)).toUpperCase(),email:em});commit();closeModal();openSettings();toast(n+' is set up. Now share the link with them.');return;}
+  if(a==='uninvite'){var ix=+el.getAttribute('data-i'),iv=S.sharing.invites||[];if(iv[ix]){iv.splice(ix,1);if(!iv.length)delete S.sharing.invites;commit();closeModal();openSettings();}return;}
   if(a==='on')return enableSharing(d);
   if(a==='off')return disableSharing(d);
 }
@@ -4470,7 +4478,9 @@ function disableSharing(d){
 function joinSharing(){
   if(!shOn()||!editable)return;var pp=S.sharing.people=S.sharing.people||{};
   if(pp[SH.me])return;
-  var add=function(nm){if(pp[SH.me])return;nm=(nm||'').trim();pp[SH.me]={name:nm||'Teammate',initial:(nm||'T').charAt(0).toUpperCase()};commit();};
+  var add=function(nm){if(pp[SH.me])return;
+    var inv=S.sharing.invites||[];if(inv.length){var v=inv.shift();pp[SH.me]={name:v.name,initial:v.initial||v.name.charAt(0).toUpperCase()};if(!inv.length)delete S.sharing.invites;commit();return;}
+    nm=(nm||'').trim();pp[SH.me]={name:nm||'Teammate',initial:(nm||'T').charAt(0).toUpperCase()};commit();};
   if(userNs&&typeof userNs.profiles==='function')Promise.resolve(userNs.profiles([SH.me])).then(function(ps){add(ps&&ps[SH.me]&&ps[SH.me].name);}).catch(function(){add('');});else add('');
 }
 function openSettings(){
@@ -4503,7 +4513,7 @@ function openSettings(){
     (editable&&!shOn()?'<div class="sect" style="margin-top:14px"><h3>Restore from a backup</h3><p class="hint" style="margin:0 0 8px">Paste a backup here. This replaces everything currently in the app.</p><div class="fld"><textarea id="s-import" rows="3" placeholder="Paste backup text…"></textarea></div><button class="btn" data-m="import">Restore</button> <span class="confirm-t" id="s-err"></span></div>':'')+
     '<div class="dlg-f"><span class="hint">'+S.projects.length+' projects · '+S.tasks.length+' tasks</span><span class="grow"></span>'+(editable?'<button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">Save</button>':'<button class="btn" data-m="close">Close</button>')+'</div>','sm');
   d.addEventListener('click',function(e){
-    var sh=e.target.closest('[data-share]');if(sh){shareAction(sh.getAttribute('data-share'),d);return;}
+    var sh=e.target.closest('[data-share]');if(sh){shareAction(sh.getAttribute('data-share'),d,sh);return;}
     if(e.target.closest('[data-m="logo-reset"]')){newLogo='';d.querySelector('#s-logoprev').innerHTML=ico.logo;e.target.closest('[data-m]').remove();return;}
     var td=e.target.closest('[data-tpldel]');if(td){var tid=td.getAttribute('data-tpldel');S.templates=S.templates.filter(function(x){return x.id!==tid;});td.closest('.mini').remove();scheduleSave();toast('Template deleted');return;}
     var tb=e.target.closest('[data-theme]');if(tb&&d.contains(tb)&&tb.classList.contains('th-opt')){pickTheme=tb.getAttribute('data-theme');[].forEach.call(d.querySelectorAll('.th-opt'),function(x){x.classList.toggle('on',x===tb);});themePreview=true;applyTheme(pickTheme,pickMode);return;}
