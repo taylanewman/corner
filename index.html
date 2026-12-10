@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210142921';</script>
+<script>window.CORNER_BUILD='20261210143043';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1654,8 +1654,8 @@ var mapBusy=false, cam=ui.cam||null, justCreated=null;
 function mapProjects(){return S.projects.filter(function(p){return !p.archived;});}
 function tasksOf(pid){return S.tasks.filter(function(t){return t.projectId===pid;});}
 function taskHeat(t){if(t.status==='done'||!t.due||t.backburner)return '';var n=daysUntil(t.due);if(n<=0)return 'hot';if(n<=7)return 'warm';return '';}   /* red = due today or late; amber = due within a week */
-/* Thinking space only: glow just for tasks due today */
-function mapHeat(t){return t.status!=='done'&&!t.backburner&&t.due===TODAY?'hot':'';}
+/* Thinking space only: glow just for tasks due today or late */
+function mapHeat(t){return t.status!=='done'&&!t.backburner&&t.due&&t.due<=TODAY?'hot':'';}
 function mapPHeat(p){return tasksOf(p.id).some(function(t){return mapHeat(t)==='hot';})?'hot':'';}
 function heat(p){var h='';tasksOf(p.id).forEach(function(t){var x=taskHeat(t);if(x==='hot')h='hot';else if(x==='warm'&&!h)h='warm';});return h;}
 function radius(p){var n=Math.min(tasksOf(p.id).length,12);return parentOf(p)?42+n*2:48+n*2.5;}
@@ -1765,7 +1765,7 @@ function mapUI(){
       var first=ts.slice().sort(byDue)[0];
       var label=late?(late+' overdue'):(ts.length>1?ts.length+' due soon':'due '+fmtDue(first.due).toLowerCase());
       return '<button class="pchip" data-act="focus-web" data-id="'+p.id+'"><span class="pd"></span>'+esc(p.name)+' <small>'+label+'</small></button>';
-    }).join(''):'<div class="pchip calm"><span class="pd"></span>Nothing pressing <small>· nothing due today</small></div>')+'</div>';
+    }).join(''):'<div class="pchip calm"><span class="pd"></span>Nothing pressing <small>· nothing due today or late</small></div>')+'</div>';
   var panel='';
   if(ui.focus&&proj(ui.focus)){
     var p=proj(ui.focus),ts=tasksOf(p.id),d=ts.filter(function(t){return t.status==='done';}).length,late=ts.filter(isOverdue).length,pct=ts.length?Math.round(d/ts.length*100):0;
