@@ -221,6 +221,10 @@ svg{display:block;flex:none}
 .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .search{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:0 10px;height:34px;color:var(--faint)}
 .search input{border:0;background:none;outline:none;width:170px;color:var(--text)}
+.take-on{display:flex;align-items:center;gap:12px;justify-content:space-between;border:1px solid var(--accent);background:var(--accent-soft);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:12px}
+.take-on b{display:block;font-size:13.5px}.take-on span{font-size:12.5px;color:var(--muted)}
+.take-on .btn{flex:none}
+.taken-note{margin:-4px 0 10px}
 .dl-row{cursor:grab}
 .dl-row.dl-drag{opacity:.4}
 .dl-row.dl-over-top{box-shadow:inset 0 2px 0 var(--accent)}
@@ -1108,7 +1112,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210210607';</script>
+<script>window.CORNER_BUILD='20261210210915';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -4193,6 +4197,8 @@ function openTask(id,preset){
       (editable?'<div class="fld span2">'+W('Questions for supervisor','Questions for the check-in')+' <div class="deps" id="f-qs"></div></div>':'')+
     '</div>'+
     (blocksList.length?'<div class="fld">Other tasks waiting on this one<div class="deps">'+blocksList.map(function(x){return '<button class="dep-chip link" data-goto="'+x.id+'">'+esc(x.title)+'</button>';}).join('')+'</div></div>':'')+
+    ((orig&&shOn()&&editable&&ownerOf(orig)!==SH.me&&orig.status!=='done'&&orig.blocked&&orig.blocked.by==='supervisor')?'<div class="take-on"><div><b>Want this on your own list?</b><span>It becomes your task and goes on your Today. '+esc(person(ownerOf(orig)).name)+' still sees it with your badge.</span></div><button type="button" class="btn primary" id="f-takeon">Take this on</button></div>':'')+
+    ((orig&&orig.takenOn)?'<div class="hint taken-note">'+esc(person(orig.takenOn.by).name)+' took this on from '+esc(person(orig.takenOn.from).name)+' · '+esc(shortDate(orig.takenOn.at))+'</div>':'')+
     '<div class="fld"><span>Stuck? <span id="f-stuckinfo"></span></span><div class="seg stuckseg" id="f-stuck"></div><div class="talk-kind" id="f-talkkind" style="display:none"></div><input id="f-stucknote" placeholder="What are you waiting for? (optional)" style="margin-top:6px;display:none"'+dis+'></div>'+
     '<label class="cb bb-cb"><input type="checkbox" id="f-bb"'+(t.backburner?' checked':'')+dis+'>'+ico.moon+'<span><b>Backburner</b> <span class="hint">Keep it on the list, but no alerts, red, nudges or Today reminders.</span></span></label>'+
     '<label class="fld">Notes<textarea id="f-notes" rows="3" placeholder="Details, links, ideas…"'+dis+'>'+esc(t.notes)+'</textarea></label>'+
@@ -4355,6 +4361,9 @@ function openTask(id,preset){
     [].forEach.call(w.querySelectorAll('[data-qx]'),function(b){b.addEventListener('click',function(){delete qPend[b.getAttribute('data-qx')];drawQs();});});}
   drawQs();
   drawStuck();drawDeps();drawAtts();drawSubs();drawFoot(false);
+  var tko=d.querySelector('#f-takeon');if(tko)tko.onclick=function(){
+    var from=ownerOf(orig);orig.takenOn={by:SH.me,from:from,at:TODAY};orig.owner=SH.me;orig.blocked=null;orig.today=TODAY;if(orig.skip===TODAY)orig.skip='';
+    logAct('Took on “'+orig.title+'” from '+person(from).name,orig);closeModal();commit();render();toast('It’s yours now, and on your Today.');};
   var fpj=d.querySelector('#f-proj');if(fpj)fpj.addEventListener('change',function(){if(fpj.value!=='__new')drawDeps();});
   var wsg=d.querySelector('.web-sug');
   if(wsg&&fpj){var wsT=null,ft=d.querySelector('#f-title'),dismissed={};
