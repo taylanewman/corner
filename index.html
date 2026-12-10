@@ -228,6 +228,11 @@ svg{display:block;flex:none}
 .take-on .btn{flex:none}
 .taken-note{margin:-4px 0 10px}
 .dl-row{cursor:grab}
+.dl-btns{display:none;gap:1px;flex:none;margin-left:4px}
+.dl-row:hover .dl-btns,.dl-row:focus-within .dl-btns{display:inline-flex}
+.dl-btns button{width:20px;height:20px;border-radius:5px;font-size:12px;line-height:1;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}
+.dl-btns button:hover{background:var(--surface-2);color:var(--text)}
+.dl-row:hover .chip.stuck{display:none}
 .dl-row.dl-drag{opacity:.4}
 .dl-row.dl-over-top{box-shadow:inset 0 2px 0 var(--accent)}
 .dl-row.dl-over-bot{box-shadow:inset 0 -2px 0 var(--accent)}
@@ -1124,7 +1129,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210214724';</script>
+<script>window.CORNER_BUILD='20261210215138';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2332,7 +2337,7 @@ function todayView(){
   /* "to talk about": the same list for both people (yours when solo) */
   var talkL=(shOn()?S.tasks:lt).filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&t.status!=='done'&&isTalk(t);}).sort(rankCmp);onMeDo.sort(rankCmp);
   var talkWho=SH.isOwner||!shOn()?supName():person(S.sharing.ownerId).name;
-  function wRow(t){var a=stuckAlert(t),dg=editable?' draggable="true" data-dl="'+(isTalk(t)?'talk':'need')+'"':'';return '<div class="mini'+(editable?' dl-row':'')+'" data-act="open-task" data-id="'+t.id+'"'+dg+'><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+(ownerOf(t)!==SH.me?ownerBadge(t):'')+esc(t.title)+'</span><span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(isTalk(t)?'To discuss':W('Supervisor','Check-in'))+' · '+stuckDays(t)+'d</span></div>';}
+  function wRow(t){var a=stuckAlert(t),dg=editable?' draggable="true" data-dl="'+(isTalk(t)?'talk':'need')+'"':'';return '<div class="mini'+(editable?' dl-row':'')+'" data-act="open-task" data-id="'+t.id+'"'+dg+'><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+(ownerOf(t)!==SH.me?ownerBadge(t):'')+esc(t.title)+'</span>'+(editable?dlBtns(t):'')+'<span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(isTalk(t)?'To discuss':W('Supervisor','Check-in'))+' · '+stuckDays(t)+'d</span></div>';}
   function wList(arr,key){var all=ui[key];return arr.slice(0,all?999:10).map(wRow).join('')+(arr.length>10?'<button class="link-btn sm wmore" data-act="list-all" data-id="'+key+'">'+(all?'Show fewer':'Show all '+arr.length)+'</button>':'');}
   var needCard=onMeDo.length?'<div class="side-card wait-me"><h3>'+esc(needsYouTitle(onMeDo))+' <span class="count">'+onMeDo.length+'</span></h3>'+wList(onMeDo,'needAll')+'</div>':'';
   var talkCard=talkL.length?'<div class="side-card"><h3>To talk about with '+esc(talkWho)+' <span class="count">'+talkL.length+'</span></h3>'+wList(talkL,'talkAll')+'</div>':'';
@@ -2340,7 +2345,7 @@ function todayView(){
     '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini'+(t.preview?' pv':'')+'" data-act="open-task" data-id="'+t.id+'"'+(t.preview?' title="Repeats. This copy becomes a real task when you tick off the current one."':'')+'><span class="mini-t">'+(t.preview?'<span class="pv-r" aria-hidden="true">↻</span>':'')+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>'+needCard+
     '<div class="side-card"><h3>Waiting on others'+(stuck.length?'<span class="grow"></span><button class="link-btn sm" data-act="copy-stuck" data-id="all" title="Copy this list to paste anywhere">'+ico.copy+'Copy</button><button class="link-btn sm" data-act="open-alerts">Review</button>':'')+'</h3>'+
       (stuck.length>1?'<div class="wsort" role="group" aria-label="Sort waiting list">'+[['priority','Priority'],['longest','Longest'],['newest','Newest'],['ours',shOn()?'Our order':'My order']].map(function(o){return '<button class="'+(ws===o[0]?'on':'')+'" data-act="wait-sort" data-id="'+o[0]+'"'+(o[0]==='ours'?' title="Drag to set the order. '+(shOn()?'You both see the same order.':'')+'"':'')+'>'+o[1]+'</button>';}).join('')+'</div>':'')+
-      (stuck.length?stuck.slice(0,ui.waitAll?999:10).map(function(t){var a=stuckAlert(t);return '<div class="mini'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?' dl-row':'')+'" data-act="open-task" data-id="'+t.id+'"'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?' draggable="true" data-dl="'+(isTalk(t)?'talk':'need')+'"':'')+'><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+esc(t.title)+'</span><span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(t.blocked.by==='supervisor'?(isTalk(t)?'To discuss':W('Supervisor','Check-in')):W('Team','Someone else'))+' · '+stuckDays(t)+'d</span></div>';}).join('')+(stuck.length>10?'<button class="link-btn sm wmore" data-act="wait-all">'+(ui.waitAll?'Show fewer':'Show all '+stuck.length)+'</button>':''):'<div class="hint">Nobody is holding you up.</div>')+
+      (stuck.length?stuck.slice(0,ui.waitAll?999:10).map(function(t){var a=stuckAlert(t);return '<div class="mini'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?' dl-row':'')+'" data-act="open-task" data-id="'+t.id+'"'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?' draggable="true" data-dl="'+(isTalk(t)?'talk':'need')+'"':'')+'><span class="mini-t">'+(t.priority==='high'?'<span class="pdot hi" title="High priority"></span>':'')+esc(t.title)+'</span>'+(ws==='ours'&&editable&&t.blocked.by==='supervisor'?dlBtns(t):'')+'<span class="chip stuck'+(a?' alert':'')+'">'+ico.pause+(t.blocked.by==='supervisor'?(isTalk(t)?'To discuss':W('Supervisor','Check-in')):W('Team','Someone else'))+' · '+stuckDays(t)+'d</span></div>';}).join('')+(stuck.length>10?'<button class="link-btn sm wmore" data-act="wait-all">'+(ui.waitAll?'Show fewer':'Show all '+stuck.length)+'</button>':''):'<div class="hint">Nobody is holding you up.</div>')+
       (editable&&supStuckMine().length?'<button class="link-btn sm wmore" data-act="talk-sort-all" style="display:block">Go through “stuck on supervisor” one by one →</button>':'')+
       (waitingDeps.length?'<div class="hint" style="margin-top:8px">'+ico.lock+' '+waitingDeps.length+' task'+(waitingDeps.length===1?'':'s')+' waiting on other tasks</div>':'')+'</div>'+talkCard;
   var adSlots=ADDONS.filter(function(a){return addonOn(a.id);}).map(function(a){return '<div class="side-card addon-today" data-addon-today="'+a.id+'" hidden></div>';}).join('');
@@ -3507,6 +3512,11 @@ function shOn(){return !!(SH.me&&S&&S.sharing&&S.sharing.on);}
 function ownerOf(t){return (t&&t.owner)||(S.sharing&&S.sharing.ownerId)||SH.me;}
 /* shared order for the "needs you" and "to talk about" lists: a rank on the task, so both people see the same order */
 function rankCmp(a,b){var x=a.blocked&&a.blocked.rank,y=b.blocked&&b.blocked.rank;x=(typeof x==='number')?x:1e9;y=(typeof y==='number')?y:1e9;if(x!==y)return x-y;return (a.blocked.since||'')<(b.blocked.since||'')?-1:(a.blocked.since||'')>(b.blocked.since||'')?1:0;}
+/* the shared "needs you" / "to talk about" lists, in their shared order */
+function dlList(list){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&t.status!=='done'&&t.blocked&&t.blocked.by==='supervisor'&&(list==='talk')===isTalk(t);}).sort(rankCmp);}
+function dlMove(id,dir){var t=S.tasks.find(function(x){return x.id===id;});if(!t||!t.blocked)return;var list=isTalk(t)?'talk':'need',arr=dlList(list),k=arr.indexOf(t);if(k<0)return;
+  arr.splice(k,1);var to=dir==='top'?0:dir==='bottom'?arr.length:dir==='up'?Math.max(0,k-1):Math.min(arr.length,k+1);arr.splice(to,0,t);arr.forEach(function(x,i){x.blocked.rank=i;});commit();render();}
+function dlBtns(t){return '<span class="dl-btns" role="group" aria-label="Move">'+[['top','⤒','Move to top'],['up','↑','Move up'],['down','↓','Move down'],['bottom','⤓','Move to bottom']].map(function(o){return '<button type="button" data-act="dl-move" data-id="'+t.id+'" data-v="'+o[0]+'" title="'+o[2]+'" aria-label="'+o[2]+'">'+o[1]+'</button>';}).join('')+'</span>';}
 function isTalk(t){return !!(t.blocked&&t.blocked.by==='supervisor'&&t.blocked.kind==='talk');}
 function supName(){if(!shOn())return W('your supervisor','them');var pp=S.sharing.people||{},o=Object.keys(pp).filter(function(k){return k!==SH.me;});return o.length===1?(pp[o[0]].name||'your supervisor'):(S.sharing.invites&&S.sharing.invites.length===1&&!o.length?S.sharing.invites[0].name:'your supervisor');}
 function talkWith(list){var t=needsYouTitle(list);return t==='Your team needs you for'?'your team':t.replace(/ needs you for$/,'');}
@@ -3866,6 +3876,7 @@ root.addEventListener('click',function(e){
     case 'walk-start':(function(){var ids=[].map.call(document.querySelectorAll('#content [data-act="open-task"][data-id]'),function(e){return e.getAttribute('data-id');}).filter(function(id,i,a){return a.indexOf(id)===i&&task(id);});if(!ids.length)return;walkQ={ids:ids,i:0,saved:0};walkOpen();})();break;
     case 'filter':ui.filter=el.getAttribute('data-f');renderContent();break;
     case 'team-seen':S.settings.teamSeen=new Date().toISOString();commit();render();break;
+    case 'dl-move':dlMove(el.getAttribute('data-id'),el.getAttribute('data-v'));break;
     case 'talk-sort':openTalkSort();break;
     case 'talk-sort-all':openTalkSort(true);break;
     case 'all-who':ui.allWho=el.getAttribute('data-v');renderContent();break;
@@ -4126,7 +4137,7 @@ root.addEventListener('dragend',function(){if(!dlDrag)return;dlDrag=null;[].forE
 root.addEventListener('drop',function(e){if(!dlDrag)return;var r=e.target.closest&&e.target.closest('[data-dl]');var dd=dlDrag;
   if(!r||r.getAttribute('data-dl')!==dd.list||r.getAttribute('data-id')===dd.id){return;}e.preventDefault();
   var bb=r.getBoundingClientRect(),after=e.clientY>=bb.top+bb.height/2,tid=r.getAttribute('data-id');
-  var arr=S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&t.status!=='done'&&t.blocked&&t.blocked.by==='supervisor'&&(dd.list==='talk')===isTalk(t);}).sort(rankCmp);
+  var arr=dlList(dd.list);
   var mv=arr.filter(function(t){return t.id===dd.id;})[0];if(!mv)return;arr=arr.filter(function(t){return t.id!==dd.id;});
   var k=arr.findIndex(function(t){return t.id===tid;});if(k<0)return;arr.splice(after?k+1:k,0,mv);
   arr.forEach(function(t,i){t.blocked.rank=i;});commit();render();});

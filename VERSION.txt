@@ -146,3 +146,4 @@ Corner (private version)
 2026-12-10  Saving fix
 2026-12-10  walk delete
 2026-12-10  sort back
+2026-12-10  reorder buttons
