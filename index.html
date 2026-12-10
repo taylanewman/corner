@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210132945';</script>
+<script>window.CORNER_BUILD='20261210142717';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1773,7 +1773,7 @@ function mapUI(){
       (childrenOf(p.id).length?'<div class="kin">Sub-projects '+childrenOf(p.id).map(kinChip).join('')+'</div>':'')+
       '<div class="row-b"><button class="btn" data-act="go-project" data-id="'+p.id+'">Open board</button>'+(editable?'<button class="btn" data-act="add-sub" data-id="'+p.id+'">+ Sub-project</button><button class="btn" data-act="edit-project" data-id="'+p.id+'">Edit</button>':'')+'<button class="btn ghost" data-act="unfocus">Close</button></div></div>';
   }
-  var hint='<div class="map-hint">'+(editable?'Click a web to unfold its legs · double-click empty space for a thought or web · drag a + onto another to connect':'Click a web to unfold its legs · drag to look around')+'</div>';
+  var hint='<div class="map-hint">'+(editable?'Click a web to unfold its legs · double-click empty space for a thought or web · drag a + onto another to connect · scroll wheel zooms':'Click a web to unfold its legs · drag to look around')+'</div>';
   return pressing+panel+zoomUI()+hint;
 }
 function zoomUI(){return '<div class="zoom"><button data-act="zoom" data-z="in" aria-label="Zoom in">+</button><button data-act="zoom" data-z="out" aria-label="Zoom out">−</button><button data-act="zoom" data-z="fit" aria-label="Fit everything" title="Fit everything">'+ico.fit+'</button></div>';}
@@ -1915,8 +1915,11 @@ function bindMap(){
   });
   map.addEventListener('wheel',function(e){
     e.preventDefault();var r=map.getBoundingClientRect();
+    /* a mouse wheel (big, whole-number steps, no sideways part) zooms; a trackpad's two-finger scroll still pans; pinch / Ctrl+scroll zooms */
+    var mouseWheel=e.deltaMode!==0||(e.deltaX===0&&Math.abs(e.deltaY)>=40&&Math.round(e.deltaY)===e.deltaY);
     if(e.ctrlKey||e.metaKey)zoomAt(Math.exp(-e.deltaY*0.01),e.clientX-r.left,e.clientY-r.top);
-    else{cam.x-=e.deltaX;cam.y-=e.deltaY;applyCam(false);}
+    else if(mouseWheel&&!e.shiftKey)zoomAt(Math.exp((e.deltaY>0?-1:1)*0.15),e.clientX-r.left,e.clientY-r.top);
+    else{cam.x-=e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX;cam.y-=e.shiftKey&&!e.deltaX?0:e.deltaY;applyCam(false);}
   },{passive:false});
 }
 function showDblMenu(sx,sy,wx,wy){
