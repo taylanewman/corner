@@ -987,6 +987,14 @@ body.commenting .card,body.commenting .row,body.commenting .fcard,body.commentin
 .pd-n{font-weight:800;color:var(--accent);min-width:18px;padding-top:1px}
 .pd-b{flex:1;min-width:0}.pd-t{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;overflow-wrap:anywhere}.pd-t .dot{width:8px;height:8px;border-radius:50%;flex:none}
 .pd-end{font-size:15px}
+.who-b{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:999px;font-size:10.5px;font-weight:700;margin-right:6px;vertical-align:1px;background:color-mix(in srgb,#0ea5e9 16%,var(--surface));color:#0369a1}
+.who-b.me{background:color-mix(in srgb,#8b5cf6 14%,var(--surface));color:#6d28d9}
+.who-done{font-size:11.5px;font-weight:600;color:#047857;background:color-mix(in srgb,#10b981 14%,var(--surface));padding:1px 7px;border-radius:999px}
+.priv-b{margin-right:5px;font-size:12px}
+.priv-fld .priv-row{display:flex;align-items:center;gap:8px;font-weight:500}
+.sh-people{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.sh-p{display:flex;align-items:center;gap:8px}.sh-name{flex:1;max-width:220px}.sh-ini{width:46px;text-align:center}
+.sh-confirm{margin-top:10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2)}
+.side-card.wait-me{border-color:color-mix(in srgb,#f59e0b 45%,var(--line))}
 .pd-pace{flex:none;width:22px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;cursor:default}.pd-mv{align-items:center}.pd-pace.sug{opacity:.6}
 .pd-est{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;padding-left:8px}
 .pd-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.pd-tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
@@ -1078,7 +1086,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210200813';</script>
+<script>window.CORNER_BUILD='20261210203548';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1375,7 +1383,7 @@ function prioChip(t){return '<span class="chip p-'+t.priority+'">'+PRIO_LABEL[t.
 var STUCK_BY={get supervisor(){return W('supervisor','a check-in');},get team(){return W('team','someone else');}};
 function stuckDays(t){if(!t.blocked||t.status==='done')return -1;return Math.max(0,-daysUntil(t.blocked.since));}
 function stuckAlert(t){if(stuckDays(t)<0||t.backburner)return false;var ref=(t.blocked.nudged&&t.blocked.nudged>t.blocked.since)?t.blocked.nudged:t.blocked.since;return -daysUntil(ref)>3;}
-function stuckTasks(){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&stuckDays(t)>=0;});}
+function stuckTasks(){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&stuckDays(t)>=0&&mine(t);});}
 function alertTasks(){return stuckTasks().filter(stuckAlert);}
 function dayWord(n){return n===0?'today':(n===1?'1 day':n+' days');}
 function stuckChip(t){var n=stuckDays(t);if(n<0)return '';var a=stuckAlert(t);
@@ -1388,15 +1396,15 @@ function card(t,showProject){
   var sp=showProject?proj(t.projectId):null;
   return '<article class="card'+(t.status==='done'?' done':'')+(t.backburner?' bb':'')+(isWaiting(t)?' waiting':'')+(sp&&ui.view==='project'?' from-sub" style="--c:'+esc(sp.color):'')+'" draggable="'+(editable?'true':'false')+'" data-act="open-task" data-id="'+t.id+'">'+
     (showProject?'<div>'+ptag(t)+'</div>':'')+
-    '<div class="card-title">'+esc(t.title)+'</div>'+
-    '<div class="meta">'+bbChip(t)+stuckChip(t)+waitChip(t)+prioChip(t)+dueChip(t)+estChip(t)+subChip(t)+repeatChip(t)+attChip(t)+tagChips(t)+'</div></article>';
+    '<div class="card-title">'+ownerBadge(t)+privBadge(t)+esc(t.title)+'</div>'+
+    '<div class="meta">'+doneByBadge(t)+bbChip(t)+stuckChip(t)+waitChip(t)+prioChip(t)+dueChip(t)+estChip(t)+subChip(t)+repeatChip(t)+attChip(t)+tagChips(t)+'</div></article>';
 }
 function row(t,showProject){
   var done=t.status==='done';
   return '<div class="row'+(done?' done':'')+(isWaiting(t)?' waiting':'')+'" data-act="open-task" data-id="'+t.id+'">'+
     '<button class="check'+(done?' on':'')+'" data-act="toggle-done" data-id="'+t.id+'" '+(editable?'':'disabled')+' aria-label="'+(done?'Mark not done':'Mark done')+'">'+ico.check+'</button>'+
-    '<div class="row-main"><div class="row-title">'+esc(t.title)+'</div>'+
-    '<div class="meta">'+(showProject?ptag(t):'')+bbChip(t)+stuckChip(t)+waitChip(t)+subChip(t)+repeatChip(t)+attChip(t)+tagChips(t)+'</div></div>'+
+    '<div class="row-main"><div class="row-title">'+(showProject?'':ownerBadge(t))+privBadge(t)+esc(t.title)+'</div>'+
+    '<div class="meta">'+(showProject?ptag(t):'')+doneByBadge(t)+bbChip(t)+stuckChip(t)+waitChip(t)+subChip(t)+repeatChip(t)+attChip(t)+tagChips(t)+'</div></div>'+
     '<div class="row-side">'+estChip(t)+(done?'':prioChip(t))+dueChip(t)+'</div></div>';
 }
 function matches(t){
@@ -1420,7 +1428,7 @@ function sidebar(){
   var active=S.projects.filter(function(p){return !p.archived;}),arch=S.projects.filter(function(p){return p.archived;});
   function openCount(pid){return S.tasks.filter(function(t){return t.projectId===pid&&t.status!=='done';}).length;}
   function item(p,depth){return '<button class="nav-item'+(depth?' child':'')+(ui.view==='project'&&ui.pid===p.id?' on':'')+'"'+(depth?' style="--d:'+depth+'"':'')+' data-act="go-project" data-id="'+p.id+'"><span class="dot" style="background:'+esc(p.color)+'"></span><span class="nav-label">'+esc(p.name)+'</span><span class="count'+(!p.archived&&heat(p)==='hot'?' hot':'')+'">'+(openCount(p.id)||'')+'</span></button>';}
-  var totalOpen=S.tasks.filter(function(t){return t.status!=='done'&&proj(t.projectId)&&!proj(t.projectId).archived;}).length;
+  var totalOpen=S.tasks.filter(function(t){return t.status!=='done'&&proj(t.projectId)&&!proj(t.projectId).archived&&mine(t);}).length;
   return '<aside class="side">'+
     '<div class="brand">'+logoHTML()+'<div class="brand-title">'+esc(S.title)+'</div></div>'+
     '<nav>'+
@@ -1591,7 +1599,7 @@ function filterTask(t,f){
   if(f==='backburner')return t.backburner&&t.status!=='done';
   return true;
 }
-function liveTasks(){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived;});}
+function liveTasks(){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&mine(t);});}   /* shared: your own (and done = ticked by you) */
 function allTasks(){
   var ts=liveTasks().filter(function(t){return filterTask(t,ui.filter)&&matches(t);});
   var chips='<div class="filters">'+FILTERS.map(function(f){return '<button class="fchip'+(ui.filter===f[0]?' on':'')+'" data-act="filter" data-f="'+f[0]+'">'+f[1]+'</button>';}).join('')+'</div>';
@@ -1747,7 +1755,7 @@ function worldHTML(){
     }
     var nk=childrenOf(p.id).length;
     html+='<div class="web '+h+(parentOf(p)?' sub':'')+(isF?' focus':'')+(f&&!isF?' dim':'')+'" data-web="'+p.id+'" style="left:'+(p.x-R)+'px;top:'+(p.y-R)+'px;width:'+2*R+'px;height:'+2*R+'px;--c:'+esc(p.color)+'">'+
-      '<div class="web-name">'+esc(p.name)+'</div><div class="web-sub">'+(ts.length?open.length+' open':'no legs yet')+(late?' · <span class="late">'+late+' late</span>':'')+(nk?' · '+nk+' sub':'')+'</div>'+(function(){var sa=ts.filter(stuckAlert).length;return sa?'<div class="web-badge" title="'+sa+' stuck over 3 days">'+ico.pause+sa+'</div>':'';})()+
+      '<div class="web-name">'+privBadge(p)+esc(p.name)+'</div><div class="web-sub">'+(ts.length?open.length+' open':'no legs yet')+(late?' · <span class="late">'+late+' late</span>':'')+(nk?' · '+nk+' sub':'')+'</div>'+(function(){var sa=ts.filter(stuckAlert).length;return sa?'<div class="web-badge" title="'+sa+' stuck over 3 days">'+ico.pause+sa+'</div>':'';})()+
       (editable?'<div class="handle" data-handle="'+p.id+'" title="Drag onto a web or thought to connect">+</div>':'')+'</div>';
   });
   S.thoughts.forEach(function(t){
@@ -2232,7 +2240,7 @@ function focusCard(t){
   return '<div class="fcard'+(t.status!=='done'&&(t.priority==='high'||fromYesterday(t))?' hot':'')+(stuckDays(t)>=0?' is-stuck':'')+'" data-act="open-task" data-id="'+t.id+'">'+
     (editable?'<span class="fgrip" data-act="grip" title="Drag to reorder" aria-label="Drag to reorder">'+ico.grip+'</span>':'')+
     '<button class="check big" data-act="toggle-done" data-id="'+t.id+'"'+(editable?'':' disabled')+' aria-label="Mark done">'+ico.check+'</button>'+
-    '<div class="fc-main"><div class="fc-t">'+esc(t.title)+'</div><div class="meta">'+timeTag(t)+ptag(t)+'<span class="chip reason '+r[1]+'">'+r[0]+'</span>'+ydChip(t)+stuckChip(t)+estChip(t)+subChip(t)+repeatChip(t)+'</div></div>'+
+    '<div class="fc-main"><div class="fc-t">'+privBadge(t)+esc(t.title)+'</div><div class="meta">'+timeTag(t)+ptag(t)+'<span class="chip reason '+r[1]+'">'+r[0]+'</span>'+ydChip(t)+stuckChip(t)+estChip(t)+subChip(t)+repeatChip(t)+'</div></div>'+
     paceChip(t)+(editable?'<button class="icon-btn sm" data-act="skip-today" data-id="'+t.id+'" title="Not today" aria-label="Not today">'+ico.x+'</button>':'')+'</div>';
 }
 function todayView(){
@@ -2270,7 +2278,10 @@ function todayView(){
     '</section>'+
     (doneToday.length?'<section class="t-sec"><div class="done-today">'+ico.check+'<div><b>'+doneToday.length+' done today.</b> '+doneToday.map(function(t){return '<span class="dt-item" data-act="open-task" data-id="'+t.id+'" title="Open to edit or un-check">'+esc(t.title)+'</span>';}).join('')+'</div></div></section>':'')+
     '<section class="t-sec">'+prompts+'</section>';
-  var side='<div class="side-card"><h3>Your week</h3>'+loadMeter(weekStart(),'This week')+loadMeter(addTo(weekStart(),7),'Next week')+'</div>'+
+  /* shared: tasks someone else marked "stuck on supervisor", shown to the supervisor */
+  var onMe=(shOn()&&!SH.isOwner)?S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&t.status!=='done'&&t.blocked&&t.blocked.by==='supervisor'&&ownerOf(t)!==SH.me;}).sort(function(a,b){return (a.blocked.since||'')<(b.blocked.since||'')?-1:1;}):[];
+  var side=(onMe.length?'<div class="side-card wait-me"><h3>Waiting on me <span class="count">'+onMe.length+'</span></h3>'+onMe.map(function(t){return '<div class="mini" data-act="open-task" data-id="'+t.id+'"><span class="mini-t">'+ownerBadge(t)+esc(t.title)+'</span><span class="chip stuck">'+stuckDays(t)+'d</span></div>';}).join('')+'</div>':'')+
+    '<div class="side-card"><h3>Your week</h3>'+loadMeter(weekStart(),'This week')+loadMeter(addTo(weekStart(),7),'Next week')+'</div>'+
     '<div class="side-card"><h3>Coming up</h3>'+(soon.length?soon.map(function(t){return '<div class="mini'+(t.preview?' pv':'')+'" data-act="open-task" data-id="'+t.id+'"'+(t.preview?' title="Repeats. This copy becomes a real task when you tick off the current one."':'')+'><span class="mini-t">'+(t.preview?'<span class="pv-r" aria-hidden="true">↻</span>':'')+esc(t.title)+'</span>'+dueChip(t)+'</div>';}).join(''):'<div class="hint">Nothing else due this week.</div>')+'</div>'+
     '<div class="side-card"><h3>Waiting on others'+(stuck.length?'<span class="grow"></span><button class="link-btn sm" data-act="copy-stuck" data-id="all" title="Copy this list to paste anywhere">'+ico.copy+'Copy</button><button class="link-btn sm" data-act="open-alerts">Review</button>':'')+'</h3>'+
       (stuck.length>1?'<div class="wsort" role="group" aria-label="Sort waiting list">'+[['priority','Priority'],['longest','Longest'],['newest','Newest']].map(function(o){return '<button class="'+(ws===o[0]?'on':'')+'" data-act="wait-sort" data-id="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div>':'')+
@@ -3292,7 +3303,13 @@ var db=null,dbMode=false,dbReady=false,dbDirty=false,dbWriting=false,dbTimer=nul
 var DBC='pm';
 function dbDocsFor(st){
   var clean=JSON.parse(JSON.stringify(st));
-  var out={},chunks=[],cur=[],size=0;
+  var out={},chunks=[],cur=[],size=0,sharing=clean.sharing||null;
+  if(shOn()){
+    out[privKey()]=privDocFor(clean);
+    clean.tasks=(clean.tasks||[]).filter(function(t){return !t._priv;});
+    clean.projects=(clean.projects||[]).filter(function(p){return !p._priv;}).map(function(p){var sp=SH.sharedPos[p.id];if(sp&&typeof sp.x==='number'){p.x=sp.x;p.y=sp.y;}return p;});
+    PRIV_FIELDS.forEach(function(k){clean[k]=k==='meetingDraft'?'':[];});clean.settings={};
+  }else if(SH.stash.length)clean.tasks=(clean.tasks||[]).concat(JSON.parse(JSON.stringify(SH.stash)));
   (clean.tasks||[]).forEach(function(t){var l=JSON.stringify(t).length;if(cur.length&&size+l>180000){chunks.push(cur);cur=[];size=0;}cur.push(t);size+=l;});
   if(cur.length||!chunks.length)chunks.push(cur);
   chunks.forEach(function(c,i){out[DBC+'/tasks-'+i]={tasks:c};});
@@ -3300,6 +3317,7 @@ function dbDocsFor(st){
   out[DBC+'/extras']={templates:clean.templates||[],events:clean.events||[]};
   out[DBC+'/core']={schema:1,taskChunks:chunks.length,version:clean.version||1,title:clean.title,projects:clean.projects||[],links:clean.links||[],thoughts:clean.thoughts||[],
     settings:clean.settings||{},questions:clean.questions||[],meetingDraft:clean.meetingDraft||'',focusOrder:clean.focusOrder||[],savedAt:new Date().toISOString()};
+  if(sharing)out[DBC+'/core'].sharing=sharing;
   return out;
 }
 function stateFromParts(core,tasks,hist,extras){
@@ -3315,6 +3333,7 @@ function dbLoad(){
     var core=JSON.parse(JSON.stringify(cs.data())),n=core.taskChunks||1,ps=[];
     for(var i=0;i<n;i++)ps.push(db.doc(DBC+'/tasks-'+i).get());
     ps.push(db.doc(DBC+'/history').get());ps.push(db.doc(DBC+'/extras').get());
+    var shared=core.sharing&&core.sharing.on&&SH.me;if(shared)ps.push(db.doc(privKey()).get());
     return Promise.all(ps).then(function(r){
       function copy(sn){return sn.exists?JSON.parse(JSON.stringify(sn.data())):null;}
       var tasks=[];for(var i=0;i<n;i++){var tc=copy(r[i]);if(tc)tasks=tasks.concat(tc.tasks||[]);}
@@ -3324,7 +3343,8 @@ function dbLoad(){
       for(var j=0;j<n;j++)if(r[j].exists)lastWritten[DBC+'/tasks-'+j]=JSON.stringify(r[j].data());
       if(hist)lastWritten[DBC+'/history']=JSON.stringify(hist);
       if(extras)lastWritten[DBC+'/extras']=JSON.stringify(extras);
-      return stateFromParts(core,tasks,hist,extras);
+      var priv=null;if(shared){priv=copy(r[n+2]);if(priv)lastWritten[privKey()]=JSON.stringify(r[n+2].data());}
+      return assemble(stateFromParts(core,tasks,hist,extras),priv,core.sharing||null);
     });
   });
 }
@@ -3333,12 +3353,13 @@ function dbFlush(){
   if(dbWriting){dbDirty=true;return;}
   dbWriting=true;dbDirty=false;setStatus('saving');
   var remoteNew=false;
+  if(shOn()&&BASE){var bids={};BASE.tasks.forEach(function(t){bids[t.id]=1;});S.tasks.forEach(function(t){if(!bids[t.id]){if(!t.owner)t.owner=SH.me;var pj=proj(t.projectId);if(pj&&pj._priv&&t.owner===SH.me)t._priv=true;}});}
   /* read what's saved right now and fold in anything changed elsewhere, so this save never wipes it */
   (BASE?dbLoad().then(function(st){if(st){var rn=normalize(st),before=stableStr(S);mergeInto(S,BASE,rn);if(stableStr(S)!==before)remoteNew=true;}}):Promise.resolve()).then(function(){
   var docs=dbDocsFor(S),core=DBC+'/core';
   var keys=Object.keys(docs).filter(function(k){return k!==core;});keys.push(core);
   var changed=keys.filter(function(k){
-    if(k===core){var a=JSON.parse(JSON.stringify(docs[k]));delete a.savedAt;var b=lastWritten[k]?JSON.parse(lastWritten[k]):null;if(b)delete b.savedAt;return !b||JSON.stringify(a)!==JSON.stringify(b);}
+    if(k===core||k.indexOf('data/users/')===0){var a=JSON.parse(JSON.stringify(docs[k]));delete a.savedAt;var b=lastWritten[k]?JSON.parse(lastWritten[k]):null;if(b)delete b.savedAt;return !b||JSON.stringify(a)!==JSON.stringify(b);}
     return lastWritten[k]!==JSON.stringify(docs[k]);
   });
   var newChunks=docs[core].taskChunks,oldChunks=lastChunks,seq=Promise.resolve();
@@ -3350,6 +3371,7 @@ function dbFlush(){
   for(var i=newChunks;i<oldChunks;i++)(function(i){seq=seq.then(function(){return db.doc(DBC+'/tasks-'+i).delete().then(function(){delete lastWritten[DBC+'/tasks-'+i];});});})(i);
   return seq.then(function(){
     lastChunks=newChunks;dbWriting=false;dbRetry=0;BASE=clone(S);if(remoteNew)renderRemote();
+    if(reloadAfterSave&&!dbDirty){reloadAfterSave=false;setTimeout(function(){location.reload();},300);}
     if(dbDirty){dbFlush();return;}
     setStatus('saved');local.del(PENDING_KEY);
     syncChunkSubs(newChunks);
@@ -3391,6 +3413,47 @@ function applyRemote(){
     if(stableStr(S)!==before)renderRemote();   /* quietly: no pop-up */
   }).catch(function(){});
 }
+/* ---- sharing (one app, two people): who am I, whose is what ----
+   Off by default. When on: webs and tasks are shared; each person's Today, plans, thoughts, history,
+   meeting prep, settings, map layout and hidden ("Only me") items live in their own locked space. */
+var userNs=null;
+var SH={on:false,me:'',isOwner:true,canShare:false,stash:[],sharedPos:{}};
+function shOn(){return !!(SH.me&&S&&S.sharing&&S.sharing.on);}
+function ownerOf(t){return (t&&t.owner)||(S.sharing&&S.sharing.ownerId)||SH.me;}
+function mine(t){if(!shOn())return true;if(t.status==='done'&&t.doneBy)return t.doneBy===SH.me;return ownerOf(t)===SH.me;}
+function person(id){var pp=(S.sharing&&S.sharing.people)||{};return pp[id]||{name:'Someone',initial:'?'};}
+function personInitial(id){var x=person(id);return (x.initial||(x.name||'?').charAt(0)||'?').toUpperCase();}
+function showBadges(){return shOn()&&S.settings.badges!==false;}
+function ownerBadge(t){if(!showBadges())return '';var o=ownerOf(t);return '<span class="who-b'+(o===SH.me?' me':'')+'" title="'+esc(person(o).name)+'’s task">'+esc(personInitial(o))+'</span>';}
+function doneByBadge(t){if(!shOn()||t.status!=='done'||!t.doneBy||t.doneBy===ownerOf(t))return '';return '<span class="who-done" title="Ticked off by '+esc(person(t.doneBy).name)+'">✓ by '+esc(personInitial(t.doneBy))+'</span>';}
+function privBadge(x){return x&&x._priv?'<span class="priv-b" title="Hidden: only you can see this">🔒</span>':'';}
+var PRIV_FIELDS=['focusOrder','thoughts','questions','meetingDraft','activity','meetings','reviews'];
+/* build the state this person sees from what's stored */
+function assemble(st,priv,sharing){
+  var me=SH.me,on=!!(sharing&&sharing.on&&me);st.sharing=sharing||null;SH.stash=[];SH.sharedPos={};
+  if(on){
+    priv=priv||{};
+    PRIV_FIELDS.forEach(function(k){st[k]=priv[k]!==undefined?priv[k]:(k==='meetingDraft'?'':[]);});
+    st.settings=priv.settings||{};
+    (priv.hiddenProjects||[]).forEach(function(p){p._priv=true;st.projects.push(p);});
+    (priv.hiddenTasks||[]).forEach(function(t){t._priv=true;st.tasks.push(t);});
+    var lay=priv.layout||{};
+    st.projects.forEach(function(p){if(p._priv)return;SH.sharedPos[p.id]={x:p.x,y:p.y};if(lay[p.id]){p.x=lay[p.id].x;p.y=lay[p.id].y;}});
+  }else if(sharing&&sharing.ownerId&&me){
+    /* sharing is off: other people's tasks are kept safe, just not shown */
+    st.tasks=st.tasks.filter(function(t){if(t.owner&&t.owner!==me){SH.stash.push(t);return false;}return true;});
+  }
+  return st;
+}
+/* split the state back into what's shared and what's mine */
+function privDocFor(clean){
+  var o={settings:clean.settings||{},hiddenTasks:[],hiddenProjects:[],layout:{}};
+  PRIV_FIELDS.forEach(function(k){o[k]=clean[k];});
+  (clean.tasks||[]).forEach(function(t){if(t._priv)o.hiddenTasks.push(t);});
+  (clean.projects||[]).forEach(function(p){if(p._priv)o.hiddenProjects.push(p);else o.layout[p.id]={x:p.x,y:p.y};});
+  o.savedAt=new Date().toISOString();return o;
+}
+function privKey(){return 'data/users/'+SH.me+'/private';}
 /* ---- three-way merge: keeps changes made elsewhere (another tab, device or person) AND yours ----
    base = what we last knew was saved; local = this screen; remote = what's saved now. */
 var BASE=null;
@@ -3418,7 +3481,7 @@ function mergeInto(L,B,Rm){
   if(!B){return;}
   ['projects','tasks','links','thoughts','meetings','questions','reviews','templates','events'].forEach(function(k){L[k]=mergeById(B[k],L[k],Rm[k]);});
   L.activity=mergeActivity(B.activity,L.activity,Rm.activity);
-  ['title','meetingDraft','version'].forEach(function(k){if(sameItem(L[k],B[k]))L[k]=Rm[k];});
+  ['title','meetingDraft','version','sharing'].forEach(function(k){if(sameItem(L[k],B[k]))L[k]=Rm[k];});
   if(sameItem(L.focusOrder,B.focusOrder))L.focusOrder=Rm.focusOrder;
   var ls=L.settings||{},bs=B.settings||{},rs=Rm.settings||{},ks={};Object.keys(ls).concat(Object.keys(rs)).forEach(function(k){ks[k]=1;});
   Object.keys(ks).forEach(function(k){if(sameItem(ls[k],bs[k])){if(k in rs)ls[k]=rs[k];else delete ls[k];}});L.settings=ls;
@@ -3440,7 +3503,7 @@ function startDb(d){
       S=dbState;BASE=clone(S);dbReady=true;dbEverSaved=true;setStatus(editable?'saved':'ro');
     }
     checkRecovery();render();
-    watchDoc(DBC+'/core');watchDoc(DBC+'/history');watchDoc(DBC+'/extras');syncChunkSubs(lastChunks);
+    watchDoc(DBC+'/core');watchDoc(DBC+'/history');watchDoc(DBC+'/extras');syncChunkSubs(lastChunks);if(shOn())watchDoc(privKey());joinSharing();
   });
 }
 
@@ -3499,7 +3562,7 @@ function setReadOnly(revert){
 function setStatusOf(t,st,quiet){
   if(t.status===st)return;
   var was=t.status;
-  if(st==='done'){t.completedAt=TODAY;t.doneAt=new Date().toISOString();t.blocked=null;}else if(was==='done'){t.completedAt='';t.doneAt='';}
+  if(st==='done'){t.completedAt=TODAY;t.doneAt=new Date().toISOString();t.blocked=null;if(shOn())t.doneBy=SH.me;}else if(was==='done'){t.completedAt='';t.doneAt='';delete t.doneBy;}
   t.status=st;
   if(quiet)return;
   if(st==='done'){
@@ -4040,6 +4103,9 @@ function openTask(id,preset){
       '<label class="fld">Estimate<span class="est-in"><input type="number" id="f-est" min="0" step="0.25" placeholder="0" value="'+(t.est||'')+'"'+dis+'><i>hours</i></span></label>'+
       '<label class="fld">Kind<select id="f-pace"'+dis+'>'+opt([['','Auto (from estimate)'],['quick','⚡ Quick win'],['focus','🎯 Needs focus'],['none','No tag']],t.pace||'')+'</select></label>'+
       '<label class="fld">Repeats<select id="f-rep"'+dis+'>'+opt(REPEATS,t.repeat)+'</select></label>'+
+      (shOn()?(function(){var pp=S.sharing.people||{},o=ownerOf(t),own=!orig||o===SH.me;
+        return '<label class="fld">Whose task<select id="f-owner"'+dis+'>'+Object.keys(pp).map(function(id){return '<option value="'+esc(id)+'"'+(id===(orig?o:SH.me)?' selected':'')+'>'+esc(id===SH.me?'Mine ('+(pp[id].name||'me')+')':pp[id].name||'Someone')+'</option>';}).join('')+'</select></label>'+
+          (own?'<label class="fld priv-fld"><span>Who can see it</span><span class="priv-row"><input type="checkbox" id="f-priv"'+(t._priv?' checked':'')+dis+'> 🔒 Only me <span class="hint" id="f-privh">'+(t._priv?'Hidden: only you can see this':'Everyone in this app can see it')+'</span></span></label>':'');})():'')+
       '<label class="fld" id="f-doneon-w"'+(t.status==='done'?'':' hidden')+'>Finished on<input type="date" id="f-doneon" max="'+TODAY+'" value="'+esc(t.completedAt||TODAY)+'"'+dis+'></label>'+
       '<div class="fld span2">Waits on <div class="deps" id="f-deps"></div></div>'+
       (editable?'<div class="fld span2">'+W('Questions for supervisor','Questions for the check-in')+' <div class="deps" id="f-qs"></div></div>':'')+
@@ -4167,6 +4233,9 @@ function openTask(id,preset){
     var bbNow=d.querySelector('#f-bb').checked;if(bbNow!==!!target.backburner)logAct((bbNow?'Moved “':'Brought “')+t.title+(bbNow?'” to the backburner':'” back from the backburner'),target);target.backburner=bbNow;
     if(orig&&(orig.time||'')!==t.time)logAct(t.time?'Set “'+t.title+'” for '+fmtTime(t.time):'Removed the time from “'+t.title+'”',target);
     target.time=t.time;target.dur=t.dur;
+    var fow=d.querySelector('#f-owner');if(fow&&fow.value&&fow.value!==ownerOf(target)){var nw=fow.value;target.owner=nw;if(nw!==SH.me){delete target._priv;logAct('Gave “'+t.title+'” to '+person(nw).name,target);}}
+    var fpv=d.querySelector('#f-priv');if(fpv&&ownerOf(target)===SH.me){if(fpv.checked)target._priv=true;else delete target._priv;}
+    if(proj(target.projectId)&&proj(target.projectId)._priv&&ownerOf(target)===SH.me)target._priv=true;
     target.est=t.est;if(t.pace!==undefined)target.pace=t.pace;target.repeat=t.repeat;target.deps=t.deps.slice();target.attachments=t.attachments;target.today=t.today;
     if(orig&&oldDue!==t.due&&unpinIfLater(target))toast('Moved to '+fmtDue(t.due)+', so it’s off today’s list');
     if(orig&&oldDue!==t.due)logAct(t.due?'Rescheduled “'+t.title+'” to '+fmtDue(t.due):'Removed the due date from “'+t.title+'”',target);
@@ -4273,6 +4342,7 @@ function openProject(id,pos,parentId){
     '<label class="fld">Name<input id="p-name" value="'+esc(p.name)+'" placeholder="e.g. Website redesign"></label>'+
     '<label class="fld">Description <textarea id="p-desc" rows="2" placeholder="Optional — what is this project about?">'+esc(p.description)+'</textarea></label>'+
     '<label class="fld">Part of<select id="p-parent">'+parentOpts+'</select></label>'+
+    (shOn()?'<label class="fld priv-fld"><span>Who can see it</span><span class="priv-row"><input type="checkbox" id="p-priv"'+(p._priv?' checked':'')+'> 🔒 Only me <span class="hint">'+(p._priv?'Hidden: only you can see this web and its tasks':'Everyone in this app can see it')+'</span></span></label>':'')+
     (!orig&&S.templates.length?'<label class="fld">Start from a template<select id="p-tpl"><option value="">— Blank project —</option>'+S.templates.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+' ('+t.tasks.length+' tasks)</option>';}).join('')+'</select></label>':'')+
     '<div class="fld">Color<div class="swatches" id="p-sw"></div></div>'+
     (orig?'<label class="cb"><input type="checkbox" id="p-arch"'+(p.archived?' checked':'')+'>Archive this project <span class="hint">— hides it from the sidebar and overview</span></label>':'')+
@@ -4294,10 +4364,19 @@ function openProject(id,pos,parentId){
       [orig].concat(descendants(orig.id)).forEach(function(q){q.x=(+q.x||0)+dx;q.y=(+q.y||0)+dy;});
       if(!pickedColor)descendants(orig.id).forEach(function(q){if(q.color===orig.color)q.color=p.color;});
     }
+    var ppv=d.querySelector('#p-priv'),wantPriv=!!(ppv&&ppv.checked),privTarget=orig;
+    if(orig&&shOn()&&wantPriv!==!!orig._priv){
+      var fam=[orig].concat(descendants(orig.id)),ids={};fam.forEach(function(q){ids[q.id]=1;});
+      var theirs=S.tasks.filter(function(x){return ids[x.projectId]&&ownerOf(x)!==SH.me;});
+      if(wantPriv&&theirs.length){toast('This web has '+theirs.length+' task'+(theirs.length>1?'s':'')+' belonging to someone else, so it can’t be hidden. Move those first.');return;}
+      fam.forEach(function(q){if(wantPriv)q._priv=true;else delete q._priv;});
+      S.tasks.forEach(function(x){if(ids[x.projectId]){if(wantPriv)x._priv=true;else delete x._priv;}});
+      logAct((wantPriv?'Hid “':'Unhid “')+name+'”',orig);
+    }
     if(orig){orig.parentId=par;orig.name=name;orig.description=desc;orig.color=p.color;var ar=d.querySelector('#p-arch');if(ar)orig.archived=ar.checked;if(orig.archived)ui.showArchived=true;}
     else{
       var sp=pos||(par&&proj(par)?freeSpotNear(proj(par)):freeSpot());
-      var np={id:uid(),name:name,description:desc,color:p.color,archived:false,created:TODAY,x:sp.x,y:sp.y,parentId:par};S.projects.push(np);
+      var np={id:uid(),name:name,description:desc,color:p.color,archived:false,created:TODAY,x:sp.x,y:sp.y,parentId:par};if(shOn()&&(wantPriv||(par&&proj(par)&&proj(par)._priv)))np._priv=true;S.projects.push(np);
       logAct('Created project “'+name+'”',np);
       var tsel=d.querySelector('#p-tpl'),tpl=tsel&&tsel.value?S.templates.filter(function(x){return x.id===tsel.value;})[0]:null;
       if(tpl){applyTemplate(tpl,np.id);toast('Created from “'+tpl.name+'” with '+tpl.tasks.length+' tasks');}
@@ -4323,6 +4402,76 @@ function openProject(id,pos,parentId){
 
 /* ---------- settings ---------- */
 var themePreview=false;
+/* ---------- Settings → Sharing ---------- */
+function sharingSect(){
+  if(!editable||!SH.me||window.CORNER_BUILD)return '';
+  var on=shOn(),pp=(S.sharing&&S.sharing.people)||{};
+  var h='<div class="sect sh-sect"><h3>Sharing</h3>';
+  if(!on){
+    if(!SH.isOwner)return h+'<p class="hint">Sharing is off. The owner of this app can turn it on.</p></div>';
+    return h+'<p class="hint" style="margin:2px 0 8px">Off. Turn it on to work in this app with someone else (like your supervisor). You\u2019ll both see the webs and tasks; your Today, plans, thoughts, history, meeting prep and settings stay yours. Your data is backed up first.</p><button class="btn" data-share="on">Turn on sharing</button></div>';
+  }
+  h+='<p class="hint" style="margin:2px 0 8px">On. People in this app:</p><div class="sh-people">'+Object.keys(pp).map(function(id){var x=pp[id];
+    return '<div class="sh-p" data-pid="'+esc(id)+'"><span class="who-b'+(id===SH.me?' me':'')+'">'+esc(personInitial(id))+'</span><input class="sh-name" value="'+esc(x.name||'')+'" aria-label="Name" maxlength="30"><input class="sh-ini" value="'+esc(x.initial||'')+'" aria-label="Initial" maxlength="2">'+(id===SH.me?'<span class="hint">you</span>':'')+'</div>';}).join('')+'</div>'+
+    '<label class="chk"><input type="checkbox" id="s-badges"'+(S.settings.badges!==false?' checked':'')+'> Show name badges (T, M) on tasks in webs</label>'+
+    (SH.isOwner?'<div style="margin-top:8px"><button class="btn ghost" data-share="names">Save names</button> <button class="btn ghost danger" data-share="off">Turn off sharing</button></div>':'<div style="margin-top:8px"><button class="btn ghost" data-share="names">Save names</button></div>')+'</div>';
+  return h;
+}
+function shareAction(a,d){
+  if(a==='names'){var pp=S.sharing.people;[].forEach.call(d.querySelectorAll('.sh-p'),function(r){var id=r.getAttribute('data-pid');if(!pp[id])return;var n=r.querySelector('.sh-name').value.trim(),i=r.querySelector('.sh-ini').value.trim();pp[id].name=n||pp[id].name;pp[id].initial=(i||n.charAt(0)||'?').toUpperCase();});
+    var bx=d.querySelector('#s-badges');if(bx)S.settings.badges=bx.checked;commit();toast('Saved');return;}
+  if(a==='on')return enableSharing(d);
+  if(a==='off')return disableSharing(d);
+}
+function enableSharing(d){
+  if(!SH.canShare||shOn())return;
+  if(!confirmBox(d,'Turn on sharing?','Your data is backed up first. Your Today, plans, thoughts, history, meeting prep and settings move into your own locked space. Nothing else changes until you share the app link with someone.','Turn on'))return;
+  enableSharingGo(d);
+}
+function confirmBox(d,title,body,yes){
+  var f=d.querySelector('.sh-sect');if(!f)return false;
+  if(f.getAttribute('data-confirm')===yes){f.removeAttribute('data-confirm');return true;}
+  f.setAttribute('data-confirm',yes);
+  f.insertAdjacentHTML('beforeend','<div class="sh-confirm"><b>'+esc(title)+'</b><p class="hint">'+esc(body)+'</p><button class="btn primary" data-share="'+(yes==='Turn on'?'on':'off')+'">'+esc(yes)+'</button> <button class="btn ghost" data-m="close">Cancel</button></div>');
+  return false;
+}
+/* a private, full copy of everything right before sharing changes: kept in your own locked space */
+function backupForSharing(){
+  var full=JSON.parse(JSON.stringify(S));if(SH.stash.length)full.tasks=full.tasks.concat(SH.stash);
+  var stamp=new Date().toISOString().replace(/[:.]/g,'-'),base='data/users/'+SH.me+'/backup-'+stamp;
+  var tasks=full.tasks;delete full.tasks;
+  var parts=[],cur=[],sz=0;tasks.forEach(function(t){var l=JSON.stringify(t).length;if(cur.length&&sz+l>180000){parts.push(cur);cur=[];sz=0;}cur.push(t);sz+=l;});parts.push(cur);
+  var seq=db.doc(base+'-rest').set({at:new Date().toISOString(),state:JSON.stringify(full)});
+  parts.forEach(function(c,i){seq=seq.then(function(){return db.doc(base+'-tasks-'+i).set({tasks:c});});});
+  return seq.then(function(){try{localStorage.setItem('pm-sharing-backup',JSON.stringify({at:stamp,state:JSON.stringify(Object.assign({},full,{tasks:tasks}))}));}catch(_){}return base;});
+}
+var shBusy=false,reloadAfterSave=false;
+function enableSharingGo(d){
+  if(shBusy)return;shBusy=true;toast('Backing up…');
+  backupForSharing().then(function(){
+    S.sharing={on:true,ownerId:SH.me,people:Object.assign({},(S.sharing&&S.sharing.people)||{})};
+    /* tag what exists as yours (so nothing is ever mistaken for someone else's) */
+    S.tasks.forEach(function(t){if(!t.owner)t.owner=SH.me;});
+    SH.on=true;SH.sharedPos={};S.projects.forEach(function(p){SH.sharedPos[p.id]={x:p.x,y:p.y};});
+    if(SH.stash.length){S.tasks=S.tasks.concat(SH.stash);SH.stash=[];}
+    logAct('Turned on sharing');shBusy=false;closeModal();commit();watchDoc(privKey());joinSharing();
+    toast('Sharing is on. Set your name in Settings → Sharing.');
+  }).catch(function(){shBusy=false;toast('Couldn’t back up, so sharing stayed off. Please try again.');});
+}
+function disableSharing(d){
+  if(!SH.isOwner||!shOn())return;
+  if(!confirmBox(d,'Turn off sharing?','Your things move back to how they were. Other people’s tasks are kept safe but hidden, and come back if you turn sharing on again. To stop them opening the app, also remove them in the Share menu.','Turn off'))return;
+  S.sharing.on=false;
+  /* your hidden ("Only me") items become normal again; other people's tasks stay saved and are tucked away after a quick reload */
+  S.tasks.forEach(function(t){delete t._priv;});S.projects.forEach(function(p){delete p._priv;});
+  logAct('Turned off sharing');closeModal();reloadAfterSave=true;commit();toast('Turning sharing off…');
+}
+function joinSharing(){
+  if(!shOn()||!editable)return;var pp=S.sharing.people=S.sharing.people||{};
+  if(pp[SH.me])return;
+  var add=function(nm){if(pp[SH.me])return;nm=(nm||'').trim();pp[SH.me]={name:nm||'Teammate',initial:(nm||'T').charAt(0).toUpperCase()};commit();};
+  if(userNs&&typeof userNs.profiles==='function')Promise.resolve(userNs.profiles([SH.me])).then(function(ps){add(ps&&ps[SH.me]&&ps[SH.me].name);}).catch(function(){add('');});else add('');
+}
 function openSettings(){
   var json=JSON.stringify(S,null,2),newLogo=null,pickTheme=S.settings.theme||'original',pickMode=S.settings.mode||'auto';
   var d=openModal(
@@ -4348,10 +4497,12 @@ function openSettings(){
         '<label class="cb"><input type="checkbox" id="s-calm"'+(S.settings.calm?' checked':'')+'>Calm mode: no pulsing or moving effects. Urgent things still show in red.</label></div>'+
       (S.templates.length?'<div class="sect"><h3>Project templates</h3><div class="tpl-l">'+S.templates.map(function(t){return '<div class="mini"><span class="mini-t">'+esc(t.name)+' <span class="hint">'+t.tasks.length+' tasks</span></span><button class="btn ghost danger" data-tpldel="'+t.id+'">Delete</button></div>';}).join('')+'</div></div>':'')
     :'')+
+    sharingSect()+
     '<div class="sect"><h3>Back up your data</h3><p class="hint" style="margin:0 0 10px">Copies everything (projects and tasks) as text you can keep somewhere safe.</p><button class="btn" data-m="copy">Copy backup</button></div>'+
-    (editable?'<div class="sect" style="margin-top:14px"><h3>Restore from a backup</h3><p class="hint" style="margin:0 0 8px">Paste a backup here. This replaces everything currently in the app.</p><div class="fld"><textarea id="s-import" rows="3" placeholder="Paste backup text…"></textarea></div><button class="btn" data-m="import">Restore</button> <span class="confirm-t" id="s-err"></span></div>':'')+
+    (editable&&!shOn()?'<div class="sect" style="margin-top:14px"><h3>Restore from a backup</h3><p class="hint" style="margin:0 0 8px">Paste a backup here. This replaces everything currently in the app.</p><div class="fld"><textarea id="s-import" rows="3" placeholder="Paste backup text…"></textarea></div><button class="btn" data-m="import">Restore</button> <span class="confirm-t" id="s-err"></span></div>':'')+
     '<div class="dlg-f"><span class="hint">'+S.projects.length+' projects · '+S.tasks.length+' tasks</span><span class="grow"></span>'+(editable?'<button class="btn ghost" data-m="close">Cancel</button><button class="btn primary" data-m="save">Save</button>':'<button class="btn" data-m="close">Close</button>')+'</div>','sm');
   d.addEventListener('click',function(e){
+    var sh=e.target.closest('[data-share]');if(sh){shareAction(sh.getAttribute('data-share'),d);return;}
     if(e.target.closest('[data-m="logo-reset"]')){newLogo='';d.querySelector('#s-logoprev').innerHTML=ico.logo;e.target.closest('[data-m]').remove();return;}
     var td=e.target.closest('[data-tpldel]');if(td){var tid=td.getAttribute('data-tpldel');S.templates=S.templates.filter(function(x){return x.id!==tid;});td.closest('.mini').remove();scheduleSave();toast('Template deleted');return;}
     var tb=e.target.closest('[data-theme]');if(tb&&d.contains(tb)&&tb.classList.contains('th-opt')){pickTheme=tb.getAttribute('data-theme');[].forEach.call(d.querySelectorAll('.th-opt'),function(x){x.classList.toggle('on',x===tb);});themePreview=true;applyTheme(pickTheme,pickMode);return;}
@@ -4399,8 +4550,13 @@ var justSaved=store.get('pm-justsaved');store.del('pm-justsaved');
     artifact=r[0];var u=r[1],dbNs=r[2];
     var check=Promise.resolve();
     if(u&&typeof u.isOwner==='function'){
-      check=Promise.all([Promise.resolve().then(function(){return u.isOwner();}).catch(function(){return null;}),Promise.resolve().then(function(){return typeof u.canEdit==='function'?u.canEdit():null;}).catch(function(){return null;})]).then(function(x){
-        if(x[0]===false&&x[1]===false)setReadOnly(true);
+      check=Promise.all([Promise.resolve().then(function(){return u.isOwner();}).catch(function(){return null;}),Promise.resolve().then(function(){return typeof u.canEdit==='function'?u.canEdit():null;}).catch(function(){return null;}),
+        Promise.resolve().then(function(){return typeof u.can==='function'?u.can('data.write'):null;}).catch(function(){return null;}),
+        Promise.resolve().then(function(){return typeof u.id==='function'?u.id():null;}).catch(function(){return null;})]).then(function(x){
+        SH.isOwner=x[0]!==false;SH.me=x[3]||'';userNs=u;
+        SH.canShare=!!(SH.me&&SH.isOwner&&!window.CORNER_BUILD);
+        /* someone added as a contributor can write shared data even without editor rights */
+        if(x[0]===false&&x[1]===false&&x[2]!==true)setReadOnly(true);
       });
     }
     C.use('comments').then(setupComments).catch(function(){});

@@ -131,3 +131,4 @@ Corner (private version)
 2026-12-10  Thinking space: late tasks glow too
 2026-12-10  Today: Coming up starts from tomorrow
 2026-12-10  Saving merges changes from other tabs instead of overwriting; skip lands after today
+2026-12-10  Sharing groundwork (switch hidden in Corner)
