@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210143043';</script>
+<script>window.CORNER_BUILD='20261210182726';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2250,7 +2250,7 @@ function todayView(){
     return stuckDays(b)-stuckDays(a);});
   var waitingDeps=liveOpen().filter(isWaiting);
   var focusIds={};focus.forEach(function(t){focusIds[t.id]=1;});
-  var soon=liveOpen().filter(function(t){return !focusIds[t.id]&&t.due&&daysUntil(t.due)>=0&&daysUntil(t.due)<=7;}).concat((function(){var seen={};return pvList(addTo(TODAY,1),addTo(TODAY,7)).filter(function(x){if(seen[x.id])return false;seen[x.id]=1;return true;});})()).sort(byDue).slice(0,6);
+  var soon=liveOpen().filter(function(t){return !focusIds[t.id]&&t.due&&daysUntil(t.due)>=1&&daysUntil(t.due)<=7;}).concat((function(){var seen={};return pvList(addTo(TODAY,1),addTo(TODAY,7)).filter(function(x){if(seen[x.id])return false;seen[x.id]=1;return true;});})()).sort(byDue).slice(0,6);
   var overdueN=liveOpen().filter(isOverdue).length;
   var summary=[];
   if(overdueN)summary.push('<span class="red">'+overdueN+' overdue</span>');

@@ -129,3 +129,4 @@ Corner (private version)
 2026-12-10  Thinking space: mouse wheel zooms
 2026-12-10  Thinking space: wheel zooms for any mouse; glow only for due today
 2026-12-10  Thinking space: late tasks glow too
+2026-12-10  Today: Coming up starts from tomorrow
