@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210132737';</script>
+<script>window.CORNER_BUILD='20261210132945';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1632,7 +1632,7 @@ function loadingScreen(){
   return '<div class="boot"><div class="boot-card"><div class="logo">'+ico.logo+'</div><b>Loading your projects…</b>'+
     '<span>'+(bootMsg?esc(bootMsg):'Getting your latest saved data.')+'</span><div class="boot-bar"><i></i></div></div></div>';
 }
-function render(){
+function render(){var _d=dstr(new Date());if(_d!==TODAY)TODAY=_d;
   if(booting){root.innerHTML=loadingScreen();return;}
   fixView();
   if(ui.view!=='meeting')ui.present=false;
@@ -2038,7 +2038,7 @@ function noteDayList(list){if(!editable||!S.settings||!S.tasks||!S.tasks.length)
   var old=addTo(TODAY,-7);Object.keys(dl).forEach(function(k){if(k<old){delete dl[k];ch=true;}});
   if(ch)setTimeout(scheduleSave,0);}
 /* 0 = not left over; 1 = left over at the end of yesterday; 2 = left over two days running (or more) */
-function leftoverAge(t){if(!t||t.status==='done')return 0;var yd=addTo(TODAY,-1),dl=S.settings&&S.settings.dayLists;
+function leftoverAge(t){if(!t||t.status==='done')return 0;if(t.created&&t.created>=TODAY)return 0;   /* made today: can't be left over */var yd=addTo(TODAY,-1),dl=S.settings&&S.settings.dayLists;
   if(dl&&dl[yd]&&dl[yd].length){if(dl[yd].indexOf(t.id)<0)return 0;var d2=dl[addTo(TODAY,-2)];return d2&&d2.indexOf(t.id)>=0?2:1;}
   /* before there's a saved list for yesterday: still pinned to yesterday, or due yesterday and never moved */
   if(t.today===yd)return 1;if(t.due&&t.due<=yd&&t.skip!==yd)return daysUntil(t.due)<-1?2:1;return 0;}
@@ -2474,6 +2474,10 @@ function todayHero(summary){
   var n=new Date(),next=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,5);
   setTimeout(function(){TODAY=dstr(new Date());if(!modalOpen)render();midnight();},next-n);
 })();
+/* a laptop that slept overnight can miss the midnight timer, so also check the date whenever you come back to the tab, and every minute */
+function checkDay(){var d=dstr(new Date());if(d!==TODAY){TODAY=d;if(!modalOpen&&!booting)render();}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)checkDay();});
+window.addEventListener('focus',checkDay);setInterval(checkDay,60000);
 
 /* ---------- meeting prep ---------- */
 function lastMeeting(){return S.meetings.slice().sort(function(a,b){return a.date<b.date?1:-1;})[0]||null;}
@@ -3253,6 +3257,15 @@ function askPurpose(){
     S.settings.purpose=b.getAttribute('data-pp');S.settings.purposeAsked=true;closeModal();commit();toast(S.settings.purpose?'Set to Personal':'Set to Work / school');});
 }
 /* one-time repair (Dec 7): tasks added with + Multiple from Today got pinned even with a later date */
+/* repair: a tab that still thought it was yesterday could pin new tasks to the day before they were made */
+function fixStalePins(){if(!editable||!S||!S.tasks)return;var n=0,byId={},added={};
+  (S.activity||[]).forEach(function(e){if(e.task&&/^Added /.test(e.msg||'')&&e.at){var d=dstr(new Date(e.at));if(!added[e.task]||d<added[e.task])added[e.task]=d;}});
+  S.tasks.forEach(function(t){byId[t.id]=t;
+    /* the log knows the real day it was added: if the task says an earlier day, it was made in a tab stuck on yesterday */
+    var real=added[t.id];if(real&&t.created&&real>t.created&&real<=TODAY){if(t.today===t.created)t.today=real;t.created=real;n++;}
+    if(t.today&&t.created&&t.today<t.created){t.today=t.created;n++;}});
+  var dl=S.settings&&S.settings.dayLists;if(dl)Object.keys(dl).forEach(function(k){var a=dl[k],b=a.filter(function(id){var t=byId[id];return !(t&&t.created&&t.created>k);});if(b.length!==a.length){dl[k]=b;n++;}});
+  if(n)commit();}
 function fixBunchPins(){
   if(!editable||!S||!S.settings||S.settings.fixBunchPin1207)return;
   var ids=['re0b4rjtqsg','00sqc43u77g','yo1cmssudfe','v03226oux1i','j7nb20av4v1','fcg1bacvbex','qahdltjvemn','dbsrejhvit3','4m1f594vm66','o35h69uvxpn','wzl73oww8d1','wl4fd3jwdym','vy8d108wm9g','jbprv07x03c','eg7jav6x60z','kbj4flcx9wm','ojahef5xe7h','a710vs4xih4'],n=0;
@@ -4358,7 +4371,7 @@ var justSaved=store.get('pm-justsaved');store.del('pm-justsaved');
       (function tryLoad(){
         attempt++;
         startDb(dbNs).then(function(){
-          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);setTimeout(fixBunchPins,800);
+          booting=false;editedBeforeLoad=false;render();setTimeout(edgeGlow,400);setTimeout(askPurpose,600);setTimeout(fixBunchPins,800);setTimeout(fixStalePins,900);
         }).catch(function(e){
           dbMode=false;dbReady=false;
           try{console.warn('[projects] could not load saved data',e);}catch(_){}
