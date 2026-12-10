@@ -1078,7 +1078,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210024219';</script>
+<script>window.CORNER_BUILD='20261210130206';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -2032,14 +2032,14 @@ function todayScore(t){
 }
 /* keep each day's FINAL Today list (updated on every change, so whatever's still on it at the end of the day is what counts).
    Tasks you moved to tomorrow drop off it; tasks you never got to stay on it and get flagged the next day. */
-function noteDayList(list){if(!editable||!S.settings)return;var dl=S.settings.dayLists;if(!dl||typeof dl!=='object')dl=S.settings.dayLists={};
-  var ids=list.filter(function(t){return t.status!=='done';}).map(function(t){return t.id;}),cur=dl[TODAY]||[],ch=ids.join()!==cur.join();
+function noteDayList(list){if(!editable||!S.settings||!S.tasks||!S.tasks.length)return;var dl=S.settings.dayLists;if(!dl||typeof dl!=='object')dl=S.settings.dayLists={};
+  var ids=list.filter(function(t){return t.status!=='done';}).map(function(t){return t.id;}),cur=dl[TODAY]||[],ch=ids.join()!==cur.join();if(!ids.length&&cur.length)ch=false;   /* never wipe the day's list with an empty one (e.g. mid-load) */
   if(ch)dl[TODAY]=ids;
   var old=addTo(TODAY,-7);Object.keys(dl).forEach(function(k){if(k<old){delete dl[k];ch=true;}});
   if(ch)setTimeout(scheduleSave,0);}
 /* 0 = not left over; 1 = left over at the end of yesterday; 2 = left over two days running (or more) */
 function leftoverAge(t){if(!t||t.status==='done')return 0;var yd=addTo(TODAY,-1),dl=S.settings&&S.settings.dayLists;
-  if(dl&&dl[yd]){if(dl[yd].indexOf(t.id)<0)return 0;var d2=dl[addTo(TODAY,-2)];return d2&&d2.indexOf(t.id)>=0?2:1;}
+  if(dl&&dl[yd]&&dl[yd].length){if(dl[yd].indexOf(t.id)<0)return 0;var d2=dl[addTo(TODAY,-2)];return d2&&d2.indexOf(t.id)>=0?2:1;}
   /* before there's a saved list for yesterday: still pinned to yesterday, or due yesterday and never moved */
   if(t.today===yd)return 1;if(t.due&&t.due<=yd&&t.skip!==yd)return daysUntil(t.due)<-1?2:1;return 0;}
 function fromYesterday(t){return leftoverAge(t)>0;}
