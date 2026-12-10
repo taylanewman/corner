@@ -249,6 +249,8 @@ svg{display:block;flex:none}
 .ts-btns .btn{height:auto;flex-direction:column;align-items:flex-start;padding:10px 14px;gap:2px;text-align:left}
 .ts-btns .btn.on{border-color:var(--accent)}
 .ts-btns .btn span{font-size:12px;color:var(--muted);font-weight:400}
+.ts-now{font-size:12.5px;margin-bottom:8px;color:var(--muted)}
+.ts-now b{color:var(--accent)}
 .ts-other{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:12px;font-size:12.5px;color:var(--muted)}
 .ts-foot{display:flex;justify-content:space-between;margin-top:14px}
 .ts-done{margin:4px 0 8px}
@@ -1122,7 +1124,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210214359';</script>
+<script>window.CORNER_BUILD='20261210214724';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -4613,16 +4615,19 @@ function joinSharing(){
 function talkUnsorted(){if(!shOn()||!SH.isOwner||!editable)return [];return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&t.status!=='done'&&mine(t)&&t.blocked&&t.blocked.by==='supervisor'&&!t.blocked.kind;}).sort(function(a,b){return (a.blocked.since||'')<(b.blocked.since||'')?-1:1;});}
 function supStuckMine(){return S.tasks.filter(function(t){var p=proj(t.projectId);return p&&!p.archived&&t.status!=='done'&&mine(t)&&t.blocked&&t.blocked.by==='supervisor';}).sort(rankCmp);}
 function openTalkSort(all){
-  var list=(all?supStuckMine():talkUnsorted()).map(function(t){return t.id;}),i=0,nm=supName(),done=0;
+  var list=(all?supStuckMine():talkUnsorted()).map(function(t){return t.id;}),i=0,nm=supName(),done=0,dir=1,saved={};
   if(!list.length)return;
   var d=openModal('<div class="dlg-h"><h2>Sort “stuck on supervisor”</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div><div id="ts-body"></div>','ts-dlg');
   function draw(){
     var b=d.querySelector('#ts-body');
     if(i>=list.length){b.innerHTML='<p class="ts-done"><b>All sorted.</b> '+done+' task'+(done===1?'':'s')+' updated. You can change any of them later in the task, under “Stuck?”.</p><div class="ts-foot"><span></span><button class="btn primary" data-m="close">Done</button></div>';return;}
-    var t=S.tasks.find(function(x){return x.id===list[i];});if(!t||!t.blocked){i++;return draw();}
-    var p=proj(t.projectId),k=t.blocked.kind;
+    var t=S.tasks.find(function(x){return x.id===list[i];});
+    if(!t){i+=dir;if(i<0){i=0;dir=1;}return draw();}   /* deleted: step past it */
+    var sup=t.blocked&&t.blocked.by==='supervisor'&&t.status!=='done',p=proj(t.projectId),k=sup?t.blocked.kind:'';
+    var now=t.status==='done'?'✓ Marked done':!t.blocked?'Not stuck anymore':t.blocked.by==='team'?'Stuck by someone else':'';
     b.innerHTML='<div class="ts-prog">'+(i+1)+' of '+list.length+'</div>'+
-      '<div class="ts-card"><input class="ts-t ts-title" id="ts-title" value="'+esc(t.title)+'" aria-label="Task name" title="Rename it here if it reads oddly for '+esc(nm)+'"><div class="ts-hint">You can rename it here first. '+esc(nm)+' sees the new name.</div><div class="ts-m">'+(p?'<span class="dot" style="background:'+esc(p.color)+'"></span>'+esc(p.name):'')+(t.blocked.note?' · '+esc(t.blocked.note):'')+'</div></div>'+
+      (now?'<div class="ts-now">Now: <b>'+now+'</b>. Pick again below to change it.</div>':'')+
+      '<div class="ts-card"><input class="ts-t ts-title" id="ts-title" value="'+esc(t.title)+'" aria-label="Task name" title="Rename it here if it reads oddly for '+esc(nm)+'"><div class="ts-hint">You can rename it here first. '+esc(nm)+' sees the new name.</div><div class="ts-m">'+(p?'<span class="dot" style="background:'+esc(p.color)+'"></span>'+esc(p.name):'')+(t.blocked&&t.blocked.note?' · '+esc(t.blocked.note):'')+'</div></div>'+
       '<div class="ts-q">What do you need from '+esc(nm)+'?</div>'+
       '<div class="ts-btns"><button class="btn'+(k==='do'?' on':'')+'" data-ts="do"><b>Something done</b><span>Goes in “'+esc(SH.isOwner?(person(SH.me).name||'You'):'You')+' needs you for”</span></button><button class="btn'+(k==='talk'?' on':'')+'" data-ts="talk"><b>Just a talk</b><span>Goes in “To talk about”</span></button></div>'+
       '<div class="ts-other"><span>Or:</span><button class="link-btn sm" data-ts="done">✓ Mark done</button><button class="link-btn sm" data-ts="unstuck">Not stuck anymore</button><button class="link-btn sm" data-ts="team">Stuck by someone else</button></div>'+
@@ -4631,14 +4636,18 @@ function openTalkSort(all){
   d.addEventListener('click',function(e){
     if(e.target.closest('[data-m="close"]')){closeModal();render();return;}
     var x=e.target.closest('[data-ts]');if(!x)return;var k=x.getAttribute('data-ts');
-    if(k==='back'){i=Math.max(0,i-1);draw();return;}
-    if(k==='skip'){i++;draw();return;}
+    if(k==='back'){dir=-1;i=Math.max(0,i-1);draw();dir=1;return;}
+    if(k==='skip'){dir=1;i++;draw();return;}
     var t=S.tasks.find(function(y){return y.id===list[i];});
     if(t){var ti=d.querySelector('#ts-title'),nt=ti?ti.value.trim():'';if(nt&&nt!==t.title){logAct('Renamed “'+t.title+'” to “'+nt+'”',t);t.title=nt;}
+      if(t.blocked&&t.blocked.by==='supervisor'&&!saved[t.id])saved[t.id]=JSON.parse(JSON.stringify(t.blocked));
       if(k==='done'){setStatusOf(t,'done');done++;}
       else if(k==='unstuck'){if(t.blocked){t.blocked=null;logAct('Unstuck “'+t.title+'”',t);done++;}}
       else if(k==='team'){t.blocked={by:'team',since:TODAY,note:(t.blocked&&t.blocked.note)||''};logAct('Marked “'+t.title+'” stuck on '+STUCK_BY.team,t);done++;}
-      else if(t.blocked&&t.blocked.by==='supervisor'){if(t.blocked.kind!==k){t.blocked.kind=k;done++;}}
+      else{ /* something done / just a talk: (re)mark as stuck on supervisor with that kind, even if it was changed earlier */
+        if(t.status==='done')setStatusOf(t,'todo');
+        if(!t.blocked||t.blocked.by!=='supervisor'){var was=saved[t.id]||{};t.blocked={by:'supervisor',since:was.since||(t.blocked&&t.blocked.since)||TODAY,note:was.note||(t.blocked&&t.blocked.note)||''};}
+        if(t.blocked.kind!==k){t.blocked.kind=k;done++;}}
       commit();}
     i++;draw();});
   draw();
