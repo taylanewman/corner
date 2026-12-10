@@ -221,6 +221,8 @@ svg{display:block;flex:none}
 .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .search{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:0 10px;height:34px;color:var(--faint)}
 .search input{border:0;background:none;outline:none;width:170px;color:var(--text)}
+.team-news .tn-row{display:block;cursor:pointer}
+.team-news .tn-row:hover{text-decoration:underline}
 .take-on{display:flex;align-items:center;gap:12px;justify-content:space-between;border:1px solid var(--accent);background:var(--accent-soft);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:12px}
 .take-on b{display:block;font-size:13.5px}.take-on span{font-size:12.5px;color:var(--muted)}
 .take-on .btn{flex:none}
@@ -1112,7 +1114,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210210915';</script>
+<script>window.CORNER_BUILD='20261210211131';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1221,6 +1223,7 @@ function seed(){
 function normalize(s){
   s.title=s.title||'My Projects';s.projects=s.projects||[];s.tasks=s.tasks||[];s.links=Array.isArray(s.links)?s.links:[];
   s.thoughts=Array.isArray(s.thoughts)?s.thoughts:[];
+  s.teamLog=Array.isArray(s.teamLog)?s.teamLog:[];
   var ids={};s.projects.forEach(function(p){ids[p.id]=1;});
   s.projects.forEach(function(p){if(!p.parentId||!ids[p.parentId]||p.parentId===p.id)p.parentId=null;});
   s.projects.filter(function(p){return typeof p.x!=='number'||typeof p.y!=='number';}).forEach(function(p){var pos=freeSpot(s);p.x=pos.x;p.y=pos.y;});
@@ -2298,6 +2301,8 @@ function todayView(){
   var prompts='';
   if(reviewDue())prompts+='<div class="prompt">'+'<span class="p-ic">'+ico.review+'</span><div><b>Time for your weekly review</b><span>Look back at what you finished and set up next week. About 5 minutes.</span></div><button class="btn primary" data-act="go" data-view="review">Start</button></div>';
   var lm=lastMeeting(),supW=stuck.filter(function(t){return t.blocked.by==='supervisor';}).length;
+  var tu=teamUnseen();
+  if(tu.length)prompts='<div class="prompt team-news"><span class="p-ic">'+ico.meet+'</span><div><b>'+(tu.length===1?'1 update':tu.length+' updates')+' from '+esc(person(tu[0].by).name)+'</b>'+tu.slice(0,5).map(function(e){return '<span class="tn-row"'+(e.task&&task(e.task)?' data-act="open-task" data-id="'+esc(e.task)+'"':'')+'>'+esc(e.msg)+' · '+esc(ago(e.at.slice(0,10))==='today'?new Date(e.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):shortDate(e.at.slice(0,10)))+'</span>';}).join('')+(tu.length>5?'<span>…and '+(tu.length-5)+' more in Activity</span>':'')+'</div><button class="btn" data-act="team-seen">Got it</button></div>'+prompts;
   var unsorted=talkUnsorted();
   if(unsorted.length)prompts+='<div class="prompt"><span class="p-ic">'+ico.meet+'</span><div><b>Sort your '+unsorted.length+' “stuck on supervisor” task'+(unsorted.length===1?'':'s')+'</b><span>Which need '+esc(supName())+' to do something, and which are just to talk about? About 3 minutes.</span></div><button class="btn primary" data-act="talk-sort">Sort</button></div>';
   prompts+='<div class="prompt soft"><span class="p-ic">'+ico.meet+'</span><div><b>'+((shOn()&&!SH.isOwner)?'Check-in with '+esc(person(S.sharing.ownerId).name):W('Supervisor meeting','Check-in'))+'</b><span>'+(lm?'Last one was '+ago(lm.date):W('No meetings logged yet','No check-ins logged yet'))+(supW?' · '+supW+W(' waiting on them',' waiting for it'):'')+'</span></div><button class="btn" data-act="go" data-view="meeting">Prep</button></div>';
@@ -2877,7 +2882,7 @@ function reviewView(){
 /* ---------- activity ---------- */
 function activityView(){
   var q=(ui.q||'').toLowerCase();
-  var items=S.activity.filter(function(a){return !q||a.msg.toLowerCase().indexOf(q)>=0;});
+  var items=S.activity.concat(shOn()?(S.teamLog||[]).filter(function(e){return e.by!==SH.me;}).map(function(e){return {at:e.at,msg:e.msg,task:e.task,team:e.by};}):[]).sort(function(a,b){return a.at<b.at?1:-1;}).filter(function(a){return !q||a.msg.toLowerCase().indexOf(q)>=0;});
   if(!items.length)return '<div class="empty"><b>No activity yet</b>Changes you make will be listed here with the date and time.</div>';
   var out='',cur='';
   items.forEach(function(a){
@@ -3373,12 +3378,12 @@ function dbDocsFor(st){
   out[DBC+'/history']={activity:clean.activity||[],meetings:clean.meetings||[],reviews:clean.reviews||[]};
   out[DBC+'/extras']={templates:clean.templates||[],events:clean.events||[]};
   out[DBC+'/core']={schema:1,taskChunks:chunks.length,version:clean.version||1,title:clean.title,projects:clean.projects||[],links:clean.links||[],thoughts:clean.thoughts||[],
-    settings:clean.settings||{},questions:clean.questions||[],meetingDraft:clean.meetingDraft||'',focusOrder:clean.focusOrder||[],savedAt:new Date().toISOString()};
+    settings:clean.settings||{},questions:clean.questions||[],meetingDraft:clean.meetingDraft||'',focusOrder:clean.focusOrder||[],teamLog:(clean.teamLog||[]).slice(0,200),savedAt:new Date().toISOString()};
   if(sharing)out[DBC+'/core'].sharing=sharing;
   return out;
 }
 function stateFromParts(core,tasks,hist,extras){
-  return {version:core.version||1,title:core.title,projects:core.projects||[],links:core.links||[],thoughts:core.thoughts||[],settings:core.settings,questions:core.questions||[],meetingDraft:core.meetingDraft||'',focusOrder:core.focusOrder||[],
+  return {version:core.version||1,title:core.title,projects:core.projects||[],links:core.links||[],thoughts:core.thoughts||[],settings:core.settings,questions:core.questions||[],meetingDraft:core.meetingDraft||'',focusOrder:core.focusOrder||[],teamLog:core.teamLog||[],
     tasks:tasks||[],activity:(hist&&hist.activity)||[],meetings:(hist&&hist.meetings)||[],reviews:(hist&&hist.reviews)||[],templates:(extras&&extras.templates)||[],events:(extras&&extras.events)||[]};
 }
 function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej({code:'timeout'});},ms);p.then(function(v){clearTimeout(t);res(v);},function(e){clearTimeout(t);rej(e);});});}
@@ -3548,7 +3553,8 @@ function mergeInto(L,B,Rm){
      Ignore those parts, so it can't switch sharing off or wipe your meeting prep, history or settings. */
   if(Rm._noPriv){Rm=Object.assign({},Rm,{settings:L.settings});PRIV_FIELDS.forEach(function(k){Rm[k]=L[k];});delete Rm._noPriv;}
   if(L.sharing&&L.sharing.on&&Rm.sharing==null){Rm=Object.assign({},Rm,{sharing:L.sharing,settings:L.settings});PRIV_FIELDS.forEach(function(k){Rm[k]=L[k];});}
-  ['projects','tasks','links','thoughts','meetings','questions','reviews','templates','events'].forEach(function(k){L[k]=mergeById(B[k],L[k],Rm[k]);});
+  ['projects','tasks','links','thoughts','meetings','questions','reviews','templates','events','teamLog'].forEach(function(k){L[k]=mergeById(B[k]||[],L[k]||[],Rm[k]||[]);});
+  if(L.teamLog)L.teamLog.sort(function(a,b){return a.at<b.at?1:-1;});
   L.activity=mergeActivity(B.activity,L.activity,Rm.activity);
   ['title','meetingDraft','version','sharing'].forEach(function(k){if(sameItem(L[k],B[k]))L[k]=Rm[k];});
   if(sameItem(L.focusOrder,B.focusOrder))L.focusOrder=Rm.focusOrder;
@@ -3631,7 +3637,7 @@ function setReadOnly(revert){
 function setStatusOf(t,st,quiet){
   if(t.status===st)return;
   var was=t.status;
-  if(st==='done'){t.completedAt=TODAY;t.doneAt=new Date().toISOString();t.blocked=null;if(shOn())t.doneBy=SH.me;}else if(was==='done'){t.completedAt='';t.doneAt='';delete t.doneBy;}
+  if(st==='done'){t.completedAt=TODAY;t.doneAt=new Date().toISOString();t.blocked=null;if(shOn()){t.doneBy=SH.me;if(ownerOf(t)!==SH.me)teamNote(person(SH.me).name+' ticked off '+person(ownerOf(t)).name+'’s task “'+t.title+'”',t);}}else if(was==='done'){t.completedAt='';t.doneAt='';delete t.doneBy;}
   t.status=st;
   if(quiet)return;
   if(st==='done'){
@@ -3649,6 +3655,9 @@ function addTask(pid,title,st){
   S.tasks.push(t);var p=proj(pid);logAct('Added “'+title+'”'+(p?' to '+p.name:''),t);return t;
 }
 /* ---------- activity, recurring, dependencies ---------- */
+/* shared hand-off notes: both people see when a task changes hands or gets ticked off by the other */
+function teamNote(msg,t){if(!shOn())return;S.teamLog=S.teamLog||[];S.teamLog.unshift({id:uid(),at:new Date().toISOString(),by:SH.me,msg:msg,task:t?t.id:''});if(S.teamLog.length>200)S.teamLog.length=200;}
+function teamUnseen(){if(!shOn())return [];var seen=S.settings.teamSeen||'';return (S.teamLog||[]).filter(function(e){return e.by!==SH.me&&e.at>seen;});}
 function logAct(msg,ref){
   var e={at:new Date().toISOString(),msg:msg};
   if(ref){if(ref.projectId!==undefined&&ref.title!==undefined){e.task=ref.id;e.pid=ref.projectId;}else if(ref.name!==undefined)e.pid=ref.id;}
@@ -3834,6 +3843,7 @@ root.addEventListener('click',function(e){
     case 'pace-view':paceView=el.getAttribute('data-v')||'all';try{localStorage.setItem('pm-pace',paceView);}catch(e){}renderContent();break;
     case 'walk-start':(function(){var ids=[].map.call(document.querySelectorAll('#content [data-act="open-task"][data-id]'),function(e){return e.getAttribute('data-id');}).filter(function(id,i,a){return a.indexOf(id)===i&&task(id);});if(!ids.length)return;walkQ={ids:ids,i:0,saved:0};walkOpen();})();break;
     case 'filter':ui.filter=el.getAttribute('data-f');renderContent();break;
+    case 'team-seen':S.settings.teamSeen=new Date().toISOString();commit();render();break;
     case 'talk-sort':openTalkSort();break;
     case 'all-who':ui.allWho=el.getAttribute('data-v');renderContent();break;
     case 'stat':ui.view='all';ui.filter=el.getAttribute('data-f');ui.q='';render();break;
@@ -4321,7 +4331,7 @@ function openTask(id,preset){
     var bbNow=d.querySelector('#f-bb').checked;if(bbNow!==!!target.backburner)logAct((bbNow?'Moved “':'Brought “')+t.title+(bbNow?'” to the backburner':'” back from the backburner'),target);target.backburner=bbNow;
     if(orig&&(orig.time||'')!==t.time)logAct(t.time?'Set “'+t.title+'” for '+fmtTime(t.time):'Removed the time from “'+t.title+'”',target);
     target.time=t.time;target.dur=t.dur;
-    var fow=d.querySelector('#f-owner');if(fow&&fow.value&&fow.value!==ownerOf(target)){var nw=fow.value;target.owner=nw;if(nw!==SH.me){delete target._priv;logAct('Gave “'+t.title+'” to '+person(nw).name,target);}}
+    var fow=d.querySelector('#f-owner');if(fow&&fow.value&&fow.value!==ownerOf(target)){var nw=fow.value;target.owner=nw;if(nw!==SH.me){delete target._priv;logAct('Gave “'+t.title+'” to '+person(nw).name,target);teamNote(person(SH.me).name+' gave “'+t.title+'” to '+person(nw).name,target);}else teamNote(person(SH.me).name+' took “'+t.title+'” onto their own list',target);}
     var fpv=d.querySelector('#f-priv');if(fpv&&ownerOf(target)===SH.me){if(fpv.checked)target._priv=true;else delete target._priv;}
     if(proj(target.projectId)&&proj(target.projectId)._priv&&ownerOf(target)===SH.me)target._priv=true;
     target.est=t.est;if(t.pace!==undefined)target.pace=t.pace;target.repeat=t.repeat;target.deps=t.deps.slice();target.attachments=t.attachments;target.today=t.today;
@@ -4363,7 +4373,7 @@ function openTask(id,preset){
   drawStuck();drawDeps();drawAtts();drawSubs();drawFoot(false);
   var tko=d.querySelector('#f-takeon');if(tko)tko.onclick=function(){
     var from=ownerOf(orig);orig.takenOn={by:SH.me,from:from,at:TODAY};orig.owner=SH.me;orig.blocked=null;orig.today=TODAY;if(orig.skip===TODAY)orig.skip='';
-    logAct('Took on “'+orig.title+'” from '+person(from).name,orig);closeModal();commit();render();toast('It’s yours now, and on your Today.');};
+    logAct('Took on “'+orig.title+'” from '+person(from).name,orig);teamNote(person(SH.me).name+' took on “'+orig.title+'” from '+person(from).name,orig);closeModal();commit();render();toast('It’s yours now, and on your Today.');};
   var fpj=d.querySelector('#f-proj');if(fpj)fpj.addEventListener('change',function(){if(fpj.value!=='__new')drawDeps();});
   var wsg=d.querySelector('.web-sug');
   if(wsg&&fpj){var wsT=null,ft=d.querySelector('#f-title'),dismissed={};
