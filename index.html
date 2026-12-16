@@ -2283,6 +2283,7 @@ function openPaceTagger(){
     if(e.target.closest('[data-m="close"]')){closeModal();commit();}});
 }
 var paceView=(function(){try{return localStorage.getItem('pm-pace')||'all';}catch(e){return 'all';}})();
+var hideStuck=(function(){try{return localStorage.getItem('pm-hidestuck')==='1';}catch(e){return false;}})();
 function focusCard(t){
   var r=todayReason(t);
   return '<div class="fcard'+(t.status!=='done'&&(t.priority==='high'||fromYesterday(t))?' hot':'')+(stuckDays(t)>=0?' is-stuck':'')+'" data-act="open-task" data-id="'+t.id+'">'+
@@ -2296,6 +2297,8 @@ function todayView(){
   var focus=focusList(),lt=liveTasks();
   var nQ=focus.filter(function(t){return paceOf(t).v==='quick';}).length,nF=focus.filter(function(t){return paceOf(t).v==='focus';}).length;
   var focusShown=paceView==='all'?focus:focus.filter(function(t){return paceOf(t).v===paceView;});
+  var nStuck=focus.filter(function(t){return t.blocked;}).length;
+  if(hideStuck)focusShown=focusShown.filter(function(t){return !t.blocked;});
   var doneToday=lt.filter(function(t){return t.status==='done'&&t.completedAt===TODAY;});
   var doneTime=function(t){if(t.doneAt)return t.doneAt;var a=S.activity.filter(function(x){return x.task===t.id;})[0];return a?a.at:'';};
   doneToday.sort(function(a,b){var x=doneTime(a),y=doneTime(b);return x<y?-1:x>y?1:0;});
@@ -2324,8 +2327,8 @@ function todayView(){
   var activeP=treeOrder();
   var main=todayHero(summary.join(' · '))+
     '<section class="t-sec"><h3>Your focus'+(editable&&S.focusOrder.length&&focus.length>1?'<button class="link-btn sm" data-act="focus-auto" title="Go back to sorting by due date and priority">Auto order</button>':'')+
-      (focus.length?'<span class="pace-sw" role="group" aria-label="Show">'+[['all','All',focus.length],['quick','⚡ Quick wins',nQ],['focus','🎯 Focus',nF]].map(function(o){return '<button class="'+(paceView===o[0]?'on':'')+'" data-act="pace-view" data-v="'+o[0]+'" aria-pressed="'+(paceView===o[0])+'">'+o[1]+(o[0]!=='all'?' <small>'+o[2]+'</small>':'')+'</button>';}).join('')+(editable?'<button class="pace-tagbtn" data-act="pace-tagger" title="Tag today’s tasks quickly">🏷 Tag</button>':'')+'</span>':'')+'</h3>'+
-    (focusShown.length?'<div class="focus-list">'+focusShown.map(focusCard).join('')+'</div>':focus.length?'<div class="calm-empty">'+ico.leaf+'<div><b>No '+(paceView==='quick'?'quick wins':'focus tasks')+' left today.</b><span>Tap a task’s tag to sort it, or switch back to <button class="link-btn" data-act="pace-view" data-v="all">All</button>.</span></div></div>':'<div class="calm-empty">'+ico.leaf+'<div><b>Nothing pressing today.</b><span>Pick something you’d enjoy moving forward, or take a breather.</span></div></div>')+
+      (focus.length?'<span class="pace-sw" role="group" aria-label="Show">'+[['all','All',focus.length],['quick','⚡ Quick wins',nQ],['focus','🎯 Focus',nF]].map(function(o){return '<button class="'+(paceView===o[0]?'on':'')+'" data-act="pace-view" data-v="'+o[0]+'" aria-pressed="'+(paceView===o[0])+'">'+o[1]+(o[0]!=='all'?' <small>'+o[2]+'</small>':'')+'</button>';}).join('')+(editable?'<button class="pace-tagbtn" data-act="pace-tagger" title="Tag today’s tasks quickly">🏷 Tag</button>':'')+(nStuck||hideStuck?'<button class="pace-tagbtn'+(hideStuck?' on':'')+'" data-act="hide-stuck" aria-pressed="'+hideStuck+'" title="'+(hideStuck?'Show the stuck tasks again':'Hide tasks that are stuck')+'">'+(hideStuck?'Show stuck <small>'+nStuck+'</small>':'Hide stuck')+'</button>':'')+'</span>':'')+'</h3>'+
+    (focusShown.length?'<div class="focus-list">'+focusShown.map(focusCard).join('')+'</div>':focus.length?(hideStuck&&paceView==='all')?'<div class="calm-empty">'+ico.leaf+'<div><b>Only stuck tasks left today.</b><span><button class="link-btn" data-act="hide-stuck">Show stuck</button> to see them.</span></div></div>':'<div class="calm-empty">'+ico.leaf+'<div><b>No '+(paceView==='quick'?'quick wins':'focus tasks')+' left today.</b><span>Tap a task’s tag to sort it, or switch back to <button class="link-btn" data-act="pace-view" data-v="all">All</button>.</span></div></div>':'<div class="calm-empty">'+ico.leaf+'<div><b>Nothing pressing today.</b><span>Pick something you’d enjoy moving forward, or take a breather.</span></div></div>')+
     (editable?'<form class="today-add" id="today-add"><input name="t" placeholder="+ Add something for today" autocomplete="off" aria-label="New task for today"><select name="p" aria-label="Project" data-newweb>'+activeP.map(function(n){return '<option value="'+n.p.id+'">'+esc(fullName(n.p))+'</option>';}).join('')+'<option value="__new">＋ Create a new web…</option></select></form>'+
       '<button class="link-btn" data-act="pick-today">'+ico.plus+'Choose more from your tasks</button>':'')+
     '</section>'+
@@ -3844,7 +3847,7 @@ function endFocusDrag(e){
   var d=fDrag;fDrag=null;cancelAnimationFrame(d.raf);d.card.classList.remove('dragging');d.list.classList.remove('sorting');
   var now=[].map.call(d.list.children,function(c){return c.getAttribute('data-id');});
   if(!d.moved||now.join()===d.before.join())return;
-  if(paceView!=='all'){var full=focusList().map(function(t){return t.id;}),sub=now.slice(),inSub={};now.forEach(function(x){inSub[x]=1;});now=full.map(function(x){return inSub[x]?sub.shift():x;});}
+  if(paceView!=='all'||hideStuck){var full=focusList().map(function(t){return t.id;}),sub=now.slice(),inSub={};now.forEach(function(x){inSub[x]=1;});now=full.map(function(x){return inSub[x]?sub.shift():x;});}
   var prev=(S.focusOrder||[]).slice();
   setFocusOrder(now);commit();
   undoToast('Order saved',function(){S.focusOrder=prev;commit();});
@@ -3877,6 +3880,7 @@ root.addEventListener('click',function(e){
     case 'mode':ui.mode=el.getAttribute('data-mode');render();break;
     case 'pace':(function(){var t=task(id);if(!t||!editable)return;var cur=paceOf(t).v;t.pace=cur==='quick'?'focus':cur==='focus'?'none':'quick';commit();})();break;
     case 'pace-tagger':openPaceTagger();break;
+    case 'hide-stuck':hideStuck=!hideStuck;try{localStorage.setItem('pm-hidestuck',hideStuck?'1':'0');}catch(e){}renderContent();break;
     case 'pace-view':paceView=el.getAttribute('data-v')||'all';try{localStorage.setItem('pm-pace',paceView);}catch(e){}renderContent();break;
     case 'walk-start':(function(){var ids=[].map.call(document.querySelectorAll('#content [data-act="open-task"][data-id]'),function(e){return e.getAttribute('data-id');}).filter(function(id,i,a){return a.indexOf(id)===i&&task(id);});if(!ids.length)return;walkQ={ids:ids,i:0,saved:0};walkOpen();})();break;
     case 'filter':ui.filter=el.getAttribute('data-f');renderContent();break;
