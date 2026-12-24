@@ -1142,7 +1142,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261210232447';</script>
+<script>window.CORNER_BUILD='20261224143853';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1166,9 +1166,9 @@ var PRIO_RANK={high:0,med:1,low:2};
 var COLORS=['#4f5bd5','#e8590c','#1f8a5b','#d6336c','#7048e8','#1098ad','#e0a100','#6b6862'];
 var TCOLORS=['#fff0a6','#ffd5df','#cde5ff','#d2f4da','#e5dafe'];
 var THEMES=[['original','Original',['#f472b6','#a78bfa','#60a5fa']],['ocean','Ocean',['#22d3ee','#38bdf8','#6366f1']],['sunset','Sunset',['#fb7185','#fb923c','#facc15']],['garden','Garden',['#34d399','#4ade80','#a3e635']],['berry','Berry',['#f472b6','#e879f9','#c084fc']],['midnight','Midnight',['#94a3b8','#818cf8','#64748b']],['spring','🌸 Spring',['#f58fb8','#5fd3a8','#6cb8f2'],'season','https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&display=swap',"'Quicksand',Inter,sans-serif"],['summer','☀️ Summer',['#ff7a59','#ffc93c','#1fb5d6'],'season','https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap',"'Baloo 2',Inter,sans-serif"],['autumn','🍂 Autumn',['#e8833a','#b83b4b','#8a9a3b'],'season','https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&display=swap',"'Fraunces',Georgia,serif"],['winter','❄️ Winter',['#7dd3fc','#a8b3c7','#2f7d6b'],'season','',"Nunito,Inter,sans-serif"],['holiday','🎄 Holiday',['#d42f3a','#1f8a4c','#e8b84a'],'season','https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap',"'Dancing Script',Georgia,serif"]];
-/* the team site (ML2) gets its own black & white theme, and uses it by default */
+/* ML2 black & white theme (with the ML2 logo); the team site uses it by default */
 var DEF_THEME=window.CORNER_TEAM?'ml2':'original';
-if(window.CORNER_TEAM)THEMES.splice(1,0,['ml2','ML2',['#111111','#6b6b6b','#ffffff'],'','https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&display=swap',"'Inter Tight',Inter,sans-serif"]);
+THEMES.splice(1,0,['ml2','ML2',['#111111','#6b6b6b','#ffffff'],'','https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&display=swap',"'Inter Tight',Inter,sans-serif"]);
 function themeFont(th){var t=THEMES.filter(function(x){return x[0]===th;})[0];var u=t&&t[4];
   var l=document.getElementById('theme-font');if(!u){return;}
   if(l&&l.getAttribute('href')===u)return;if(!l){l=document.createElement('link');l.id='theme-font';l.rel='stylesheet';document.head.appendChild(l);}l.href=u;}
@@ -1481,7 +1481,7 @@ function byDue(a,b){
 function navBtn(v,ic,label,count){return '<button class="nav-item'+(ui.view===v?' on':'')+'" data-act="go" data-view="'+v+'">'+ic+'<span class="nav-label">'+label+'</span><span class="count">'+count+'</span></button>';}
 function logoHTML(){
   var id=S.settings&&S.settings.logo;
-  if(!id&&window.CORNER_TEAM&&document.documentElement.getAttribute('data-theme')==='ml2')return '<div class="logo ml2-logo"><img src="ml2-logo.png" alt="Motion Light Lab at Gallaudet"></div>';
+  if(!id&&document.documentElement.getAttribute('data-theme')==='ml2')return '<div class="logo ml2-logo"><img src="ml2-logo.png" alt="Motion Light Lab at Gallaudet"></div>';
   if(id)return '<div class="logo custom"><img src="/_blob/'+esc(id)+'" alt="" onerror="this.parentNode.className=\'logo\';this.remove()"></div>';
   return '<div class="logo">'+ico.logo+'</div>';
 }
@@ -1491,7 +1491,7 @@ function sidebar(){
   function item(p,depth){return '<button class="nav-item'+(depth?' child':'')+(ui.view==='project'&&ui.pid===p.id?' on':'')+'"'+(depth?' style="--d:'+depth+'"':'')+' data-act="go-project" data-id="'+p.id+'"><span class="dot" style="background:'+esc(p.color)+'"></span><span class="nav-label">'+esc(p.name)+'</span><span class="count'+(!p.archived&&heat(p)==='hot'?' hot':'')+'">'+(openCount(p.id)||'')+'</span></button>';}
   var totalOpen=S.tasks.filter(function(t){return t.status!=='done'&&proj(t.projectId)&&!proj(t.projectId).archived&&mine(t);}).length;
   return '<aside class="side">'+
-    '<div class="brand'+(window.CORNER_TEAM&&document.documentElement.getAttribute('data-theme')==='ml2'&&!(S.settings&&S.settings.logo)?' ml2b':'')+'">'+logoHTML()+'<div class="brand-title">'+esc(appTitle())+'</div></div>'+
+    '<div class="brand'+(document.documentElement.getAttribute('data-theme')==='ml2'&&!(S.settings&&S.settings.logo)?' ml2b':'')+'">'+logoHTML()+'<div class="brand-title">'+esc(appTitle())+'</div></div>'+
     '<nav>'+
       navBtn('today',ico.sun,'Today',focusList().length||'')+
       navBtn('map',ico.web,'Thinking space','')+
