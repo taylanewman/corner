@@ -151,3 +151,4 @@ Corner (private version)
 2026-12-10  custom order
 2026-12-10  own title
 2026-12-24  ML2 black & white theme (with logo) in Colors
+2026-12-24  ML2 theme: smaller logo, more space, name as a label
