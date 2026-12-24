@@ -56,6 +56,19 @@
 :root[data-mode=dark],:root[data-mode=dark] body{color-scheme:dark}
 :root[data-mode=light]{color-scheme:light}
 /* ---------- color themes (Original = the default above) ---------- */
+:root[data-theme=ml2]{--c1:#111111;--c2:#3a3a3a;--c3:#111111;--side1:#d6d6d6;--side2:#e6e6e6;--side3:#d6d6d6;--accent:#111111;--accent-soft:#efefef;--accent-text:#ffffff;--pink:#111111;--blue:#555555;--purple:#111111;--purple-soft:#efefef;--st-todo:#9a9a9a;--st-doing:#111111;--st-review:#5c5c5c;--bg:#f7f7f7;--surface:#ffffff;--surface-2:#f0f0f0;--line:#e4e4e4;--line-2:#cccccc;--text:#111111;--muted:#555555;--faint:#9a9a9a;--toast:#111111;--font-head:'Inter Tight',Inter,sans-serif;--shadow:0 1px 2px rgba(0,0,0,.06),0 2px 6px rgba(0,0,0,.04);--shadow-lg:0 14px 44px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08)}
+@media (prefers-color-scheme:dark){:root[data-theme=ml2]:not([data-mode=light]){--c1:#ffffff;--c2:#c8c8c8;--c3:#ffffff;--accent:#ffffff;--accent-soft:#262626;--accent-text:#000000;--pink:#ffffff;--blue:#bdbdbd;--purple:#ffffff;--purple-soft:#262626;--st-todo:#7a7a7a;--st-doing:#ffffff;--st-review:#b5b5b5;--bg:#0a0a0a;--surface:#141414;--surface-2:#1d1d1d;--line:#2a2a2a;--line-2:#3b3b3b;--text:#f5f5f5;--muted:#b5b5b5;--faint:#777777;--toast:#262626}}
+:root[data-theme=ml2][data-mode=dark]{--c1:#ffffff;--c2:#c8c8c8;--c3:#ffffff;--accent:#ffffff;--accent-soft:#262626;--accent-text:#000000;--pink:#ffffff;--blue:#bdbdbd;--purple:#ffffff;--purple-soft:#262626;--st-todo:#7a7a7a;--st-doing:#ffffff;--st-review:#b5b5b5;--bg:#0a0a0a;--surface:#141414;--surface-2:#1d1d1d;--line:#2a2a2a;--line-2:#3b3b3b;--text:#f5f5f5;--muted:#b5b5b5;--faint:#777777;--toast:#262626}
+:root[data-theme=ml2] .logo{box-shadow:none}
+:root[data-theme=ml2] .hero::before,:root[data-theme=ml2] .hero::after{display:none}
+:root[data-theme=ml2] body{background:var(--bg)}
+:root[data-theme=ml2] .hero{background:var(--surface-2)}
+:root[data-theme=ml2] .brand.ml2b{flex-direction:column;align-items:flex-start;gap:8px}
+.logo.ml2-logo{background:none;box-shadow:none;width:150px;height:auto;border-radius:0;display:block}
+.logo.ml2-logo::after{display:none}
+.logo.ml2-logo img{width:100%;height:auto;display:block}
+@media (prefers-color-scheme:dark){:root:not([data-mode=light]) .logo.ml2-logo img{filter:invert(1)}}
+:root[data-mode=dark] .logo.ml2-logo img{filter:invert(1)}
 :root[data-theme=ocean]{--c1:#22d3ee;--c2:#38bdf8;--c3:#6366f1;--side1:#a5f3fc;--side2:#bae6fd;--side3:#c7d2fe;--accent:#0891b2;--accent-soft:#e0f7fb;--pink:#22d3ee;--blue:#6366f1;--st-doing:#0891b2;--st-review:#6366f1;--bg:#f5fbfd;--surface-2:#ecf6fa;--line:#dcecf3;--line-2:#c6e0ea;--toast:linear-gradient(120deg,#0e5a73,#2f3a8f)}
 @media (prefers-color-scheme:dark){:root[data-theme=ocean]:not([data-mode=light]){--accent:#67d8ef;--accent-soft:#133640;--st-doing:#67d8ef;--bg:#0f171c;--surface:#172229;--surface-2:#1e2c34;--line:#263843;--line-2:#33495a}}
 :root[data-theme=ocean][data-mode=dark]{--accent:#67d8ef;--accent-soft:#133640;--st-doing:#67d8ef;--bg:#0f171c;--surface:#172229;--surface-2:#1e2c34;--line:#263843;--line-2:#33495a}
@@ -1153,10 +1166,13 @@ var PRIO_RANK={high:0,med:1,low:2};
 var COLORS=['#4f5bd5','#e8590c','#1f8a5b','#d6336c','#7048e8','#1098ad','#e0a100','#6b6862'];
 var TCOLORS=['#fff0a6','#ffd5df','#cde5ff','#d2f4da','#e5dafe'];
 var THEMES=[['original','Original',['#f472b6','#a78bfa','#60a5fa']],['ocean','Ocean',['#22d3ee','#38bdf8','#6366f1']],['sunset','Sunset',['#fb7185','#fb923c','#facc15']],['garden','Garden',['#34d399','#4ade80','#a3e635']],['berry','Berry',['#f472b6','#e879f9','#c084fc']],['midnight','Midnight',['#94a3b8','#818cf8','#64748b']],['spring','🌸 Spring',['#f58fb8','#5fd3a8','#6cb8f2'],'season','https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&display=swap',"'Quicksand',Inter,sans-serif"],['summer','☀️ Summer',['#ff7a59','#ffc93c','#1fb5d6'],'season','https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap',"'Baloo 2',Inter,sans-serif"],['autumn','🍂 Autumn',['#e8833a','#b83b4b','#8a9a3b'],'season','https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&display=swap',"'Fraunces',Georgia,serif"],['winter','❄️ Winter',['#7dd3fc','#a8b3c7','#2f7d6b'],'season','',"Nunito,Inter,sans-serif"],['holiday','🎄 Holiday',['#d42f3a','#1f8a4c','#e8b84a'],'season','https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap',"'Dancing Script',Georgia,serif"]];
+/* the team site (ML2) gets its own black & white theme, and uses it by default */
+var DEF_THEME=window.CORNER_TEAM?'ml2':'original';
+if(window.CORNER_TEAM)THEMES.splice(1,0,['ml2','ML2',['#111111','#6b6b6b','#ffffff'],'','https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&display=swap',"'Inter Tight',Inter,sans-serif"]);
 function themeFont(th){var t=THEMES.filter(function(x){return x[0]===th;})[0];var u=t&&t[4];
   var l=document.getElementById('theme-font');if(!u){return;}
   if(l&&l.getAttribute('href')===u)return;if(!l){l=document.createElement('link');l.id='theme-font';l.rel='stylesheet';document.head.appendChild(l);}l.href=u;}
-function applyTheme(th,md){var r=document.documentElement;themeFont(th);
+function applyTheme(th,md){var r=document.documentElement;th=th||DEF_THEME;themeFont(th);
   if(th&&th!=='original')r.setAttribute('data-theme',th);else r.removeAttribute('data-theme');
   if(md==='light'||md==='dark')r.setAttribute('data-mode',md);else r.removeAttribute('data-mode');
   try{localStorage.setItem('pm-theme',JSON.stringify([th||'original',md||'auto']));}catch(_){}
@@ -1465,6 +1481,7 @@ function byDue(a,b){
 function navBtn(v,ic,label,count){return '<button class="nav-item'+(ui.view===v?' on':'')+'" data-act="go" data-view="'+v+'">'+ic+'<span class="nav-label">'+label+'</span><span class="count">'+count+'</span></button>';}
 function logoHTML(){
   var id=S.settings&&S.settings.logo;
+  if(!id&&window.CORNER_TEAM&&document.documentElement.getAttribute('data-theme')==='ml2')return '<div class="logo ml2-logo"><img src="ml2-logo.png" alt="Motion Light Lab at Gallaudet"></div>';
   if(id)return '<div class="logo custom"><img src="/_blob/'+esc(id)+'" alt="" onerror="this.parentNode.className=\'logo\';this.remove()"></div>';
   return '<div class="logo">'+ico.logo+'</div>';
 }
@@ -1474,7 +1491,7 @@ function sidebar(){
   function item(p,depth){return '<button class="nav-item'+(depth?' child':'')+(ui.view==='project'&&ui.pid===p.id?' on':'')+'"'+(depth?' style="--d:'+depth+'"':'')+' data-act="go-project" data-id="'+p.id+'"><span class="dot" style="background:'+esc(p.color)+'"></span><span class="nav-label">'+esc(p.name)+'</span><span class="count'+(!p.archived&&heat(p)==='hot'?' hot':'')+'">'+(openCount(p.id)||'')+'</span></button>';}
   var totalOpen=S.tasks.filter(function(t){return t.status!=='done'&&proj(t.projectId)&&!proj(t.projectId).archived&&mine(t);}).length;
   return '<aside class="side">'+
-    '<div class="brand">'+logoHTML()+'<div class="brand-title">'+esc(appTitle())+'</div></div>'+
+    '<div class="brand'+(window.CORNER_TEAM&&document.documentElement.getAttribute('data-theme')==='ml2'&&!(S.settings&&S.settings.logo)?' ml2b':'')+'">'+logoHTML()+'<div class="brand-title">'+esc(appTitle())+'</div></div>'+
     '<nav>'+
       navBtn('today',ico.sun,'Today',focusList().length||'')+
       navBtn('map',ico.web,'Thinking space','')+
@@ -4673,7 +4690,7 @@ function openTalkSort(all){
   draw();
 }
 function openSettings(){
-  var json=JSON.stringify(S,null,2),newLogo=null,pickTheme=S.settings.theme||'original',pickMode=S.settings.mode||'auto';
+  var json=JSON.stringify(S,null,2),newLogo=null,pickTheme=S.settings.theme||DEF_THEME,pickMode=S.settings.mode||'auto';
   var d=openModal(
     '<div class="dlg-h"><h2>Settings &amp; backup</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div>'+
     (editable?'<label class="fld">Workspace name<input id="s-title" value="'+esc(appTitle())+'"></label>'+
@@ -4684,7 +4701,7 @@ function openSettings(){
       '<div class="sect"><h3>Colors</h3><div class="th-grid" id="s-themes">'+THEMES.map(function(t,ix){
           var head=(ix===0?'':(t[3]==='season'&&THEMES[ix-1][3]!=='season'?'<div class="th-group">Seasonal · with a matching heading font</div>':''));
           if(t[3]==='season'&&t[4]){var lk=document.getElementById('font-prev-'+t[0]);if(!lk){lk=document.createElement('link');lk.id='font-prev-'+t[0];lk.rel='stylesheet';lk.href=t[4];document.head.appendChild(lk);}}
-          return head+'<button type="button" class="th-opt'+(t[0]===pickTheme?' on':'')+'" data-theme="'+t[0]+'"><span class="th-sw" style="background:linear-gradient(120deg,'+t[2][0]+','+t[2][1]+' 52%,'+t[2][2]+')"></span><span class="th-fn"'+(t[5]?' style="font-family:'+t[5].replace(/"/g,'&quot;')+'"':'')+'>'+t[1]+'</span>'+(t[0]==='original'?' <span class="hint" style="font-weight:500">(default)</span>':'')+'</button>';}).join('')+'</div>'+
+          return head+'<button type="button" class="th-opt'+(t[0]===pickTheme?' on':'')+'" data-theme="'+t[0]+'"><span class="th-sw" style="background:linear-gradient(120deg,'+t[2][0]+','+t[2][1]+' 52%,'+t[2][2]+')"></span><span class="th-fn"'+(t[5]?' style="font-family:'+t[5].replace(/"/g,'&quot;')+'"':'')+'>'+t[1]+'</span>'+(t[0]===DEF_THEME?' <span class="hint" style="font-weight:500">(default)</span>':'')+'</button>';}).join('')+'</div>'+
         '<div class="seg3" id="s-mode" role="group" aria-label="Light or dark">'+[['auto','Match device'],['light','Light'],['dark','Dark']].map(function(o){return '<button type="button" class="'+(o[0]===pickMode?'on':'')+'" data-mode="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div></div>'+
       '<div class="sect"><h3>Add-ons</h3><p class="hint" style="margin:2px 0 6px">Extra sections you can switch on. They live in their own file and only load if you turn them on. Turning one off hides it but keeps its data.</p>'+
         ADDONS.map(function(a){return '<label class="cb addon-row"><input type="checkbox" data-addon="'+a.id+'"'+(addonOn(a.id)?' checked':'')+'><span><span class="ad-name">'+(ico[a.icon]||'')+'<b>'+esc(a.name)+'</b></span><span class="hint" style="display:block">'+esc(a.desc)+'</span></span></label>';}).join('')+'</div>'+
@@ -4721,7 +4738,7 @@ function openSettings(){
       var pu=d.querySelector('#s-purpose');if(pu){S.settings.purpose=pu.value==='personal'?'personal':'';S.settings.purposeAsked=true;}
       if(newLogo!==null)S.settings.logo=newLogo;
       var ad={};[].forEach.call(d.querySelectorAll('[data-addon]'),function(c){if(c.checked)ad[c.getAttribute('data-addon')]=true;});S.settings.addons=ad;
-      S.settings.theme=pickTheme==='original'?'':pickTheme;S.settings.mode=pickMode==='auto'?'':pickMode;themePreview=false;
+      S.settings.theme=pickTheme===DEF_THEME?'':pickTheme;S.settings.mode=pickMode==='auto'?'':pickMode;themePreview=false;
       closeModal();commit();
     }
     else if(m==='import'){
