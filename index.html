@@ -60,6 +60,9 @@
 @media (prefers-color-scheme:dark){:root[data-theme=ml2]:not([data-mode=light]){--c1:#ffffff;--c2:#c8c8c8;--c3:#ffffff;--accent:#ffffff;--accent-soft:#262626;--accent-text:#000000;--pink:#ffffff;--blue:#bdbdbd;--purple:#ffffff;--purple-soft:#262626;--st-todo:#7a7a7a;--st-doing:#ffffff;--st-review:#b5b5b5;--bg:#0a0a0a;--surface:#141414;--surface-2:#1d1d1d;--line:#2a2a2a;--line-2:#3b3b3b;--text:#f5f5f5;--muted:#b5b5b5;--faint:#777777;--toast:#262626}}
 :root[data-theme=ml2][data-mode=dark]{--c1:#ffffff;--c2:#c8c8c8;--c3:#ffffff;--accent:#ffffff;--accent-soft:#262626;--accent-text:#000000;--pink:#ffffff;--blue:#bdbdbd;--purple:#ffffff;--purple-soft:#262626;--st-todo:#7a7a7a;--st-doing:#ffffff;--st-review:#b5b5b5;--bg:#0a0a0a;--surface:#141414;--surface-2:#1d1d1d;--line:#2a2a2a;--line-2:#3b3b3b;--text:#f5f5f5;--muted:#b5b5b5;--faint:#777777;--toast:#262626}
 :root[data-theme=ml2] .logo{box-shadow:none}
+:root[data-theme=ml2]{--grad:linear-gradient(var(--c1),var(--c1))}
+:root[data-theme=ml2] .btn.primary,:root[data-theme=ml2] .fchip.on,:root[data-theme=ml2] .rv-steps span.on,:root[data-theme=ml2] .alert-bar.recover .go,:root[data-theme=ml2] .cal-day.today .cal-dn{background:var(--text);color:var(--bg);box-shadow:none}
+:root[data-theme=ml2] .btn.primary:hover{filter:none;opacity:.88;box-shadow:none}
 :root[data-theme=ml2] .hero::before,:root[data-theme=ml2] .hero::after{display:none}
 :root[data-theme=ml2] body{background:var(--bg)}
 :root[data-theme=ml2] .hero{background:var(--surface-2)}
@@ -1143,7 +1146,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261224144706';</script>
+<script>window.CORNER_BUILD='20261224144838';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
