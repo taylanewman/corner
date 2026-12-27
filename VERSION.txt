@@ -156,3 +156,4 @@ Corner (private version)
 2026-12-27  Calendar: drag a task to another month (hold over ‹ › or scroll)
 2026-12-27  Calendar: hold a dragged task over the top/bottom strip to change month
 2026-12-27  Calendar drag: strips scroll first, then change month; wheel no longer blocked
+2026-12-27  Calendar: stay in place after dropping a task

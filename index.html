@@ -1150,7 +1150,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261227141752';</script>
+<script>window.CORNER_BUILD='20261227142017';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -4039,7 +4039,8 @@ root.addEventListener('dragstart',function(e){var v=e.target.closest&&e.target.c
 root.addEventListener('dragstart',function(e){if(calDrag==='__ev')return;var c=e.target.closest&&e.target.closest('[data-cal]');if(!c||!editable)return;calDrag=c.getAttribute('data-cal');c.classList.add('dragging');calZonesShow();e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',calDrag);}catch(_){}});
 root.addEventListener('dragover',function(e){if(!calDrag)return;var d=e.target.closest&&e.target.closest('.cal-day');if(!d)return;e.preventDefault();document.querySelectorAll('.cal-day.over').forEach(function(x){if(x!==d)x.classList.remove('over');});d.classList.add('over');});
 root.addEventListener('drop',function(e){if(!calDrag)return;calNavStop();calZonesHide();var d=e.target.closest&&e.target.closest('.cal-day');var id=calDrag;calDrag=null;if(!d)return;e.preventDefault();
-  if(id==='__ev'){var ce=calDragEv;calDragEv=null;var ev=S.events.filter(function(x){return x.id===ce[0];})[0];if(ev)moveEvent(ev,ce[1],d.getAttribute('data-date'),ev.start,ev.end);return;}var t=task(id);if(t&&t.due!==d.getAttribute('data-date')){var pv={due:t.due,today:t.today};t.due=d.getAttribute('data-date');unpinIfLater(t);logAct('Rescheduled “'+t.title+'” to '+fmtDue(t.due),t);commit();undoToast('Moved to '+fmtDue(t.due),function(){t.due=pv.due;t.today=pv.today;commit();});}});
+  var back=keepScroll(),stay=function(){back();requestAnimationFrame(back);};   /* stay where you are on the page after the redraw */
+  if(id==='__ev'){var ce=calDragEv;calDragEv=null;var ev=S.events.filter(function(x){return x.id===ce[0];})[0];if(ev){moveEvent(ev,ce[1],d.getAttribute('data-date'),ev.start,ev.end);stay();}return;}var t=task(id);if(t&&t.due!==d.getAttribute('data-date')){var pv={due:t.due,today:t.today};t.due=d.getAttribute('data-date');unpinIfLater(t);logAct('Rescheduled “'+t.title+'” to '+fmtDue(t.due),t);commit();stay();undoToast('Moved to '+fmtDue(t.due),function(){var b2=keepScroll();t.due=pv.due;t.today=pv.today;commit();b2();});}});
 root.addEventListener('dragend',function(){calDrag=null;calNavStop();calZonesHide();document.querySelectorAll('.cal-day.over').forEach(function(x){x.classList.remove('over');});});
 /* while dragging on the calendar: hold over ‹ or › (or scroll the wheel) to go to the previous/next month or week, then drop there */
 var calNavT=null,calNavEl=null,calWheelAt=0,calWheelAcc=0;
