@@ -970,6 +970,7 @@ body.wk-dragging,body.wk-dragging *{cursor:grabbing!important;-webkit-user-selec
 .cal-day.over{background:var(--accent-soft)}
 .cal-dn{font-size:12px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:4px;padding:1px 3px}
 .cal-day.today .cal-dn{color:var(--accent-text)}
+.seg button.drag-nav{background:var(--accent);color:var(--accent-text);transform:scale(1.08)}
 .cal-day.today .cal-dn::before{content:"";position:absolute}
 .cal-day.today .cal-dn{background:var(--accent);border-radius:6px;align-self:flex-start;padding:1px 7px}
 .cal-meet{color:var(--purple);display:inline-grid}
@@ -1146,7 +1147,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261224144838';</script>
+<script>window.CORNER_BUILD='20261227140913';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -4034,9 +4035,23 @@ var calDragEv=null;
 root.addEventListener('dragstart',function(e){var v=e.target.closest&&e.target.closest('[data-calev]');if(v&&editable){calDragEv=v.getAttribute('data-calev').split('|');calDrag='__ev';v.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','ev');}catch(_){}return;}});
 root.addEventListener('dragstart',function(e){if(calDrag==='__ev')return;var c=e.target.closest&&e.target.closest('[data-cal]');if(!c||!editable)return;calDrag=c.getAttribute('data-cal');c.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',calDrag);}catch(_){}});
 root.addEventListener('dragover',function(e){if(!calDrag)return;var d=e.target.closest&&e.target.closest('.cal-day');if(!d)return;e.preventDefault();document.querySelectorAll('.cal-day.over').forEach(function(x){if(x!==d)x.classList.remove('over');});d.classList.add('over');});
-root.addEventListener('drop',function(e){if(!calDrag)return;var d=e.target.closest&&e.target.closest('.cal-day');var id=calDrag;calDrag=null;if(!d)return;e.preventDefault();
+root.addEventListener('drop',function(e){if(!calDrag)return;calNavStop();var d=e.target.closest&&e.target.closest('.cal-day');var id=calDrag;calDrag=null;if(!d)return;e.preventDefault();
   if(id==='__ev'){var ce=calDragEv;calDragEv=null;var ev=S.events.filter(function(x){return x.id===ce[0];})[0];if(ev)moveEvent(ev,ce[1],d.getAttribute('data-date'),ev.start,ev.end);return;}var t=task(id);if(t&&t.due!==d.getAttribute('data-date')){var pv={due:t.due,today:t.today};t.due=d.getAttribute('data-date');unpinIfLater(t);logAct('Rescheduled “'+t.title+'” to '+fmtDue(t.due),t);commit();undoToast('Moved to '+fmtDue(t.due),function(){t.due=pv.due;t.today=pv.today;commit();});}});
-root.addEventListener('dragend',function(){calDrag=null;document.querySelectorAll('.cal-day.over').forEach(function(x){x.classList.remove('over');});});
+root.addEventListener('dragend',function(){calDrag=null;calNavStop();document.querySelectorAll('.cal-day.over').forEach(function(x){x.classList.remove('over');});});
+/* while dragging on the calendar: hold over ‹ or › (or scroll the wheel) to go to the previous/next month or week, then drop there */
+var calNavT=null,calNavEl=null,calWheelAt=0,calWheelAcc=0;
+function calNavStop(){if(calNavT){clearTimeout(calNavT);calNavT=null;}if(calNavEl){calNavEl.classList.remove('drag-nav');calNavEl=null;}}
+function calDragShift(n){calShift(n);render();calAnimate(n>0?'next':'prev');}
+function calNavMark(n){var nb=root.querySelector('[data-act="cal-nav"][data-n="'+n+'"]');if(nb){nb.classList.add('drag-nav');calNavEl=nb;}}
+root.addEventListener('dragover',function(e){if(!calDrag)return;var b=e.target.closest&&e.target.closest('[data-act="cal-nav"]');var n=b?+b.getAttribute('data-n'):0;
+  if(!n){calNavStop();return;}
+  e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(_){}
+  if(calNavT)return;calNavMark(n);
+  calNavT=setTimeout(function step(){calDragShift(n);calNavMark(n);calNavT=setTimeout(step,1000);},550);});
+window.addEventListener('wheel',function(e){if(!calDrag||ui.view!=='calendar')return;e.preventDefault();calWheelAcc+=(Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.deltaY:e.deltaX);var now=Date.now();
+  if(Math.abs(calWheelAcc)<40||now-calWheelAt<450)return;var n=calWheelAcc>0?1:-1;calWheelAcc=0;calWheelAt=now;calDragShift(n);},{passive:false});
+/* the dragged chip can be redrawn away mid-drag, so its own dragend may never arrive: tidy up on the next plain mouse move */
+document.addEventListener('mousemove',function(e){if(calDrag&&!e.buttons){calDrag=null;calDragEv=null;calNavStop();}});
 function showCopyBox(txt){var d=openModal('<div class="dlg-h"><h2>Copy this text</h2><button class="icon-btn" data-m="close" aria-label="Close">'+ico.x+'</button></div><div class="fld"><textarea rows="12" readonly id="cp-ta">'+esc(txt)+'</textarea><span class="hint">Select all and copy.</span></div>','sm');d.addEventListener('click',function(e){if(e.target.closest('[data-m="close"]'))closeModal();});var ta=d.querySelector('#cp-ta');ta.focus();ta.select();}
 root.addEventListener('submit',function(e){
   if(e.target.id==='today-add'){e.preventDefault();if(!editable)return;var fm=e.target,v0=fm.t.value.trim();if(!v0)return;if(fm.p.value==='__new'||!proj(fm.p.value))return;var nt0=addTask(fm.p.value,v0,'todo');nt0.today=TODAY;commit();var a0=document.querySelector('#today-add input');if(a0)a0.focus();return;}
