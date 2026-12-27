@@ -1150,7 +1150,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261227141343';</script>
+<script>window.CORNER_BUILD='20261227141752';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -3189,7 +3189,7 @@ function calendarView(){
     h+='<div class="wk'+(L.h>cap?' over':'')+'" title="Hours planned that week">'+(L.h?fmtHours(L.h):'')+'</div></div>';
     if(wkMode)h+=weekGrid(ws,cq,lt);
   }
-  return h+'</div><p class="hint" style="margin-top:10px">'+(editable?'Drag a task to another day to reschedule it. To move it to another month, hold it over the strip at the bottom (or top) of the window. Double-click a day to add a task'+(wkMode?', or double-click a time slot below to add an event':'')+'. ':'')+'The Load column adds up time estimates for each week (you’ve set '+cap+'h a week).</p>';
+  return h+'</div><p class="hint" style="margin-top:10px">'+(editable?'Drag a task to another day to reschedule it. While dragging, hold it over the strip at the bottom (or top) of the window to scroll, and keep holding to go to the next (or previous) month. Double-click a day to add a task'+(wkMode?', or double-click a time slot below to add an event':'')+'. ':'')+'The Load column adds up time estimates for each week (you’ve set '+cap+'h a week).</p>';
 }
 function calTitleHtml(){var m=calMode(),main,yr='';
   if(m==='year')main=String(ui.calYear||+TODAY.slice(0,4));
@@ -4047,21 +4047,24 @@ function calNavStop(){if(calNavT){clearTimeout(calNavT);calNavT=null;}if(calNavE
 /* strips at the top and bottom of the window while dragging on the calendar: hold over one to flip back/forward */
 function calZonesShow(){calZonesHide();if(ui.view!=='calendar')return;var u=calMode()==='week'?'week':calMode()==='year'?'year':'month';
   [[-1,'top','▲ Hold here: previous '+u],[1,'bot','▼ Hold here: next '+u]].forEach(function(z){var el=document.createElement('div');el.className='cal-dz '+z[1];el.setAttribute('data-n',z[0]);el.textContent=z[2];
-    el.addEventListener('dragover',function(e){if(!calDrag)return;e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(_){}calHold(z[0],el);});
+    el.addEventListener('dragover',function(e){if(!calDrag)return;e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(_){}
+      var sc=calScroller(),n=z[0],more=sc&&(n>0?sc.scrollTop+sc.clientHeight<sc.scrollHeight-2:sc.scrollTop>1);
+      if(more){if(calNavEl===el)calNavStop();sc.scrollTop+=n*22;el.textContent=n>0?'▼ Scrolling down…':'▲ Scrolling up…';return;}
+      el.textContent=z[2];calHold(n,el);});
     el.addEventListener('dragleave',function(){if(calNavEl===el)calNavStop();});
     el.addEventListener('drop',function(e){e.preventDefault();calNavStop();});
     document.body.appendChild(el);});}
+/* the box that scrolls the calendar (the main column, or the page) */
+function calScroller(){var d=root.querySelector('.cal-day');for(var p=d&&d.parentElement;p&&p!==document.body;p=p.parentElement){var o=getComputedStyle(p).overflowY;if((o==='auto'||o==='scroll')&&p.scrollHeight>p.clientHeight+2)return p;}return document.scrollingElement||document.documentElement;}
 function calZonesHide(){[].forEach.call(document.querySelectorAll('.cal-dz'),function(x){x.remove();});}
 function calHold(n,el){if(calNavT&&calNavEl===el)return;calNavStop();el.classList.add('drag-nav');calNavEl=el;
   calNavT=setTimeout(function step(){calDragShift(n);if(el.isConnected){el.classList.add('drag-nav');calNavEl=el;}else calNavMark(n);calNavT=setTimeout(step,1000);},550);}
-function calDragShift(n){calShift(n);render();calAnimate(n>0?'next':'prev');var keep=calNavEl;if(keep&&!keep.isConnected&&!keep.classList.contains('cal-dz'))calNavEl=null;}
+function calDragShift(n){calShift(n);render();calAnimate(n>0?'next':'prev');var sc=calScroller();if(sc)sc.scrollTop=n>0?0:sc.scrollHeight;var keep=calNavEl;if(keep&&!keep.isConnected&&!keep.classList.contains('cal-dz'))calNavEl=null;}
 function calNavMark(n){var nb=root.querySelector('[data-act="cal-nav"][data-n="'+n+'"]');if(nb){nb.classList.add('drag-nav');calNavEl=nb;}}
 root.addEventListener('dragover',function(e){if(!calDrag)return;var b=e.target.closest&&e.target.closest('[data-act="cal-nav"]');var n=b?+b.getAttribute('data-n'):0;
   if(!n){calNavStop();return;}
   e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(_){}
   if(calNavT&&calNavEl&&(calNavEl===b||!calNavEl.isConnected||calNavEl.getAttribute('data-n')===b.getAttribute('data-n')&&!calNavEl.classList.contains('cal-dz'))){if(calNavEl!==b){calNavEl.classList.remove('drag-nav');b.classList.add('drag-nav');calNavEl=b;}return;}calHold(n,b);});
-window.addEventListener('wheel',function(e){if(!calDrag||ui.view!=='calendar')return;e.preventDefault();calWheelAcc+=(Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.deltaY:e.deltaX);var now=Date.now();
-  if(Math.abs(calWheelAcc)<40||now-calWheelAt<450)return;var n=calWheelAcc>0?1:-1;calWheelAcc=0;calWheelAt=now;calDragShift(n);},{passive:false});
 /* the dragged chip can be redrawn away mid-drag, so its own dragend may never arrive: tidy up on the next plain mouse move */
 document.addEventListener('mousemove',function(e){if(calDrag&&!e.buttons){calDrag=null;calDragEv=null;calNavStop();calZonesHide();}});
 window.addEventListener('drop',function(){setTimeout(function(){if(!calDrag)calZonesHide();},0);});
