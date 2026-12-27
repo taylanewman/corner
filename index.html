@@ -1150,7 +1150,7 @@ body{background:radial-gradient(1100px 520px at 105% -8%,rgba(244,114,182,.13),t
 <body>
 <div id="root"></div>
 <div id="modal"></div>
-<script>window.CORNER_BUILD='20261227142017';</script>
+<script>window.CORNER_BUILD='20261227142211';</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="private.js"></script>
@@ -1713,13 +1713,17 @@ function loadingScreen(){
   return '<div class="boot"><div class="boot-card"><div class="logo">'+ico.logo+'</div><b>Loading your projects…</b>'+
     '<span>'+(bootMsg?esc(bootMsg):'Getting your latest saved data.')+'</span><div class="boot-bar"><i></i></div></div></div>';
 }
+var lastViewKey='';
 function render(){var _d=dstr(new Date());if(_d!==TODAY)TODAY=_d;
   if(booting){root.innerHTML=loadingScreen();return;}
   fixView();
   if(ui.view!=='meeting')ui.present=false;
   document.body.classList.toggle('calm',!!S.settings.calm);
   if(!themePreview)applyTheme(S.settings.theme,S.settings.mode);
+  /* redrawing the same screen (after a save, a sync, a drop…) keeps you where you were on the page */
+  var vk=ui.view+'|'+(ui.pid||'')+'|'+calMode()+'|'+(ui.calMonth||'')+'|'+(ui.calWeek||'')+'|'+(ui.calYear||''),oc=document.getElementById('content'),oy=(oc&&vk===lastViewKey)?oc.scrollTop:0;lastViewKey=vk;
   root.innerHTML='<div class="app'+(editable?'':' ro')+(ui.nav?' nav-open':'')+(ui.present?' presenting':'')+'">'+sidebar()+'<main class="main">'+topbar()+'<div class="content'+(ui.view==='map'?' map-mode':'')+'" id="content">'+content()+'</div></main></div>';
+  if(oy){var nc=document.getElementById('content');if(nc)nc.scrollTop=oy;}
   if(ui.view==='map'){drawWorld(false);bindMap();if(justCreated){var jc=justCreated;justCreated=null;focusWeb(jc);}}
   if(ui.view.indexOf('addon:')===0)mountAddon();
   if(ui.view==='today')mountAddonToday();
